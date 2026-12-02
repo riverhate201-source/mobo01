@@ -243,6 +243,7 @@
         'chapter4-menu',
         'chapter4-open-calc',
         'chapter4-quick-tab',
+        'chapter4-quick-platform',
         'chapter4-quick-amount',
         'chapter4-quick-actions',
         'chapter4-calc-tab',
@@ -325,7 +326,25 @@
             index: tutorialSavedIndex,
             title: tutorialSavedTitle,
             progressExperienced: chapter2ProgressExperienced,
-            draft: moboGetTourDraft() || old?.draft || null
+            draft: moboGetTourDraft() || old?.draft || null,
+
+            quickDraft: (
+                current.startsWith('chapter4-') &&
+                document.getElementById('calc-modal')
+                    ?.style.display === 'flex'
+            )
+                ? {
+                    platform:
+                        document.getElementById(
+                            'quick-deduct-platform'
+                        )?.value || 'lezhin',
+
+                    amount:
+                        document.getElementById(
+                            'quick-deduct-amount'
+                        )?.value || ''
+                }
+                : old?.quickDraft || null
         };
 
         try {
@@ -726,6 +745,30 @@
 
         if (current === 'chapter4-quick-tab') {
             return document.getElementById('calc-mode-quick');
+        }
+
+        if (current === 'chapter4-quick-platform') {
+            return document.getElementById(
+                'quick-deduct-platform'
+            );
+        }
+
+        if (current === 'chapter4-quick-amount') {
+            return document.getElementById(
+                'quick-deduct-amount'
+            );
+        }
+
+        if (current === 'chapter4-quick-actions') {
+            return document.querySelector(
+                '#calc-quick-section .mobo-quick-actions'
+            );
+        }
+
+        if (current === 'chapter4-calc-tab') {
+            return document.getElementById(
+                'calc-mode-calc'
+            );
         }
 
         return null;
@@ -1391,8 +1434,36 @@
             'chapter4-quick-tab': {
                 number: 3,
                 title: '빠른 차감 기능',
-                body: '작품 감상에 사용한 재화를 간편하게 기록할 수 있습니다. 빠른 차감 · 누적 탭을 살펴보겠습니다.',
-                hint: '다음 단계에서 직접 사용해 볼게요.'
+                body: '작품 감상에 사용한 재화를 간편하게 기록할 수 있습니다. 빠른 차감 · 누적 탭을 눌러보세요.',
+                hint: '강조된 탭을 눌러주세요.'
+            },
+
+            'chapter4-quick-platform': {
+                number: 4,
+                title: '플랫폼 선택하기',
+                body: '이곳에서 재화를 사용한 플랫폼을 선택할 수 있습니다. 플랫폼에 따라 코인, 캐시, 머니 단위가 자동으로 변경됩니다.',
+                hint: '튜토리얼에서는 레진코믹스를 기준으로 진행합니다.'
+            },
+
+            'chapter4-quick-amount': {
+                number: 5,
+                title: '사용한 재화 입력하기',
+                body: '작품 감상에 사용한 재화를 입력하는 곳입니다. 작품명은 필요한 경우에만 입력하면 됩니다.',
+                hint: '연습용으로 3코인을 입력해 보세요.'
+            },
+
+            'chapter4-quick-actions': {
+                number: 6,
+                title: '차감하기와 누적 담기',
+                body: '차감하고 기록하기는 실제 지갑에서 재화를 차감하고 지출을 기록합니다. 누적 담기는 여러 작품의 필요 재화를 모아 한 번에 계산할 때 사용합니다.',
+                hint: '튜토리얼에서는 실제 재화를 차감하거나 누적 목록에 추가하지 않습니다.'
+            },
+
+            'chapter4-calc-tab': {
+                number: 7,
+                title: '정주행 계산기',
+                body: '아직 감상하지 않은 회차를 모두 감상하려면 얼마나 많은 재화가 필요할까요? 정주행 계산기에서 미리 알아볼 수 있습니다.',
+                hint: ''
             }
         };
 
@@ -1426,7 +1497,15 @@
 
 
         // STEP 3 · 계산기가 열린 상태
-        if (phase === 'chapter4-quick-tab') {
+        // 계산기 사용 단계
+        if ([
+            'chapter4-quick-tab',
+            'chapter4-quick-platform',
+            'chapter4-quick-amount',
+            'chapter4-quick-actions',
+            'chapter4-calc-tab'
+        ].includes(phase)) {
+
             moboCloseTourNav();
 
             const modal =
@@ -1434,9 +1513,78 @@
 
             if (modal?.style.display !== 'flex') {
                 openCalcModal();
+
+                // 중단하기 전 연습용 입력값 복원
+                const draft =
+                    moboReadTourProgress()?.quickDraft;
+
+                if (draft) {
+                    const platform =
+                        document.getElementById(
+                            'quick-deduct-platform'
+                        );
+
+                    const amount =
+                        document.getElementById(
+                            'quick-deduct-amount'
+                        );
+
+                    if (platform && draft.platform) {
+                        platform.value = draft.platform;
+                    }
+
+                    if (amount) {
+                        amount.value = draft.amount || '';
+                    }
+
+                    updateQuickDeductLabel();
+                    updateQuickDeductionPreview();
+                }
             }
 
             tourOpenedCalcModal = true;
+
+            // 튜토리얼에서는 레진코믹스로 고정
+            const quickPlatform =
+                document.getElementById('quick-deduct-platform');
+
+            if (quickPlatform) {
+                quickPlatform.value = 'lezhin';
+
+                updateQuickDeductLabel();
+                updateQuickDeductionPreview();
+            }
+
+            // STEP 3은 정주행 탭에서 시작
+            if (phase === 'chapter4-quick-tab') {
+                setCalcMode('calc');
+            } else {
+                setCalcMode('quick');
+            }
+
+            // 실제 차감 및 누적 담기 등
+            // 안내 중 허용하지 않은 계산기 버튼 차단
+            modal?.addEventListener('click', event => {
+                const allowed = getTarget();
+
+                const isBlockedStep = [
+                    'chapter4-quick-platform',
+                    'chapter4-quick-actions',
+                    'chapter4-calc-tab'
+                ].includes(current);
+
+                if (
+                    isBlockedStep ||
+                    !allowed?.contains(event.target)
+                ) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            }, {
+                capture: true,
+                signal: chapter2StepAbort.signal
+            });
+
 
             // 키보드 자동 열림 방지
             const totalInput =
@@ -1450,7 +1598,7 @@
                 if (
                     !signal.aborted &&
                     active &&
-                    current === 'chapter4-quick-tab'
+                    current === phase
                 ) {
                     totalInput?.blur();
                     layout();
@@ -1466,7 +1614,11 @@
         // 실제 버튼을 눌러야 하는 STEP만 클릭 허용
         focus.classList.toggle(
             'mobo-tour-blocked',
-            phase === 'chapter4-quick-tab'
+            [
+                'chapter4-quick-platform',
+                'chapter4-quick-actions',
+                'chapter4-calc-tab'
+            ].includes(phase)
         );
 
         card.querySelector('.mobo-tour-step').textContent =
@@ -1562,6 +1714,106 @@
             });
         }
 
+        // STEP 3 · 빠른 차감 탭 직접 선택
+        if (phase === 'chapter4-quick-tab') {
+
+            target.addEventListener('click', () => {
+                window.requestAnimationFrame(() => {
+                    if (
+                        !active ||
+                        current !== 'chapter4-quick-tab'
+                    ) return;
+
+                    if (target.classList.contains('active')) {
+                        showChapterFourStep(
+                            'chapter4-quick-platform'
+                        );
+                    }
+                });
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+
+        // STEP 4 · 플랫폼 선택
+        if (phase === 'chapter4-quick-platform') {
+
+            nextButton.style.display = '';
+
+            nextButton.onclick = () => {
+                showChapterFourStep(
+                    'chapter4-quick-amount'
+                );
+            };
+
+            target.addEventListener('keydown', event => {
+                if (event.key === 'Tab' || event.key === 'Escape') {
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+
+        // STEP 5 · 사용 금액 입력
+        if (phase === 'chapter4-quick-amount') {
+
+            nextButton.style.display = '';
+
+            function updateAmountStep() {
+                const raw = target.value.trim();
+                const amount = Number(raw);
+
+                const valid =
+                    /^\d+$/.test(raw) &&
+                    Number.isSafeInteger(amount) &&
+                    amount > 0;
+
+                nextButton.disabled = !valid;
+
+                moboSaveTourProgress();
+
+                scheduleLayout();
+            }
+
+            target.addEventListener(
+                'input',
+                updateAmountStep,
+                {
+                    signal: chapter2StepAbort.signal
+                }
+            );
+
+            nextButton.onclick = () => {
+                if (nextButton.disabled) return;
+
+                target.blur();
+
+                showChapterFourStep(
+                    'chapter4-quick-actions'
+                );
+            };
+
+            updateAmountStep();
+        }
+
+
+        // STEP 6 · 차감과 누적 담기 설명
+        if (phase === 'chapter4-quick-actions') {
+
+            nextButton.style.display = '';
+
+            nextButton.onclick = () => {
+                showChapterFourStep(
+                    'chapter4-calc-tab'
+                );
+            };
+        }
 
         target.scrollIntoView({
             block: 'center',
@@ -1983,6 +2235,26 @@
             showChapterFourStep('chapter4-open-calc');
             return;
         }
+
+        if (current === 'chapter4-quick-platform') {
+            showChapterFourStep('chapter4-quick-tab');
+            return;
+        }
+
+        if (current === 'chapter4-quick-amount') {
+            showChapterFourStep('chapter4-quick-platform');
+            return;
+        }
+
+        if (current === 'chapter4-quick-actions') {
+            showChapterFourStep('chapter4-quick-amount');
+            return;
+        }
+
+        if (current === 'chapter4-calc-tab') {
+            showChapterFourStep('chapter4-quick-actions');
+            return;
+        }
     }
 
 
@@ -2269,8 +2541,11 @@
         const visibleBottom = vw ? vw.height + visibleTop : h;
 
         // 모바일 키보드와 온보딩 안내 겹침 방지
-        const isInputStep =
-            current === 'title' || current === 'coin';
+        const isInputStep = [
+            'title',
+            'coin',
+            'chapter4-quick-amount'
+        ].includes(current);
 
         const isTyping =
             isInputStep && document.activeElement === target;
@@ -2292,7 +2567,10 @@
         // 입력칸이 키보드에 가려지면 모달 내부를 스크롤
         if (keyboardOpen) {
             const modalContent =
-                target.closest('#custom-modal .modal-content');
+                target.closest(
+                    '#custom-modal .modal-content, ' +
+                    '#calc-modal .modal-content'
+                );
 
             if (modalContent) {
                 const safeTop = visibleTop + 70;
@@ -2319,7 +2597,9 @@
                 miniGuide.textContent =
                     current === 'title'
                         ? '"테스트"라고 입력해 보세요!'
-                        : '1화당 필요 재화를 입력해 주세요!';
+                        : current === 'chapter4-quick-amount'
+                            ? '연습용으로 3을 입력해 보세요!'
+                            : '1화당 필요 재화를 입력해 주세요!';
 
                 // 스크롤 후 입력칸 위치를 다시 확인
                 const rect = target.getBoundingClientRect();
