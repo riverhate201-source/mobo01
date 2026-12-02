@@ -115,8 +115,8 @@
                 const url = new URL(window.location.href);
                 url.searchParams.set('moboTour', '1');
 
-                window.history.replaceState(
-                    window.history.state,
+                window.history.pushState(
+                    { moboTour: true },
                     '',
                     url.pathname + url.search + url.hash
                 );
@@ -309,6 +309,9 @@
                 MOBO_TOUR_PROGRESS_KEY,
                 JSON.stringify(saved)
             );
+
+            // 진행 기록 저장 후 버튼 상태도 동기화
+            updateTourStartButton();
         } catch (error) {
             console.warn('튜토리얼 기록 저장 실패:', error);
         }
@@ -2152,6 +2155,58 @@
 
         begin(directResume);
     }
+
+
+    /* =========================================
+       모바일 뒤로가기 · 튜토리얼 중단
+    ========================================= */
+
+    window.addEventListener('popstate', (event) => {
+
+        // 튜토리얼이 실행 중이지 않다면
+        // 기존 모보 뒤로가기 기능을 그대로 사용
+        if (!active) {
+            updateTourStartButton();
+            return;
+        }
+
+        // 모보의 일반 뒤로가기 처리와 충돌 방지
+        event.stopImmediatePropagation();
+
+        // 현재 STEP 저장
+        moboSaveTourProgress();
+
+        // 튜토리얼 일시 중단 기록
+        localStorage.setItem(
+            MOBO_TOUR_LATER_KEY,
+            '1'
+        );
+
+        // 튜토리얼 화면과 관련 모달 정리
+        remove();
+
+        // 주소를 일반 모보 주소로 정리
+        const url = new URL(window.location.href);
+
+        url.searchParams.delete('moboTour');
+
+        window.history.replaceState(
+            window.history.state,
+            '',
+            url.pathname + url.search + url.hash
+        );
+
+        // 새로고침 없이 버튼 문구 갱신
+        updateTourStartButton();
+
+    }, true);
+
+    // 브라우저가 이전 화면을 복원했을 때도 갱신
+    window.addEventListener(
+        'pageshow',
+        updateTourStartButton
+    );
+
 
     // QA 주소로 직접 접속했을 때만 자동 실행
     const tourRequestedAtLoad =
