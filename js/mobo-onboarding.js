@@ -232,6 +232,27 @@
     ];
 
 
+    /* =========================================
+       CHAPTER 4 · 계산기와 빠른 차감
+    ========================================= */
+
+    let tourOpenedCalcModal = false;
+    let tourOpenedNav = false;
+
+    const MOBO_CHAPTER4_STEPS = [
+        'chapter4-menu',
+        'chapter4-open-calc',
+        'chapter4-quick-tab',
+        'chapter4-quick-amount',
+        'chapter4-quick-actions',
+        'chapter4-calc-tab',
+        'chapter4-calc-example',
+        'chapter4-calc-run',
+        'chapter4-calc-result'
+    ];
+
+
+
     /* 챕터 2 단계 목록 */
     const MOBO_CHAPTER2_STEPS = [
         'chapter2-cards',
@@ -284,10 +305,13 @@
             PHASES.includes(current) ||
             MOBO_CHAPTER2_STEPS.includes(current) ||
             MOBO_CHAPTER3_STEPS.includes(current) ||
+            MOBO_CHAPTER4_STEPS.includes(current) ||
             [
                 'done',
                 'chapter2-intro',
-                'chapter3-intro'
+                'chapter3-intro',
+                'chapter3-complete',
+                'chapter4-intro'
             ].includes(current);
 
         if (!validPhase) return;
@@ -510,6 +534,23 @@
             return;
         }
 
+        // 챕터 3 완료 화면 복원
+        if (phase === 'chapter3-complete') {
+            showChapterThreeDone();
+            return;
+        }
+
+        // 챕터 4 시작 화면 복원
+        if (phase === 'chapter4-intro') {
+            showChapterFourIntro();
+            return;
+        }
+
+        if (MOBO_CHAPTER4_STEPS.includes(phase)) {
+            showChapterFourStep(phase);
+            return;
+        }
+
         // 챕터 3 이어하기
         if (phase === 'chapter3-intro') {
             showChapterThreeIntro();
@@ -672,6 +713,21 @@
             );
         }
 
+        // 챕터 4 · 계산기 열기
+        if (current === 'chapter4-menu') {
+            return document.querySelector('.menu-btn');
+        }
+
+        if (current === 'chapter4-open-calc') {
+            return document.querySelector(
+                '#side-nav .menu-item[onclick="openCalcModal()"]'
+            );
+        }
+
+        if (current === 'chapter4-quick-tab') {
+            return document.getElementById('calc-mode-quick');
+        }
+
         return null;
     }
     function hasTitle() {
@@ -704,6 +760,10 @@
     }
     function remove() {
         active = false;
+
+        // 튜토리얼에서 열었던 메뉴와 계산기 정리
+        moboCloseTourCalcModal();
+        moboCloseTourNav();
         // 튜토리얼에서 연 지갑 설정창 정리
         moboCloseTourCoinModal();
         document.removeEventListener(
@@ -1244,36 +1304,294 @@
     }
 
     /* 현재 마지막 챕터 완료 */
+    /* 챕터 3 완료 화면 */
     function showChapterThreeDone() {
         if (!active) return;
 
         chapter2StepAbort?.abort();
 
-        // 저장하지 않은 지갑창 닫기
         moboCloseTourCoinModal();
 
-        // 새로고침하면 처음부터 테스트할 수 있도록
         current = 'chapter3-complete';
-
-        localStorage.removeItem(
-            MOBO_TOUR_PROGRESS_KEY
-        );
-
-        localStorage.removeItem(
-            MOBO_TOUR_LATER_KEY
-        );
-
-        // 기존에 만든 전체 완료 처리 함수 활용
-        if (typeof moboFinishTour === 'function') {
-            moboFinishTour();
-        }
+        moboSaveTourProgress();
 
         cover(
             '챕터 3을 완료했어요!',
-            '지갑 잔액과 소멸 예정 재화를 관리하는 방법을 알아봤습니다. 다음에는 빠른 차감과 정주행 계산기를 배워볼 거예요.',
-            '모보로 돌아가기',
+            '지갑 잔액과 소멸 예정 재화를 관리하는 방법을 알아봤습니다. 다음 챕터에서는 빠른 차감과 정주행 계산기를 직접 사용해 보겠습니다.',
+            '다음 챕터로 넘어가기',
             'chapter3done'
         );
+    }
+
+    /* =========================================
+   CHAPTER 4 · 빠른 차감과 정주행 계산기
+========================================= */
+
+    function showChapterFourIntro() {
+        if (!active) return;
+
+        chapter2StepAbort?.abort();
+
+        moboCloseTourCoinModal();
+
+        current = 'chapter4-intro';
+        moboSaveTourProgress();
+
+        cover(
+            '챕터 4 · 빠른 차감과 정주행 계산기',
+            '작품 감상에 사용한 재화를 간편하게 기록하고, 정주행에 필요한 재화를 미리 계산하는 방법을 알아보겠습니다.',
+            '시작하기',
+            'chapter4intro'
+        );
+    }
+
+    /* 튜토리얼에서 열린 메뉴와 계산기 정리 */
+    function moboCloseTourCalcModal() {
+        if (
+            tourOpenedCalcModal &&
+            typeof closeCalcModal === 'function'
+        ) {
+            closeCalcModal();
+        }
+
+        tourOpenedCalcModal = false;
+    }
+
+    function moboCloseTourNav() {
+        if (
+            tourOpenedNav &&
+            typeof closeNav === 'function'
+        ) {
+            closeNav();
+        }
+
+        tourOpenedNav = false;
+    }
+
+
+    /* 챕터 4 개별 STEP */
+    function showChapterFourStep(phase) {
+        if (!active) return;
+
+        const steps = {
+            'chapter4-menu': {
+                number: 1,
+                title: '편의 기능 살펴보기',
+                body: '모보에는 작품 관리 외에도 다양한 편의 기능이 있습니다. 오른쪽 상단의 메뉴 버튼을 눌러보세요.',
+                hint: '강조된 메뉴 버튼을 눌러주세요.'
+            },
+
+            'chapter4-open-calc': {
+                number: 2,
+                title: '계산기 열기',
+                body: '정주행 계산기와 빠른 차감 기능은 이곳에서 사용할 수 있습니다.',
+                hint: '정주행 계산기 · 빠른 차감 메뉴를 눌러주세요.'
+            },
+
+            'chapter4-quick-tab': {
+                number: 3,
+                title: '빠른 차감 기능',
+                body: '작품 감상에 사용한 재화를 간편하게 기록할 수 있습니다. 빠른 차감 · 누적 탭을 살펴보겠습니다.',
+                hint: '다음 단계에서 직접 사용해 볼게요.'
+            }
+        };
+
+        const step = steps[phase];
+        if (!step) return;
+
+        chapter2StepAbort?.abort();
+        chapter2StepAbort = new AbortController();
+
+
+        // STEP 1 · 메뉴가 닫힌 상태
+        if (phase === 'chapter4-menu') {
+            moboCloseTourCalcModal();
+            moboCloseTourNav();
+        }
+
+
+        // STEP 2 · 메뉴가 열린 상태
+        if (phase === 'chapter4-open-calc') {
+            moboCloseTourCalcModal();
+
+            const nav =
+                document.getElementById('side-nav');
+
+            if (nav?.style.display !== 'flex') {
+                openNav();
+            }
+
+            tourOpenedNav = true;
+        }
+
+
+        // STEP 3 · 계산기가 열린 상태
+        if (phase === 'chapter4-quick-tab') {
+            moboCloseTourNav();
+
+            const modal =
+                document.getElementById('calc-modal');
+
+            if (modal?.style.display !== 'flex') {
+                openCalcModal();
+            }
+
+            tourOpenedCalcModal = true;
+
+            // 키보드 자동 열림 방지
+            const totalInput =
+                document.getElementById('calc-total');
+
+            totalInput?.blur();
+
+            const signal = chapter2StepAbort.signal;
+
+            window.setTimeout(() => {
+                if (
+                    !signal.aborted &&
+                    active &&
+                    current === 'chapter4-quick-tab'
+                ) {
+                    totalInput?.blur();
+                    layout();
+                }
+            }, 150);
+        }
+
+
+        current = phase;
+        buildStage();
+
+
+        // 실제 버튼을 눌러야 하는 STEP만 클릭 허용
+        focus.classList.toggle(
+            'mobo-tour-blocked',
+            phase === 'chapter4-quick-tab'
+        );
+
+        card.querySelector('.mobo-tour-step').textContent =
+            `CHAPTER 4 · STEP ${step.number}`;
+
+        card.querySelector('h3').textContent =
+            step.title;
+
+        card.querySelector('.mobo-tour-body').textContent =
+            step.body;
+
+        const hint =
+            card.querySelector('.mobo-tour-hint');
+
+        hint.textContent = step.hint || '';
+        hint.style.display = step.hint ? '' : 'none';
+
+
+        const nextButton =
+            card.querySelector('.mobo-tour-next');
+
+        // 직접 버튼을 누르는 방식
+        nextButton.style.display = 'none';
+
+
+        const target = getTarget();
+
+        if (!visible(target)) {
+            hint.textContent =
+                '안내할 영역을 찾지 못했습니다.';
+
+            hint.style.display = '';
+
+            nextButton.style.display = '';
+            nextButton.querySelector('span').textContent =
+                '나중에 하기';
+
+            nextButton.onclick = remove;
+
+            return;
+        }
+
+
+        // STEP 1 · 햄버거 메뉴 직접 열기
+        if (phase === 'chapter4-menu') {
+            target.addEventListener('click', () => {
+                window.requestAnimationFrame(() => {
+                    if (
+                        !active ||
+                        current !== 'chapter4-menu'
+                    ) return;
+
+                    const nav =
+                        document.getElementById('side-nav');
+
+                    if (nav?.style.display === 'flex') {
+                        tourOpenedNav = true;
+
+                        showChapterFourStep(
+                            'chapter4-open-calc'
+                        );
+                    }
+                });
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+
+        // STEP 2 · 계산기 직접 열기
+        if (phase === 'chapter4-open-calc') {
+            target.addEventListener('click', () => {
+                window.requestAnimationFrame(() => {
+                    if (
+                        !active ||
+                        current !== 'chapter4-open-calc'
+                    ) return;
+
+                    const modal =
+                        document.getElementById('calc-modal');
+
+                    if (modal?.style.display === 'flex') {
+                        tourOpenedNav = false;
+                        tourOpenedCalcModal = true;
+
+                        showChapterFourStep(
+                            'chapter4-quick-tab'
+                        );
+                    }
+                });
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+
+        target.scrollIntoView({
+            block: 'center',
+            inline: 'nearest',
+            behavior: 'instant'
+        });
+
+        layout();
+
+        // 메뉴 슬라이드 애니메이션 중 강조 영역 위치 동기화
+        if (phase === 'chapter4-open-calc') {
+            const signal = chapter2StepAbort.signal;
+            const startedAt = performance.now();
+
+            function syncMenuLayout(now) {
+                if (
+                    signal.aborted ||
+                    !active ||
+                    current !== 'chapter4-open-calc'
+                ) return;
+
+                layout();
+
+                if (now - startedAt < 400) {
+                    window.requestAnimationFrame(syncMenuLayout);
+                }
+            }
+
+            window.requestAnimationFrame(syncMenuLayout);
+        }
     }
 
 
@@ -1291,10 +1609,7 @@
 
 
     function cover(title, body, primary, isFinal) {
-        // 전체 튜토리얼의 마지막 완료 화면
-        if (isFinal === 'chapter3done') {
-            moboFinishTour();
-        }
+
 
         root.innerHTML = '';
         const bg = document.createElement('div');
@@ -1340,6 +1655,11 @@
         if (isFinal === 'chapter3intro') {
             bg.querySelector('.mobo-tour-kicker').textContent =
                 'CHAPTER 03';
+        }
+
+        if (isFinal === 'chapter4intro') {
+            bg.querySelector('.mobo-tour-kicker').textContent =
+                'CHAPTER 04';
         }
 
         if (isFinal === 'chapter3done') {
@@ -1400,7 +1720,12 @@
             }
 
             if (isFinal === 'chapter3done') {
-                remove();
+                showChapterFourIntro();
+                return;
+            }
+
+            if (isFinal === 'chapter4intro') {
+                showChapterFourStep('chapter4-menu');
                 return;
             }
 
@@ -1638,6 +1963,24 @@
 
         if (current === 'chapter3-expire') {
             showChapterThreeStep('chapter3-balance');
+            return;
+        }
+
+        // 챕터 4 이전 스텝
+        if (current === 'chapter4-menu') {
+            moboCloseTourNav();
+            moboCloseTourCalcModal();
+            showChapterFourIntro();
+            return;
+        }
+
+        if (current === 'chapter4-open-calc') {
+            showChapterFourStep('chapter4-menu');
+            return;
+        }
+
+        if (current === 'chapter4-quick-tab') {
+            showChapterFourStep('chapter4-open-calc');
             return;
         }
     }
@@ -2090,6 +2433,8 @@
             const chapter3Index =
                 MOBO_CHAPTER3_STEPS.indexOf(savedTour.phase);
 
+            const chapter4Index =
+                MOBO_CHAPTER4_STEPS.indexOf(savedTour.phase);
 
             let stepLabel = '이전에 진행하던 단계';
 
@@ -2105,6 +2450,10 @@
                 stepLabel =
                     `챕터 3 · STEP ${chapter3Index + 1}`;
 
+            } else if (chapter4Index >= 0) {
+                stepLabel =
+                    `챕터 4 · STEP ${chapter4Index + 1}`;
+
             } else if (savedTour.phase === 'done') {
                 stepLabel = '챕터 1 완료 화면';
 
@@ -2113,6 +2462,12 @@
 
             } else if (savedTour.phase === 'chapter3-intro') {
                 stepLabel = '챕터 3 시작 화면';
+
+            } else if (savedTour.phase === 'chapter3-complete') {
+                stepLabel = '챕터 3 완료 화면';
+
+            } else if (savedTour.phase === 'chapter4-intro') {
+                stepLabel = '챕터 4 시작 화면';
             }
 
 
