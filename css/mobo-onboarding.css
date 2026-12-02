@@ -546,3 +546,45 @@ body.dark-mode .mobo-tour-start-floating {
         left: 1px;
     }
 }
+
+/* 하단 튜토리얼 버튼 아이콘과 텍스트 정렬 */
+.sync-btn-wrapper .mobo-tour-start-floating {
+    gap: 7px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Lucide 책 아이콘 */
+.sync-btn-wrapper .mobo-tour-start-floating svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.8;
+    flex-shrink: 0;
+}
+
+/* 텍스트 줄바꿈 방지 */
+.mobo-tour-start-label {
+    white-space: nowrap;
+}
+
+/* 튜토리얼 처음부터 다시 하기 */
+.mobo-tour-restart {
+    display: block;
+    margin: 16px auto 0;
+    padding: 6px 10px;
+
+    background: transparent;
+    border: none;
+    color: #85858e;
+
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.mobo-tour-restart:hover {
+    color: #30313b;
+}

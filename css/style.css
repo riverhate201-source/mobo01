@@ -6493,6 +6493,70 @@ body.dark-mode #mobo-noti-modal .mobo-noti-select {
 }
 
 
+/* =========================================
+   MOBO · 다크모드 버튼 컬러 통일
+========================================= */
+
+body.dark-mode {
+    --mobo-btn-bg: #242427;
+    --mobo-btn-border: #3c3d42;
+    --mobo-btn-hover: #323238;
+    --mobo-btn-text: #e9e9ee;
+}
+
+/* 일반 버튼 */
+body.dark-mode .menu-item,
+body.dark-mode .attend-btn:not(.done),
+body.dark-mode .quick-btn,
+body.dark-mode .add-work-btn,
+body.dark-mode .action-btns-container .act-btn,
+body.dark-mode .break-btn,
+body.dark-mode .scroll-btn,
+body.dark-mode .sync-btn {
+    background: var(--mobo-btn-bg);
+    border-color: var(--mobo-btn-border);
+    color: var(--mobo-btn-text);
+}
+
+/* 마우스 호버 */
+body.dark-mode .menu-item:hover,
+body.dark-mode .attend-btn:not(.done):hover,
+body.dark-mode .quick-btn:hover,
+body.dark-mode .add-work-btn:hover,
+body.dark-mode .action-btns-container .act-btn:hover,
+body.dark-mode .break-btn:hover,
+body.dark-mode .scroll-btn:hover,
+body.dark-mode .sync-btn:hover {
+    background: var(--mobo-btn-hover);
+}
+
+/* 저장하기 등 주요 실행 버튼 */
+body.dark-mode .save-btn {
+    background: #383940;
+    color: #f7f7fa;
+}
+
+/* 요일 버튼 기본 상태 */
+body.dark-mode .day-btn {
+    background: #242427;
+    border-color: #3c3d42;
+    color: #c7c7ce;
+}
+
+/* 요일 버튼 선택 상태 */
+body.dark-mode .day-btn.active {
+    background: #50525b !important;
+    border-color: #656773 !important;
+    color: #ffffff !important;
+}
+
+/* 계산기 선택된 탭 */
+body.dark-mode .calc-mode-tab.active {
+    background: #42434b;
+    color: #ffffff;
+}
+
+
 
 /* 애플(iOS/iPadOS) 강제 파란색 링크(데이터 탐지) 영구 박멸! */
 a[x-apple-data-detectors] {

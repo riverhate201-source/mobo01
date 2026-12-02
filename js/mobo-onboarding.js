@@ -11,6 +11,16 @@
     /* 마지막으로 진행한 튜토리얼 STEP */
     const MOBO_TOUR_PROGRESS_KEY = 'moboTourProgressV1';
 
+    let moboTourFinished = false;
+
+    /* 튜토리얼 전체 완료 처리 */
+    function moboFinishTour() {
+        moboTourFinished = true;
+
+        localStorage.removeItem(MOBO_TOUR_PROGRESS_KEY);
+        localStorage.removeItem(MOBO_TOUR_LATER_KEY);
+    }
+
     function moboReadTourProgress() {
         try {
             const raw = localStorage.getItem(
@@ -34,6 +44,8 @@
 
 
     /* 튜토리얼 시작 버튼 표시 상태 */
+
+    /* 튜토리얼 진행 여부에 따라 하단 버튼 변경 */
     function updateTourStartButton() {
         const button =
             document.getElementById('mobo-tour-start-floating');
@@ -44,13 +56,29 @@
             window.location.search
         ).get('moboTour') === '1';
 
+        const savedProgress = moboReadTourProgress();
+
         const paused =
             localStorage.getItem(MOBO_TOUR_LATER_KEY) === '1' ||
-            !!moboReadTourProgress();
+            !!savedProgress;
+
+        const buttonLabel = savedProgress
+            ? '튜토리얼 이어하기'
+            : '튜토리얼 시작하기';
+
+        const label =
+            button.querySelector('.mobo-tour-start-label');
+
+        if (label) {
+            label.textContent = buttonLabel;
+        }
+
+        button.setAttribute('aria-label', buttonLabel);
 
         button.style.display =
             paused && !tourRequested ? 'inline-flex' : 'none';
     }
+
 
     /* 기존 새로고침 버튼과 같은 영역에 생성 */
     function setupTourStartButton() {
@@ -68,21 +96,48 @@
             button.className = 'mobo-tour-start-floating';
             button.type = 'button';
 
-            button.textContent = '튜토리얼 시작하기';
+            button.innerHTML = `
+    <i data-lucide="book-open" aria-hidden="true"></i>
+    <span class="mobo-tour-start-label">
+        튜토리얼 시작하기
+    </span>
+`;
+
 
             button.addEventListener('click', () => {
+                if (active) return;
+
+                const hasSavedProgress = !!moboReadTourProgress();
+
                 localStorage.removeItem(MOBO_TOUR_LATER_KEY);
 
+                // 주소만 변경하고 페이지는 새로고침하지 않음
                 const url = new URL(window.location.href);
                 url.searchParams.set('moboTour', '1');
 
-                window.location.assign(url.href);
+                window.history.replaceState(
+                    window.history.state,
+                    '',
+                    url.pathname + url.search + url.hash
+                );
+
+                updateTourStartButton();
+
+                // 저장된 기록이 있으면 바로 해당 STEP으로
+                // 없다면 시작 화면을 즉시 표시
+                waitForApp(hasSavedProgress);
             });
+
 
             wrapper.appendChild(button);
         }
 
         updateTourStartButton();
+
+        // Lucide 책 아이콘 생성
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
     }
 
     if (document.readyState === 'loading') {
@@ -94,15 +149,6 @@
     } else {
         setupTourStartButton();
     }
-
-    // 튜토리얼 자체는 기존처럼 QA 주소에서만 시작
-    if (
-        new URLSearchParams(window.location.search)
-            .get('moboTour') !== '1'
-    ) {
-        return;
-    }
-
 
 
     const TOTAL = 7;
@@ -176,6 +222,15 @@
     let chapter2ProgressExperienced = false;
     let chapter2StepAbort = null;
 
+    let tourOpenedCoinModal = false;
+
+    const MOBO_CHAPTER3_STEPS = [
+        'chapter3-wallet',
+        'chapter3-open-wallet',
+        'chapter3-balance',
+        'chapter3-expire'
+    ];
+
 
     /* 챕터 2 단계 목록 */
     const MOBO_CHAPTER2_STEPS = [
@@ -223,13 +278,17 @@
 
     /* 현재 진행 단계 저장 */
     function moboSaveTourProgress() {
-        if (!active || !current) return;
+        if (moboTourFinished || !active || !current) return;
 
         const validPhase =
             PHASES.includes(current) ||
             MOBO_CHAPTER2_STEPS.includes(current) ||
-            current === 'done' ||
-            current === 'chapter2-intro';
+            MOBO_CHAPTER3_STEPS.includes(current) ||
+            [
+                'done',
+                'chapter2-intro',
+                'chapter3-intro'
+            ].includes(current);
 
         if (!validPhase) return;
 
@@ -254,6 +313,69 @@
             console.warn('튜토리얼 기록 저장 실패:', error);
         }
     }
+
+
+    /* 온보딩에서 등록한 연습 작품 찾기 */
+    function moboFindTutorialWorkIndex() {
+        const works =
+            state[tutorialPlatform]?.['월요일'];
+
+        if (!Array.isArray(works) || !tutorialSavedTitle) {
+            return -1;
+        }
+
+        // 기존에 기억한 위치부터 확인
+        if (
+            tutorialSavedIndex >= 0 &&
+            works[tutorialSavedIndex]?.title === tutorialSavedTitle
+        ) {
+            return tutorialSavedIndex;
+        }
+
+        // 작품 순서가 바뀌었다면 제목으로 재검색
+        return works.findIndex(
+            work => work?.title === tutorialSavedTitle
+        );
+    }
+
+    /* 연습 작품이 삭제되었을 때 안전하게 복구 */
+    function moboRecoverMissingTutorialWork() {
+        chapter2StepAbort?.abort();
+
+        if (tourOpenedActionModal) {
+            if (typeof closeActionModal === 'function') {
+                closeActionModal();
+            }
+
+            tourOpenedActionModal = false;
+        }
+
+        unlockTutorialDays();
+
+        // 없어진 작품에 대한 참조만 초기화
+        tutorialSavedIndex = -1;
+        tutorialSavedTitle = '';
+        tutorialTitleDraft = null;
+        chapter2ProgressExperienced = false;
+
+        // 기존에 저장된 잘못된 진행 위치 초기화
+        localStorage.removeItem(MOBO_TOUR_PROGRESS_KEY);
+
+        // 작품 등록이 가능한 월요일 화면으로 이동
+        changeDay('월요일');
+
+        current = 'add';
+        moboSaveTourProgress();
+
+        // 기존 환영 화면 레이아웃 사용
+        cover(
+            '연습 작품을 찾을 수 없어요',
+            '이전에 등록했던 연습 작품이 삭제되거나 이동된 것 같아요. 작품 등록 단계로 돌아가 새 작품을 등록하면 튜토리얼을 계속할 수 있어요.',
+            '다시 등록하기',
+            'missing-work'
+        );
+    }
+
 
     /* 저장된 단계로 복귀 */
     function moboRestoreTourProgress(saved) {
@@ -329,6 +451,24 @@
             return;
         }
 
+        // 등록했던 연습 작품이 필요한 단계인지 확인
+        const requiresTutorialWork =
+            phase === 'done' ||
+            phase === 'chapter2-intro' ||
+            MOBO_CHAPTER2_STEPS.includes(phase);
+
+        if (requiresTutorialWork) {
+            const foundIndex =
+                moboFindTutorialWorkIndex();
+
+            if (foundIndex < 0) {
+                moboRecoverMissingTutorialWork();
+                return;
+            }
+
+            tutorialSavedIndex = foundIndex;
+        }
+
         // 챕터 1 완료 화면 복원
         if (phase === 'done') {
             current = 'done';
@@ -352,34 +492,7 @@
         if (MOBO_CHAPTER2_STEPS.includes(phase)) {
             changeDay('월요일');
 
-            const works =
-                state[tutorialPlatform]?.['월요일'] || [];
-
-            const work = works[tutorialSavedIndex];
-
-            if (!work || work.title !== tutorialSavedTitle) {
-                tutorialSavedIndex = works.findIndex(
-                    item => item.title === tutorialSavedTitle
-                );
-            }
-
-            const needsRegisteredWork =
-                MOBO_CHAPTER2_STEPS.indexOf(phase) >= 3;
-
-            if (
-                needsRegisteredWork &&
-                tutorialSavedIndex < 0
-            ) {
-                alert(
-                    '튜토리얼에서 등록한 작품을 찾지 못했어요.\n' +
-                    '기존 작품 기록은 변경하지 않았습니다.'
-                );
-
-                showChapterTwoIntro();
-                return;
-            }
-
-            // 작품 관리 메뉴까지 열었던 경우
+            // 작품은 위에서 이미 확인했음
             if (phase === 'chapter2-actions') {
                 openActionModal(
                     tutorialPlatform,
@@ -391,6 +504,17 @@
             }
 
             showChapterTwoStep(phase);
+            return;
+        }
+
+        // 챕터 3 이어하기
+        if (phase === 'chapter3-intro') {
+            showChapterThreeIntro();
+            return;
+        }
+
+        if (MOBO_CHAPTER3_STEPS.includes(phase)) {
+            showChapterThreeStep(phase);
             return;
         }
 
@@ -520,6 +644,30 @@
             );
         }
 
+        // 챕터 3 · 재화 관리
+        if (current === 'chapter3-wallet') {
+            return document.querySelector(
+                '.wallet-master-wrapper'
+            );
+        }
+
+        if (current === 'chapter3-open-wallet') {
+            return document.querySelector(
+                '.bomtoon-wallet .coin-amount'
+            );
+        }
+
+        if (current === 'chapter3-balance') {
+            return document.getElementById(
+                'coin-input-val'
+            );
+        }
+
+        if (current === 'chapter3-expire') {
+            return document.querySelector(
+                '#coin-update-modal .expire-warning-box'
+            );
+        }
 
         return null;
     }
@@ -553,6 +701,8 @@
     }
     function remove() {
         active = false;
+        // 튜토리얼에서 연 지갑 설정창 정리
+        moboCloseTourCoinModal();
         document.removeEventListener(
             'input', moboSaveTourProgress, true
         );
@@ -607,6 +757,15 @@
 
     function showChapterTwoStep(phase) {
         if (!active) return;
+
+        const foundIndex = moboFindTutorialWorkIndex();
+
+        if (foundIndex < 0) {
+            moboRecoverMissingTutorialWork();
+            return;
+        }
+
+        tutorialSavedIndex = foundIndex;
 
         const steps = {
             'chapter2-cards': {
@@ -756,8 +915,11 @@
 
         } else {
             nextButton.style.display = '';
-            nextButton.textContent = '소개 마치기';
-            nextButton.onclick = remove;
+
+            nextButton.querySelector('span').textContent =
+                '다음 챕터';
+
+            nextButton.onclick = showChapterThreeIntro;
         }
 
 
@@ -859,6 +1021,259 @@
 
 
 
+    /* =========================================
+       CHAPTER 3 · 내 재화 관리
+    ========================================= */
+
+    /* 튜토리얼에서 열었던 지갑창만 닫기 */
+    function moboCloseTourCoinModal() {
+        if (
+            tourOpenedCoinModal &&
+            typeof closeCoinModal === 'function'
+        ) {
+            closeCoinModal();
+        }
+
+        tourOpenedCoinModal = false;
+    }
+
+    /* 챕터 3 시작 화면 */
+    function showChapterThreeIntro() {
+        if (!active) return;
+
+        chapter2StepAbort?.abort();
+
+        // 챕터 2의 작품 관리 메뉴 정리
+        if (tourOpenedActionModal) {
+            if (typeof closeActionModal === 'function') {
+                closeActionModal();
+            }
+
+            tourOpenedActionModal = false;
+        }
+
+        moboCloseTourCoinModal();
+
+        current = 'chapter3-intro';
+        moboSaveTourProgress();
+
+        cover(
+            '챕터 3 · 내 재화 관리하기',
+            '플랫폼별 보유 재화를 확인하고, 잔액과 소멸 예정 재화를 관리하는 방법을 알아보겠습니다.',
+            '시작하기',
+            'chapter3intro'
+        );
+    }
+
+    /* 챕터 3 개별 스텝 */
+    function showChapterThreeStep(phase) {
+        if (!active) return;
+
+        const steps = {
+            'chapter3-wallet': {
+                number: 1,
+                title: '내 지갑 살펴보기',
+                body: '이곳에서는 플랫폼별로 보유한 코인·캐시·머니를 확인할 수 있습니다. 지갑은 좌우로 넘기면서 살펴볼 수 있어요.',
+                next: 'chapter3-open-wallet'
+            },
+
+            'chapter3-open-wallet': {
+                number: 2,
+                title: '지갑 설정 열기',
+                body: '지갑에 표시된 재화 숫자를 누르면 잔액과 소멸 예정 재화를 설정할 수 있습니다. 봄툰 코인 숫자를 눌러보세요.',
+                hint: '재화는 실제로 변경하지 않습니다.',
+                next: null
+            },
+
+            'chapter3-balance': {
+                number: 3,
+                title: '현재 잔액 설정',
+                body: '이 입력칸에서는 플랫폼에서 실제로 보유한 재화의 수량을 설정할 수 있습니다. 지금은 입력하지 않고 위치만 확인해 보겠습니다.',
+                next: 'chapter3-expire'
+            },
+
+            'chapter3-expire': {
+                number: 4,
+                title: '소멸 예정 재화 설정',
+                body: '소멸 예정 재화가 있다면 수량과 소멸 날짜를 입력할 수 있습니다. 소멸 시간도 별도로 지정할 수 있으며, 저장하면 해당 플랫폼 지갑에 안내가 표시됩니다.',
+                hint: '지금은 저장하지 않고 설명만 살펴봅니다.',
+                next: null
+            }
+        };
+
+        const step = steps[phase];
+        if (!step) return;
+
+        // 이전 스텝의 클릭 이벤트 제거
+        chapter2StepAbort?.abort();
+        chapter2StepAbort = new AbortController();
+
+        // 지갑 설명 단계로 돌아갈 때 설정창 닫기
+        if (
+            phase === 'chapter3-wallet' ||
+            phase === 'chapter3-open-wallet'
+        ) {
+            moboCloseTourCoinModal();
+        }
+
+        // 입력칸 설명 단계에 직접 복귀하는 경우
+        if (
+            phase === 'chapter3-balance' ||
+            phase === 'chapter3-expire'
+        ) {
+            const modal =
+                document.getElementById('coin-update-modal');
+
+            if (modal?.style.display !== 'flex') {
+                updateCoin('bomtoon');
+                tourOpenedCoinModal = true;
+            }
+        }
+
+        // 봄툰 지갑이 보이도록 첫 페이지 선택
+        if (phase === 'chapter3-open-wallet') {
+            const slider =
+                document.getElementById('wallet-slider');
+
+            if (slider) {
+                slider.scrollLeft = 0;
+            }
+        }
+
+        current = phase;
+        buildStage();
+
+        // STEP 2에서만 강조된 영역 클릭 허용
+        focus.classList.toggle(
+            'mobo-tour-blocked',
+            phase !== 'chapter3-open-wallet'
+        );
+
+        card.querySelector('.mobo-tour-step').textContent =
+            `CHAPTER 3 · STEP ${step.number}`;
+
+        card.querySelector('h3').textContent =
+            step.title;
+
+        card.querySelector('.mobo-tour-body').textContent =
+            step.body;
+
+        const hint =
+            card.querySelector('.mobo-tour-hint');
+
+        hint.textContent = step.hint || '';
+        hint.style.display = step.hint ? '' : 'none';
+
+        const nextButton =
+            card.querySelector('.mobo-tour-next');
+
+        if (phase === 'chapter3-open-wallet') {
+            // 실제 숫자를 클릭해야 다음 스텝으로 이동
+            nextButton.style.display = 'none';
+
+        } else if (step.next) {
+            nextButton.style.display = '';
+
+            nextButton.onclick = () => {
+                showChapterThreeStep(step.next);
+            };
+
+        } else {
+            nextButton.style.display = '';
+
+            nextButton.querySelector('span').textContent =
+                '챕터 완료';
+
+            nextButton.onclick = showChapterThreeDone;
+        }
+
+        const target = getTarget();
+
+        if (!visible(target)) {
+            hint.textContent =
+                '안내할 영역을 찾지 못했습니다.';
+            hint.style.display = '';
+
+            nextButton.style.display = '';
+            nextButton.querySelector('span').textContent =
+                '나중에 하기';
+
+            nextButton.onclick = remove;
+            return;
+        }
+
+        // STEP 2 · 실제 설정창을 열었는지 확인
+        if (phase === 'chapter3-open-wallet') {
+            target.addEventListener('click', () => {
+                window.requestAnimationFrame(() => {
+                    if (
+                        !active ||
+                        current !== 'chapter3-open-wallet'
+                    ) {
+                        return;
+                    }
+
+                    const modal =
+                        document.getElementById(
+                            'coin-update-modal'
+                        );
+
+                    if (modal?.style.display === 'flex') {
+                        tourOpenedCoinModal = true;
+
+                        showChapterThreeStep(
+                            'chapter3-balance'
+                        );
+                    }
+                });
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+        target.scrollIntoView({
+            block: 'center',
+            inline: 'nearest',
+            behavior: 'instant'
+        });
+
+        layout();
+    }
+
+    /* 현재 마지막 챕터 완료 */
+    function showChapterThreeDone() {
+        if (!active) return;
+
+        chapter2StepAbort?.abort();
+
+        // 저장하지 않은 지갑창 닫기
+        moboCloseTourCoinModal();
+
+        // 새로고침하면 처음부터 테스트할 수 있도록
+        current = 'chapter3-complete';
+
+        localStorage.removeItem(
+            MOBO_TOUR_PROGRESS_KEY
+        );
+
+        localStorage.removeItem(
+            MOBO_TOUR_LATER_KEY
+        );
+
+        // 기존에 만든 전체 완료 처리 함수 활용
+        if (typeof moboFinishTour === 'function') {
+            moboFinishTour();
+        }
+
+        cover(
+            '챕터 3을 완료했어요!',
+            '지갑 잔액과 소멸 예정 재화를 관리하는 방법을 알아봤습니다. 다음에는 빠른 차감과 정주행 계산기를 배워볼 거예요.',
+            '모보로 돌아가기',
+            'chapter3done'
+        );
+    }
+
+
     function showChapterTwoIntro() {
         current = 'chapter2-intro';
         moboSaveTourProgress();
@@ -873,8 +1288,12 @@
 
 
     function cover(title, body, primary, isFinal) {
-        root.innerHTML = '';
+        // 전체 튜토리얼의 마지막 완료 화면
+        if (isFinal === 'chapter3done') {
+            moboFinishTour();
+        }
 
+        root.innerHTML = '';
         const bg = document.createElement('div');
         bg.className = 'mobo-tour-coverall';
 
@@ -914,6 +1333,45 @@
         bg.querySelector('h2').textContent = title;
         bg.querySelector('p').textContent = body;
 
+        // 챕터 3 화면 상단 표시
+        if (isFinal === 'chapter3intro') {
+            bg.querySelector('.mobo-tour-kicker').textContent =
+                'CHAPTER 03';
+        }
+
+        if (isFinal === 'chapter3done') {
+            bg.querySelector('.mobo-tour-kicker').textContent =
+                'CHAPTER 03 · COMPLETE';
+        }
+
+
+        /* 이어하기 화면에서 처음부터 다시 시작할 수 있게 */
+        if (isFinal === 'resume') {
+            const restartBtn = document.createElement('button');
+
+            restartBtn.type = 'button';
+            restartBtn.className = 'mobo-tour-restart';
+            restartBtn.textContent = '처음부터 다시 하기';
+
+            restartBtn.onclick = () => {
+                // 튜토리얼 기록만 초기화
+                localStorage.removeItem(MOBO_TOUR_PROGRESS_KEY);
+                localStorage.removeItem(MOBO_TOUR_LATER_KEY);
+
+                // 튜토리얼 첫 화면으로 재진입
+                window.location.reload();
+            };
+
+            bg.querySelector('.mobo-tour-welcome')
+                .appendChild(restartBtn);
+        }
+
+
+        if (isFinal === 'missing-work') {
+            bg.querySelector('.mobo-tour-kicker').textContent =
+                'CHAPTER 02 · RECOVERY';
+        }
+
         // 튜토리얼 완성 후 실제 측정 시간으로 변경
         const estimatedTourTime = '';
 
@@ -933,6 +1391,21 @@
 
         startBtn.onclick = () => {
 
+            if (isFinal === 'chapter3intro') {
+                showChapterThreeStep('chapter3-wallet');
+                return;
+            }
+
+            if (isFinal === 'chapter3done') {
+                remove();
+                return;
+            }
+
+            if (isFinal === 'missing-work') {
+                showPhase('add');
+                return;
+            }
+
             if (isFinal === 'resume') {
                 const saved = moboReadTourProgress();
                 moboRestoreTourProgress(saved);
@@ -951,19 +1424,11 @@
 
 
         const laterBtn = bg.querySelector('.mobo-tour-link');
-        laterBtn.textContent =
-            isFinal === 'resume' || !isFinal
-                ? '나중에 하기'
-                : '닫기';
+        laterBtn.textContent = '나중에 하기';
 
         laterBtn.onclick = () => {
             // 최종 완료 화면에서는 다시 시작 버튼을 띄우지 않음
-            if (isFinal === 'chapter3done') {
-                localStorage.removeItem(MOBO_TOUR_LATER_KEY);
-                remove();
-                updateTourStartButton();
-                return;
-            }
+
 
             // 나중에 다시 실행할 수 있도록 기억
             localStorage.setItem(MOBO_TOUR_LATER_KEY, '1');
@@ -986,7 +1451,10 @@
 
 
 
-        if (isFinal && isFinal !== 'resume') {
+        if (
+            isFinal &&
+            !['resume', 'missing-work'].includes(isFinal)
+        ) {
             startBtn.querySelector(
                 '[data-lucide="arrow-right"], svg'
             )?.remove();
@@ -1148,12 +1616,38 @@
                 chapter2Steps[chapter2Index - 1]
             );
         }
+
+        // 챕터 3 이전 스텝
+        if (current === 'chapter3-wallet') {
+            showChapterThreeIntro();
+            return;
+        }
+
+        if (current === 'chapter3-open-wallet') {
+            showChapterThreeStep('chapter3-wallet');
+            return;
+        }
+
+        if (current === 'chapter3-balance') {
+            showChapterThreeStep('chapter3-open-wallet');
+            return;
+        }
+
+        if (current === 'chapter3-expire') {
+            showChapterThreeStep('chapter3-balance');
+            return;
+        }
     }
 
 
 
     function showPhase(phase) {
         if (!active) return;
+
+        // 작품 등록 단계에서는 반드시 월요일 탭으로 전환
+        if (phase === 'add' && viewDay !== '월요일') {
+            changeDay('월요일');
+        }
 
         current = phase;
 
@@ -1338,7 +1832,7 @@
         if (overlayClosed() && newCount > startCount && startCount >= 0) {
             tourOpenedModal = false;
             current = 'done';
-            moboSaveTourProgress(); chapter2ProgressExperienced = true;
+            moboSaveTourProgress();
 
             cover(
                 '첫 작품 등록을 완료했습니다!',
@@ -1531,7 +2025,9 @@
         cardTop = Math.min(cardTop, h - cardH - 6);
         Object.assign(card.style, { left: cardLeft + 'px', top: cardTop + 'px' });
     }
-    function begin() {
+    function begin(directResume = false) {
+        if (active) return;
+
         active = true;
 
         // 키보드가 열리기 전 모바일 화면 높이 기억
@@ -1574,6 +2070,12 @@
 
 
         const savedTour = moboReadTourProgress();
+        // 하단 이어하기 버튼으로 실행했다면
+        // 확인창 없이 저장된 STEP으로 바로 이동
+        if (directResume && savedTour) {
+            moboRestoreTourProgress(savedTour);
+            return;
+        }
 
         if (savedTour) {
             const chapter1Index =
@@ -1581,6 +2083,10 @@
 
             const chapter2Index =
                 MOBO_CHAPTER2_STEPS.indexOf(savedTour.phase);
+
+            const chapter3Index =
+                MOBO_CHAPTER3_STEPS.indexOf(savedTour.phase);
+
 
             let stepLabel = '이전에 진행하던 단계';
 
@@ -1592,12 +2098,20 @@
                 stepLabel =
                     `챕터 2 · STEP ${chapter2Index + 1}`;
 
+            } else if (chapter3Index >= 0) {
+                stepLabel =
+                    `챕터 3 · STEP ${chapter3Index + 1}`;
+
             } else if (savedTour.phase === 'done') {
                 stepLabel = '챕터 1 완료 화면';
 
             } else if (savedTour.phase === 'chapter2-intro') {
                 stepLabel = '챕터 2 시작 화면';
+
+            } else if (savedTour.phase === 'chapter3-intro') {
+                stepLabel = '챕터 3 시작 화면';
             }
+
 
             cover(
                 '튜토리얼을 이어서 할까요?',
@@ -1617,14 +2131,42 @@
 
 
     }
-    function waitForApp() {
-        const openModal = [...document.querySelectorAll('.modal-overlay')]
-            .some(el => visible(el) && getComputedStyle(el).display !== 'none');
+
+    function waitForApp(directResume = false) {
+        if (active) return;
+
+        const openModal = [
+            ...document.querySelectorAll('.modal-overlay')
+        ].some(el =>
+            visible(el) &&
+            getComputedStyle(el).display !== 'none'
+        );
+
         if (openModal) {
-            window.setTimeout(waitForApp, 600);
+            window.setTimeout(
+                () => waitForApp(directResume),
+                600
+            );
             return;
         }
-        begin();
+
+        begin(directResume);
     }
-    window.addEventListener('load', () => window.setTimeout(waitForApp, 500), { once: true });
+
+    // QA 주소로 직접 접속했을 때만 자동 실행
+    const tourRequestedAtLoad =
+        new URLSearchParams(window.location.search)
+            .get('moboTour') === '1';
+
+    if (tourRequestedAtLoad) {
+        window.addEventListener(
+            'load',
+            () => window.setTimeout(
+                () => waitForApp(false),
+                500
+            ),
+            { once: true }
+        );
+    }
+
 })();

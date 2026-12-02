@@ -13170,30 +13170,6 @@ function initThemeSwitchSwipe() {
     });
 }
 
-/* =========================================
-   🎉 폰트 업데이트 공지 팝업 (1회용 마법)
-========================================= */
-
-document.addEventListener('DOMContentLoaded', function () {
-    // 1. 브라우저 기억상자에 'font_update_seen'이라는 도장이 찍혀있는지 확인합니다.
-    const hasSeenNotice = localStorage.getItem('font_update_seen');
-    const updateModal = document.getElementById('update-notice-modal');
-
-    // 2. 도장이 없다면? (처음 들어온 유저라면) 팝업을 짠! 하고 보여줍니다.
-    if (!hasSeenNotice && updateModal) {
-        updateModal.style.display = 'flex';
-    }
-});
-
-// 3. '확인했어요!' 버튼을 누르면 실행되는 함수
-function closeUpdateNotice() {
-    // 팝업을 숨기고
-    document.getElementById('update-notice-modal').style.display = 'none';
-
-    // 브라우저 기억상자에 "이 사람 팝업 봤음!" 하고 도장을 꾹 찍어줍니다. (이제 다신 안 뜸!)
-    localStorage.setItem('font_update_seen', 'true');
-}
-
 // ☁️ 고화질 사진을 ImgBB 창고에 올리고 '주소(URL)'를 받아오는 함수
 async function uploadImageToImgBB(base64Data) {
     const apiKey = '6963cfb507df01b542e8d66d26483e29';
