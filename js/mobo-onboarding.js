@@ -57,7 +57,7 @@
         save: {
             title: '작품 저장하기',
             body: '입력한 제목과 요일을 확인한 후 ‘저장하기’를 눌러주세요. 작품이 실제 목록에 등록됩니다.',
-            hint: '저장하지 않으려면 아래 ‘튜토리얼 종료’를 눌러주세요.'
+            hint: '내용을 다시 확인하려면 ‘이전 스텝’을 눌러주세요.'
         }
     };
 
@@ -74,6 +74,9 @@
     let tutorialSavedIndex = -1;
     let tutorialSavedTitle = '';
     let tourOpenedActionModal = false;
+    let tutorialTitleDraft = null;
+    let chapter2ProgressExperienced = false;
+    let chapter2StepAbort = null;
 
 
 
@@ -230,6 +233,7 @@
     }
     function remove() {
         active = false;
+        chapter2StepAbort?.abort();
 
         if (tourOpenedActionModal) {
             if (typeof closeActionModal === 'function') {
@@ -353,6 +357,10 @@
         const step = steps[phase];
         if (!step) return;
 
+        // 이전 단계에서 등록한 클릭 이벤트 정리
+        chapter2StepAbort?.abort();
+        chapter2StepAbort = new AbortController();
+
         current = phase;
         buildStage();
 
@@ -361,10 +369,11 @@
 
         focus.classList.toggle(
             'mobo-tour-blocked',
-            ![
-                'chapter2-progress',
-                'chapter2-menu'
-            ].includes(phase)
+            !['chapter2-progress', 'chapter2-menu'].includes(phase) ||
+            (
+                phase === 'chapter2-progress' &&
+                chapter2ProgressExperienced
+            )
         );
 
 
@@ -389,22 +398,37 @@
 
 
 
+
         if (
+            phase === 'chapter2-progress' &&
+            chapter2ProgressExperienced
+        ) {
+            // 이미 +1화 체험을 완료했다면 다시 누르지 않음
+            nextButton.style.display = '';
+            nextButton.onclick = () =>
+                showChapterTwoStep('chapter2-menu');
+
+            hint.textContent =
+                '이미 +1화 체험을 완료했어요. 다음으로 넘어가 주세요.';
+            hint.style.display = '';
+
+        } else if (
             phase === 'chapter2-progress' ||
             phase === 'chapter2-menu'
         ) {
             nextButton.style.display = 'none';
 
-
         } else if (step.next) {
+            nextButton.style.display = '';
             nextButton.onclick = () =>
                 showChapterTwoStep(step.next);
 
         } else {
-            // 다음 작품 관리 체험을 연결하기 전 임시 버튼
+            nextButton.style.display = '';
             nextButton.textContent = '소개 마치기';
             nextButton.onclick = remove;
         }
+
 
 
         const target = getTarget();
@@ -421,7 +445,11 @@
 
 
 
-        if (phase === 'chapter2-progress') {
+
+        if (
+            phase === 'chapter2-progress' &&
+            !chapter2ProgressExperienced
+        ) {
             const progressBadge = target
                 .closest('.webtoon-card-link')
                 ?.querySelector('.progress-badge');
@@ -443,17 +471,15 @@
                 const updatedProgress =
                     progressBadge?.textContent.trim();
 
-                // 실제 감상 진도가 변경되었을 때만 진행
                 if (
                     progressBadge &&
                     updatedProgress !== previousProgress
                 ) {
+                    chapter2ProgressExperienced = true;
                     transitionPending = true;
 
-                    // 대기 중 추가 클릭 차단
                     focus.classList.add('mobo-tour-blocked');
 
-                    // 변경된 진도를 1초간 보여준 뒤 다음 단계로
                     timer = window.setTimeout(() => {
                         if (
                             active &&
@@ -463,8 +489,9 @@
                         }
                     }, 1000);
                 }
-            });
+            }, { signal: chapter2StepAbort.signal });
         }
+
 
 
 
@@ -482,7 +509,10 @@
                     tourOpenedActionModal = true;
                     showChapterTwoStep('chapter2-actions');
                 }
-            }, { once: true });
+            }, {
+                once: true,
+                signal: chapter2StepAbort.signal
+            });
         }
 
 
@@ -603,7 +633,10 @@
           <h3></h3><p class="mobo-tour-body"></p>
           <p class="mobo-tour-hint"></p>
           <div class="mobo-tour-actions">
-            <button class="mobo-tour-link" type="button">튜토리얼 종료</button>
+            <button class="mobo-tour-link" type="button">
+            <span>이전 스텝</span>
+    <i data-lucide="arrow-left"></i>
+    </button>
             
 <button class="mobo-tour-next" type="button">
     <span>다음</span>
@@ -611,7 +644,7 @@
 </button>
 
           </div>`;
-        card.querySelector('.mobo-tour-link').onclick = remove;
+        card.querySelector('.mobo-tour-link').onclick = previous;
         card.querySelector('.mobo-tour-next').onclick = next;
         root.append(card);
 
@@ -649,6 +682,85 @@
 
         tutorialDayLocks.clear();
     }
+
+
+    /* 이전 스텝으로 돌아가기 */
+    function previous() {
+        if (!active) return;
+
+        window.clearTimeout(timer);
+
+        // 챕터 1의 첫 단계에서는 환영 화면으로
+        if (current === 'overview') {
+            cover(
+                '모보에 오신 것을 환영합니다.',
+                '웹툰 연재 일정부터 코인·캐시 관리까지, 튜토리얼을 통해 모보의 주요 기능을 직접 사용하며 익혀보세요.',
+                '시작하기',
+                false
+            );
+            return;
+        }
+
+        // 챕터 1
+        const chapter1Index = PHASES.indexOf(current);
+
+        if (chapter1Index > 0) {
+            if (current === 'title') {
+                // 제목을 기억하고 작품 추가 창을 닫음
+                tutorialTitleDraft =
+                    document.getElementById('input-title')?.value || '';
+
+                if (
+                    tourOpenedModal &&
+                    !overlayClosed() &&
+                    typeof closeAddModal === 'function'
+                ) {
+                    closeAddModal();
+                }
+
+                tourOpenedModal = false;
+            }
+
+            showPhase(PHASES[chapter1Index - 1]);
+            return;
+        }
+
+        // 챕터 2
+        const chapter2Steps = [
+            'chapter2-cards',
+            'chapter2-summary',
+            'chapter2-filter',
+            'chapter2-detail',
+            'chapter2-info',
+            'chapter2-image',
+            'chapter2-progress',
+            'chapter2-menu',
+            'chapter2-actions'
+        ];
+
+        const chapter2Index = chapter2Steps.indexOf(current);
+
+        if (chapter2Index === 0) {
+            showChapterTwoIntro();
+            return;
+        }
+
+        if (chapter2Index > 0) {
+            // 관리 메뉴가 열려 있다면 먼저 닫기
+            if (
+                current === 'chapter2-actions' &&
+                typeof closeActionModal === 'function'
+            ) {
+                closeActionModal();
+                tourOpenedActionModal = false;
+            }
+
+            showChapterTwoStep(
+                chapter2Steps[chapter2Index - 1]
+            );
+        }
+    }
+
 
 
     function showPhase(phase) {
@@ -811,6 +923,19 @@
             tourOpenedModal = true;
 
             showPhase('title');
+
+            // 이전 단계로 돌아가기 전 입력했던 제목 복원
+            if (tutorialTitleDraft !== null) {
+                const titleInput =
+                    document.getElementById('input-title');
+
+                if (titleInput) {
+                    titleInput.value = tutorialTitleDraft;
+                }
+
+                tutorialTitleDraft = null;
+                fieldUpdate();
+            }
 
         } else if (current === 'save') {
             // 실제 저장 성공 여부를 확인한 뒤 진행
