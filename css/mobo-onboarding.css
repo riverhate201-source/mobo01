@@ -421,3 +421,53 @@ body.mobo-tour-overview .day-btn {
 .mobo-tour-focus.mobo-tour-blocked {
     pointer-events: auto;
 }
+
+
+/* 모바일 키보드 입력 중 미니 가이드 */
+.mobo-tour-mini-guide {
+    position: fixed;
+    display: none;
+    width: max-content;
+    max-width: calc(100vw - 28px);
+
+    padding: 9px 13px;
+    border: 1px solid #f3bdd1;
+    border-radius: 12px;
+
+    background: #fff3f8;
+    color: #983a66;
+
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    white-space: normal;
+    word-break: keep-all;
+
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.12);
+
+    z-index: 2;
+    pointer-events: none;
+}
+
+/* 아래쪽 화살표 */
+.mobo-tour-mini-guide::after {
+    content: "";
+    position: absolute;
+
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+
+    border: 7px solid transparent;
+    border-top-color: #fff3f8;
+}
+
+/* 말풍선이 입력칸 아래로 이동한 경우 */
+.mobo-tour-mini-guide.mobo-tour-mini-below::after {
+    top: auto;
+    bottom: 100%;
+
+    border-top-color: transparent;
+    border-bottom-color: #fff3f8;
+}

@@ -65,6 +65,7 @@
     let startCount = 0, tourOpenedModal = false, frame = 0;
 
     let tourFullViewportHeight = 0;
+    let miniGuide = null;
 
     let focus = null, masks = [];
 
@@ -614,6 +615,12 @@
         card.querySelector('.mobo-tour-next').onclick = next;
         root.append(card);
 
+        // 모바일 키보드 입력 중 표시할 미니 가이드
+        miniGuide = document.createElement('div');
+        miniGuide.className = 'mobo-tour-mini-guide';
+        miniGuide.setAttribute('role', 'note');
+        root.append(miniGuide);
+
         if (typeof lucide !== 'undefined') {
             lucide.createIcons();
         }
@@ -933,7 +940,7 @@
                 target.closest('#custom-modal .modal-content');
 
             if (modalContent) {
-                const safeTop = visibleTop + 16;
+                const safeTop = visibleTop + 70;
                 const safeBottom = visibleBottom - 16;
 
                 if (raw.bottom > safeBottom) {
@@ -946,6 +953,59 @@
                 }
             }
         }
+
+
+        /* 키보드가 열리면 입력칸 위에 미니 안내 표시 */
+        if (miniGuide) {
+            miniGuide.style.display =
+                keyboardOpen ? 'block' : 'none';
+
+            if (keyboardOpen) {
+                miniGuide.textContent =
+                    current === 'title'
+                        ? '"테스트"라고 입력해 보세요!'
+                        : '1화당 필요 재화를 입력해 주세요!';
+
+                // 스크롤 후 입력칸 위치를 다시 확인
+                const rect = target.getBoundingClientRect();
+
+                const guideW = miniGuide.offsetWidth;
+                const guideH = miniGuide.offsetHeight;
+
+                const guideLeft = Math.max(
+                    12,
+                    Math.min(
+                        w - guideW - 12,
+                        rect.left + (rect.width - guideW) / 2
+                    )
+                );
+
+                let guideTop = Math.max(
+                    visibleTop + 8,
+                    rect.top - guideH - 12
+                );
+
+                // 위쪽 공간이 부족하면 입력칸 아래쪽에 표시
+                const mustShowBelow =
+                    guideTop + guideH + 5 > rect.top &&
+                    rect.bottom + guideH + 14 < visibleBottom;
+
+                if (mustShowBelow) {
+                    guideTop = rect.bottom + 12;
+                }
+
+                miniGuide.classList.toggle(
+                    'mobo-tour-mini-below',
+                    mustShowBelow
+                );
+
+                Object.assign(miniGuide.style, {
+                    left: guideLeft + 'px',
+                    top: guideTop + 'px'
+                });
+            }
+        }
+
 
         const cardW = card.offsetWidth, cardH = card.offsetHeight;
         const cardLeft = Math.max(14, Math.min(w - cardW - 14, left + (right - left) / 2 - cardW / 2));
