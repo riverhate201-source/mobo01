@@ -258,7 +258,10 @@
         'chapter4-result-deduct',
         'chapter4-cum-entry',
         'chapter4-cum-list',
-        'chapter4-cum-actions'
+        'chapter4-cum-actions',
+        'chapter4-cum-demo',
+        'chapter4-cum-demo-toggle',
+        'chapter4-cum-demo-result'
     ];
 
     const MOBO_CALC_INPUT_STEPS = {
@@ -276,20 +279,30 @@
         'chapter4-cum-entry'
     ];
 
+    // 누적 계산 연습용 화면 단계
+    const MOBO_CUM_DEMO_STEPS = [
+        'chapter4-cum-demo',
+        'chapter4-cum-demo-toggle',
+        'chapter4-cum-demo-result'
+    ];
+
     // 누적 계산 화면 단계
     const MOBO_CUM_LIST_STEPS = [
         'chapter4-cum-list',
-        'chapter4-cum-actions'
+        'chapter4-cum-actions',
+        ...MOBO_CUM_DEMO_STEPS
     ];
 
-    // 클릭하지 않고 설명만 살펴보는 단계
     const MOBO_CALC_READONLY_STEPS = [
         'chapter4-quick-platform',
         'chapter4-quick-actions',
         'chapter4-calc-result',
         'chapter4-result-wallet',
         'chapter4-result-deduct',
-        ...MOBO_CUM_LIST_STEPS
+
+        ...MOBO_CUM_LIST_STEPS.filter(
+            step => step !== 'chapter4-cum-demo-toggle'
+        )
     ];
 
     const MOBO_CALC_PRACTICE_STEPS = [
@@ -903,6 +916,27 @@
         if (current === 'chapter4-cum-actions') {
             return document.getElementById(
                 'mobo-cum-bottom-actions'
+            );
+        }
+
+        // 연습용 누적 계산 목록
+        if (current === 'chapter4-cum-demo') {
+            return document.querySelector(
+                '#mobo-tour-cum-preview .mobo-cum-group'
+            );
+        }
+
+        // 연습 작품 제외 버튼
+        if (current === 'chapter4-cum-demo-toggle') {
+            return document.getElementById(
+                'mobo-tour-cum-toggle'
+            );
+        }
+
+        // 제외 후 변경된 합계
+        if (current === 'chapter4-cum-demo-result') {
+            return document.querySelector(
+                '#mobo-tour-cum-preview .mobo-cum-summary-row'
             );
         }
 
@@ -1523,8 +1557,172 @@
         );
     }
 
+    /* =========================================
+   튜토리얼 전용 누적 계산 예시
+========================================= */
+
+    let tourCumListDisplay = null;
+
+
+    // 연습용 목록 제거 및 실제 목록 복원
+    function moboRemoveTourCumDemo() {
+
+        document.getElementById(
+            'mobo-tour-cum-preview'
+        )?.remove();
+
+        const realList =
+            document.getElementById('mobo-cum-items');
+
+        if (realList && tourCumListDisplay !== null) {
+
+            realList.style.display =
+                tourCumListDisplay;
+        }
+
+        tourCumListDisplay = null;
+    }
+
+
+    // 연습용 누적 계산 목록 생성
+    function moboShowTourCumDemo(excluded = false) {
+
+        moboRemoveTourCumDemo();
+
+        const realList =
+            document.getElementById('mobo-cum-items');
+
+        if (!realList) return;
+
+        // 기존 목록은 삭제하지 않고 잠시 숨김
+        tourCumListDisplay = realList.style.display;
+        realList.style.display = 'none';
+
+        const preview = document.createElement('div');
+
+        preview.id = 'mobo-tour-cum-preview';
+
+        Object.assign(preview.style, {
+            flex: '1 1 auto',
+            minHeight: '0',
+            minWidth: '0',
+            overflowY: 'auto',
+            overflowX: 'hidden'
+        });
+
+        const total = excluded ? 255 : 285;
+        const count = excluded ? 1 : 2;
+
+        preview.innerHTML = `
+        <p class="mobo-cum-description"
+           style="font-size:12px; opacity:0.75;">
+            튜토리얼 전용 연습 목록
+        </p>
+
+        <section class="mobo-cum-group">
+
+            <div class="mobo-cum-group-head">
+
+                <h4 class="mobo-cum-group-title">
+                    레진코믹스 · ${count}/2개 포함
+                </h4>
+
+            </div>
+
+            <div class="mobo-cum-summary-row">
+
+                <div class="mobo-cum-summary-cell">
+
+                    <span class="mobo-cum-summary-label">
+                        총 구매 비용
+                    </span>
+
+                    <strong class="mobo-cum-summary-value">
+                        ${total} C
+                    </strong>
+
+                </div>
+
+                <div class="mobo-cum-summary-cell">
+
+                    <span class="mobo-cum-summary-label">
+                        예상 코인백
+                    </span>
+
+                    <strong class="mobo-cum-summary-value is-cashback">
+                        +127 C
+                    </strong>
+
+                </div>
+
+            </div>
+
+
+            <div class="mobo-cum-card">
+
+                <div class="mobo-cum-card-info">
+
+                    <div class="mobo-cum-card-title">
+                        연습 작품 A
+                    </div>
+
+                    <div class="mobo-cum-card-desc">
+                        255 C · 코인백 +127 C
+                    </div>
+
+                </div>
+
+                <div class="mobo-cum-actions">
+                    <button type="button"
+                            class="mobo-cum-mini">
+                        제외
+                    </button>
+                </div>
+
+            </div>
+
+
+            <div class="mobo-cum-card ${excluded ? 'is-excluded' : ''}">
+
+                <div class="mobo-cum-card-info">
+
+                    <div class="mobo-cum-card-title">
+                        연습 작품 B
+                    </div>
+
+                    <div class="mobo-cum-card-desc">
+                        30 C · 코인백 +0 C
+                        ${excluded ? ' · 합계에서 제외' : ''}
+                    </div>
+
+                </div>
+
+                <div class="mobo-cum-actions">
+
+                    <button type="button"
+                            id="mobo-tour-cum-toggle"
+                            class="mobo-cum-mini">
+
+                        ${excluded ? '포함' : '제외'}
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+    `;
+
+        realList.before(preview);
+    }
+
     /* 튜토리얼에서 열린 메뉴와 계산기 정리 */
     function moboCloseTourCalcModal() {
+
+        // 실제 누적 목록 복원
+        moboRemoveTourCumDemo();
+
         if (
             tourOpenedCalcModal &&
             typeof closeCalcModal === 'function'
@@ -1684,6 +1882,27 @@
                 title: '누적 계산 목록 관리',
                 body: '목록 비우기로 담아둔 계산 결과를 삭제하거나, 지갑 차감으로 포함된 작품의 필요 재화를 한 번에 차감할 수 있습니다.',
                 hint: '튜토리얼에서는 기존 목록과 지갑을 변경하지 않습니다.'
+            },
+
+            'chapter4-cum-demo': {
+                number: 20,
+                title: '누적 계산 직접 체험하기',
+                body: '두 작품을 누적 계산에 담았을 때의 예시입니다. 플랫폼별 총 구매 비용과 예상 코인백을 한눈에 확인할 수 있습니다.',
+                hint: '기존 목록과 분리된 연습용 작품입니다.'
+            },
+
+            'chapter4-cum-demo-toggle': {
+                number: 21,
+                title: '계산할 작품 선택하기',
+                body: '나중에 감상할 작품은 제외 버튼으로 잠시 합계에서 뺄 수 있습니다. 작품 자체가 삭제되는 것은 아닙니다.',
+                hint: '연습 작품 B의 제외 버튼을 눌러보세요.'
+            },
+
+            'chapter4-cum-demo-result': {
+                number: 22,
+                title: '변경된 합계 확인하기',
+                body: '제외한 작품의 금액이 총 구매 비용에서 빠졌습니다. 다시 포함하면 언제든 합계에 추가할 수 있습니다.',
+                hint: '연습용 계산이므로 실제 목록과 지갑은 변경되지 않았습니다.'
             }
         };
 
@@ -1692,6 +1911,11 @@
 
         chapter2StepAbort?.abort();
         chapter2StepAbort = new AbortController();
+
+        // 연습용 목록을 벗어나면 실제 목록 복원
+        if (!MOBO_CUM_DEMO_STEPS.includes(phase)) {
+            moboRemoveTourCumDemo();
+        }
 
 
         // STEP 1 · 메뉴가 닫힌 상태
@@ -1801,6 +2025,13 @@
 
                 if (cumulative?.style.display !== 'block') {
                     moboCumOpen('calc');
+                }
+                // 튜토리얼 전용 연습 목록 표시
+                if (MOBO_CUM_DEMO_STEPS.includes(phase)) {
+
+                    moboShowTourCumDemo(
+                        phase === 'chapter4-cum-demo-result'
+                    );
                 }
 
             } else if (
@@ -2337,9 +2568,14 @@
                 'chapter4-cum-entry',
 
             'chapter4-cum-list':
-                'chapter4-cum-actions'
-        };
+                'chapter4-cum-actions',
 
+            'chapter4-cum-actions':
+                'chapter4-cum-demo',
+
+            'chapter4-cum-demo':
+                'chapter4-cum-demo-toggle'
+        };
         if (explanationNextSteps[phase]) {
 
             nextButton.style.display = '';
@@ -2382,6 +2618,27 @@
 
                     }
                 });
+
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+        // STEP 21 · 연습 작품 제외 체험
+        if (phase === 'chapter4-cum-demo-toggle') {
+
+            target.addEventListener('click', () => {
+
+                if (
+                    !active ||
+                    current !== 'chapter4-cum-demo-toggle'
+                ) return;
+
+                // 실제 목록을 수정하지 않고
+                // 제외 상태의 연습 화면으로 이동
+                showChapterFourStep(
+                    'chapter4-cum-demo-result'
+                );
 
             }, {
                 signal: chapter2StepAbort.signal
