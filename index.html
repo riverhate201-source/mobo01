@@ -86,34 +86,109 @@
 
                 </div>
 
+                <!-- 내 모보 설정 -->
                 <div class="nav-section">
-                    <h4>보기 설정</h4>
-                    <button onclick="openPlatformSettingModal()" class="menu-item">플랫폼 설정 및 순서</button>
-                    <button onclick="openLinkSettingModal()" class="menu-item">출석 링크 직접 설정</button>
-                </div>
 
-                <div class="nav-section">
-                    <h4>특별 분류</h4>
+                    <h4>내 모보 설정</h4>
 
-                    <button onclick="handleMenuAction('day', '10일 연재')" class="menu-item"> 10일 연재 작품</button>
-                    <button id="menu-biweekly" onclick="handleMenuAction('day', '격주 연재')" class="menu-item"
-                        style="display: none;">격주 연재
-                        작품</button>
-                    <button onclick="handleMenuAction('day', '휴재')" class="menu-item"> 휴재 중인 작품</button>
-                    <button onclick="handleMenuAction('day', '완결')" class="menu-item"> 완결된 작품</button>
-
-                </div>
-
-                <div class="nav-section">
-                    <h4>편의 기능</h4>
-                    <button onclick="openSearchModal()" class="menu-item">작품 검색하기</button>
-                    <button onclick="openCalcModal()" class="menu-item">정주행 계산기 · 빠른 차감</button>
-                    <button onclick="deductToday()" class="menu-item">오늘 작품 미리 정산</button>
-                    <button class="menu-item" onclick="showMonthlyReport()">이번 달 월말정산 보기
+                    <button onclick="openPlatformSettingModal()" class="menu-item">
+                        플랫폼 설정 및 순서
                     </button>
+
+                    <button onclick="openLinkSettingModal()" class="menu-item">
+                        출석 링크 직접 설정
+                    </button>
+
+                </div>
+
+
+                <!-- 작품 모아보기 -->
+                <!-- 작품 모아보기 -->
+                <div class="nav-section">
+
+                    <h4>작품 모아보기</h4>
+
+                    <div id="mobo-menu-work-grid" class="mobo-menu-work-grid no-biweekly">
+
+                        <!-- 10일 연재 -->
+                        <button type="button" id="menu-ten-day" onclick="handleMenuAction('day', '10일 연재')"
+                            class="menu-item mobo-menu-data-btn">
+                            <span>10일 연재</span>
+
+                        </button>
+
+                        <!-- 격주 연재 -->
+                        <button type="button" id="menu-biweekly" onclick="handleMenuAction('day', '격주 연재')"
+                            class="menu-item mobo-menu-data-btn" style="display: none;">
+
+                            
+
+                            <span>격주 연재</span>
+
+                        </button>
+
+                        <!-- 휴재 -->
+                        <button type="button" onclick="handleMenuAction('day', '휴재')"
+                            class="menu-item mobo-menu-data-btn">
+
+                            
+
+                            <span>휴재 작품</span>
+
+                        </button>
+
+                        <!-- 완결 -->
+                        <button type="button" onclick="handleMenuAction('day', '완결')"
+                            class="menu-item mobo-menu-data-btn">
+
+                            
+                            <span>완결 작품</span>
+
+                        </button>
+
+                    </div>
+
+                    <!-- 작품 검색 -->
+                    <button type="button" onclick="openSearchModal()" class="menu-item mobo-menu-search-btn">
+
+                        <i data-lucide="search" aria-hidden="true"></i>
+
+                        <span>작품 검색하기</span>
+
+                    </button>
+
+                </div>
+
+
+                <!-- 재화 및 정산 -->
+                <div class="nav-section">
+
+                    <h4>재화 및 정산</h4>
+
+                    <button onclick="openCalcModal()" class="menu-item">
+                        정주행 계산기 · 빠른 차감
+                    </button>
+
+                    <button onclick="deductToday()" class="menu-item">
+                        오늘 작품 미리 정산
+                    </button>
+
+                    <button onclick="showMonthlyReport()" class="menu-item">
+                        이번 달 월말정산 보기
+                    </button>
+
+                </div>
+
+
+                <!-- 알림 -->
+                <div class="nav-section">
+
+                    <h4>알림</h4>
+
                     <button type="button" id="mobo-push-enable-btn" class="menu-item" onclick="moboEnablePush()">
                         푸시 알림 켜기
                     </button>
+
                     <button type="button" class="menu-item" onclick="moboOpenNotificationSettings()">
                         알림 설정 (준비 중)
                     </button>
@@ -121,17 +196,42 @@
                 </div>
 
 
-
+                <!-- 기록 관리 -->
                 <div class="nav-section">
-                    <h4>데이터 관리</h4>
-                    <button onclick="exportDataToFile()" class="menu-item">기록 백업하기</button>
-                    <button onclick="triggerImport()" class="menu-item">기록 복구하기</button>
+
+                    <h4>기록 관리</h4>
+
+                    <div class="mobo-menu-data-actions">
+
+                        <button type="button" onclick="exportDataToFile()" class="menu-item mobo-menu-data-btn">
+
+                            <i data-lucide="file-down" aria-hidden="true"></i>
+
+                            <span>백업하기</span>
+
+                        </button>
+
+                        <button type="button" onclick="triggerImport()" class="menu-item mobo-menu-data-btn">
+
+                            <i data-lucide="file-up" aria-hidden="true"></i>
+
+                            <span>복구하기</span>
+
+                        </button>
+
+                    </div>
+
                     <div class="storage-mini-info">
-                        저장공간량: <span id="storage-percent">0</span>%
+
+                        저장공간량:
+                        <span id="storage-percent">0</span>%
+
                         <div class="mini-bar">
                             <div id="storage-bar-fill"></div>
                         </div>
+
                     </div>
+
                 </div>
             </div>
         </div>

@@ -233,9 +233,22 @@ function updateBiweeklyMenuVisibility() {
         });
     });
 
-    const biweeklyMenuBtn = document.getElementById('menu-biweekly');
+    const biweeklyMenuBtn =
+        document.getElementById('menu-biweekly');
+
+    const workGrid =
+        document.getElementById('mobo-menu-work-grid');
+
     if (biweeklyMenuBtn) {
-        biweeklyMenuBtn.style.display = hasBiweekly ? 'block' : 'none';
+        biweeklyMenuBtn.style.display =
+            hasBiweekly ? 'flex' : 'none';
+    }
+
+    if (workGrid) {
+        workGrid.classList.toggle(
+            'no-biweekly',
+            !hasBiweekly
+        );
     }
 }
 
