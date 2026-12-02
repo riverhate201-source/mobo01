@@ -4,7 +4,78 @@
  */
 (() => {
     'use strict';
-    if (new URLSearchParams(window.location.search).get('moboTour') !== '1') return;
+
+    const MOBO_TOUR_LATER_KEY = 'moboTourLaterV1';
+
+    /* 튜토리얼 시작 버튼 표시 상태 */
+    function updateTourStartButton() {
+        const button =
+            document.getElementById('mobo-tour-start-floating');
+
+        if (!button) return;
+
+        const tourRequested = new URLSearchParams(
+            window.location.search
+        ).get('moboTour') === '1';
+
+        const paused =
+            localStorage.getItem(MOBO_TOUR_LATER_KEY) === '1';
+
+        button.style.display =
+            paused && !tourRequested ? 'inline-flex' : 'none';
+    }
+
+    /* 기존 새로고침 버튼과 같은 영역에 생성 */
+    function setupTourStartButton() {
+        const wrapper =
+            document.querySelector('.sync-btn-wrapper');
+
+        if (!wrapper) return;
+
+        let button =
+            document.getElementById('mobo-tour-start-floating');
+
+        if (!button) {
+            button = document.createElement('button');
+            button.id = 'mobo-tour-start-floating';
+            button.className = 'mobo-tour-start-floating';
+            button.type = 'button';
+
+            button.textContent = '튜토리얼 시작하기';
+
+            button.addEventListener('click', () => {
+                localStorage.removeItem(MOBO_TOUR_LATER_KEY);
+
+                const url = new URL(window.location.href);
+                url.searchParams.set('moboTour', '1');
+
+                window.location.assign(url.href);
+            });
+
+            wrapper.appendChild(button);
+        }
+
+        updateTourStartButton();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener(
+            'DOMContentLoaded',
+            setupTourStartButton,
+            { once: true }
+        );
+    } else {
+        setupTourStartButton();
+    }
+
+    // 튜토리얼 자체는 기존처럼 QA 주소에서만 시작
+    if (
+        new URLSearchParams(window.location.search)
+            .get('moboTour') !== '1'
+    ) {
+        return;
+    }
+
 
 
     const TOTAL = 7;
@@ -577,6 +648,20 @@
         bg.querySelector('h2').textContent = title;
         bg.querySelector('p').textContent = body;
 
+        // 튜토리얼 완성 후 실제 측정 시간으로 변경
+        const estimatedTourTime = '';
+
+        if (!isFinal && estimatedTourTime) {
+            const duration = document.createElement('p');
+
+            duration.className = 'mobo-tour-duration';
+            duration.textContent =
+                `예상 소요 시간 · ${estimatedTourTime}`;
+
+            bg.querySelector('.mobo-tour-welcome-copy')
+                .appendChild(duration);
+        }
+
         const startBtn = bg.querySelector('.mobo-tour-next');
         startBtn.querySelector('.mobo-tour-next-label').textContent = primary;
 
@@ -595,7 +680,34 @@
 
         const laterBtn = bg.querySelector('.mobo-tour-link');
         laterBtn.textContent = isFinal ? '닫기' : '나중에 하기';
-        laterBtn.onclick = remove;
+
+        laterBtn.onclick = () => {
+            // 최종 완료 화면에서는 다시 시작 버튼을 띄우지 않음
+            if (isFinal === 'chapter3done') {
+                localStorage.removeItem(MOBO_TOUR_LATER_KEY);
+                remove();
+                updateTourStartButton();
+                return;
+            }
+
+            // 나중에 다시 실행할 수 있도록 기억
+            localStorage.setItem(MOBO_TOUR_LATER_KEY, '1');
+
+            remove();
+
+            // 튜토리얼 QA 주소를 일반 모보 주소로 전환
+            const url = new URL(window.location.href);
+            url.searchParams.delete('moboTour');
+
+            window.history.replaceState(
+                window.history.state,
+                '',
+                url.pathname + url.search + url.hash
+            );
+
+            updateTourStartButton();
+        };
+
 
 
 

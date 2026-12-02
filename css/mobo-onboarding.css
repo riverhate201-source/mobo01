@@ -489,3 +489,60 @@ body.mobo-tour-overview .day-btn {
     stroke-width: 1.8;
     flex-shrink: 0;
 }
+
+/* 첫 화면 예상 소요 시간 */
+.mobo-tour-welcome .mobo-tour-duration {
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #bd5078;
+}
+
+
+/* 하단 왼쪽 튜토리얼 시작 버튼 */
+.sync-btn-wrapper .mobo-tour-start-floating {
+    display: none;
+    position: absolute;
+    left: 14px;
+    bottom: 0;
+
+    min-height: 40px;
+    padding: 0 14px;
+
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid #ddd;
+    border-radius: 22px;
+
+    background: #fff;
+    color: #30313b;
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+    pointer-events: auto;
+
+    transition: background 0.2s, transform 0.15s;
+}
+
+.sync-btn-wrapper .mobo-tour-start-floating:active {
+    transform: scale(0.96);
+}
+
+body.dark-mode .mobo-tour-start-floating {
+    background: #2c2c2e;
+    border-color: #444;
+    color: #eee;
+}
+
+/* PC에서도 기존 새로고침 버튼과 기준선 맞춤 */
+@media screen and (min-width: 768px) {
+    .sync-btn-wrapper .mobo-tour-start-floating {
+        left: 1px;
+    }
+}
