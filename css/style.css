@@ -6564,30 +6564,30 @@ body.dark-mode .calc-mode-tab.active {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+    margin-bottom: 8px;
 }
 
 .nav-section .mobo-menu-data-btn {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
 
     width: 100%;
-    height: 58px;
+    height: auto;
 
-    padding: 8px 6px;
+    padding: 12px 15px;
     margin: 0;
+    gap: 8px;
 
-    gap: 4px;
-
-    text-align: center;
+    text-align: left;
     font-size: 13px;
     font-weight: normal;
 }
 
 .mobo-menu-data-btn svg {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     stroke-width: 1.7;
     flex-shrink: 0;
 }
@@ -6597,7 +6597,7 @@ body.dark-mode .calc-mode-tab.active {
 }
 
 /* ==========================================
-   메뉴 - 작품 모아보기 그리드
+   메뉴 - 작품 모아보기 2열 배치
 ========================================== */
 
 .mobo-menu-work-grid {
@@ -6607,30 +6607,42 @@ body.dark-mode .calc-mode-tab.active {
     margin-bottom: 8px;
 }
 
-/* 격주 연재 작품이 없을 때 */
-.mobo-menu-work-grid.no-biweekly #menu-ten-day {
-    grid-column: 1 / -1;
+.mobo-menu-work-grid .menu-item {
+    margin: 0;
+    min-width: 0;
+    text-align: left;
 }
 
-/* 작품 검색 버튼 */
-.nav-section .mobo-menu-search-btn {
+/* ==========================================
+   메뉴 - 모보 사용 가이드
+========================================== */
+
+.mobo-menu-guide-btn {
     display: flex;
-    align-items: center;
-    justify-content: flex-start;
     gap: 8px;
 }
 
-.mobo-menu-search-btn svg {
+.mobo-menu-guide-btn svg {
     width: 16px;
     height: 16px;
     stroke-width: 1.7;
     flex-shrink: 0;
 }
 
-/* 작품 모아보기 - 텍스트형 그리드 */
-.mobo-menu-work-grid .mobo-menu-data-btn {
-    height: 42px;
-    padding: 10px 6px;
+.mobo-menu-guide-btn .mobo-menu-guide-arrow {
+    margin-left: auto;
+    width: 14px;
+    height: 14px;
+    opacity: 0.7;
+}
+
+/* 마지막 메뉴 영역의 하단 여백 제거 */
+.nav-section:has(.mobo-menu-guide-btn) {
+    margin-bottom: 0;
+}
+
+.mobo-menu-guide-btn {
+    margin-bottom: 0;
 }
 
 /* 애플(iOS/iPadOS) 강제 파란색 링크(데이터 탐지) 영구 박멸! */

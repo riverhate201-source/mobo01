@@ -220,37 +220,7 @@ function getNextBiweeklyDate(startDateStr) {
     return nextDate;
 }
 
-// 격주 연재 작품이 있는지 확인해서 메뉴 띄우기
-function updateBiweeklyMenuVisibility() {
-    let hasBiweekly = false;
-    ['lezhin', 'bomtoon', 'ridi', 'mrblue'].forEach(plt => {
-        Object.keys(state[plt]).forEach(day => {
-            state[plt][day].forEach(work => {
-                if (work.cycle && work.cycle.includes('격주 연재')) {
-                    hasBiweekly = true;
-                }
-            });
-        });
-    });
 
-    const biweeklyMenuBtn =
-        document.getElementById('menu-biweekly');
-
-    const workGrid =
-        document.getElementById('mobo-menu-work-grid');
-
-    if (biweeklyMenuBtn) {
-        biweeklyMenuBtn.style.display =
-            hasBiweekly ? 'flex' : 'none';
-    }
-
-    if (workGrid) {
-        workGrid.classList.toggle(
-            'no-biweekly',
-            !hasBiweekly
-        );
-    }
-}
 
 const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
 let viewDay = days[getWebtoonDate().getDay()];
@@ -1125,7 +1095,6 @@ function checkCoinExpiration() {
 
 function openNav() {
     checkStorage();
-    updateBiweeklyMenuVisibility();
     document.getElementById("side-nav").style.display = "flex";
 
     // 햄버거 버튼 뒤로 숨기기 (글라스모피즘 겹침 방지)
@@ -10072,7 +10041,34 @@ function saveCoinUpdate() {
 
 }
 
-function checkStorage() { const used = encodeURIComponent(JSON.stringify(localStorage)).length; const limit = 5 * 1024 * 1024; const percent = Math.min(Math.round((used / limit) * 100), 100); const pEl = document.getElementById('storage-percent'); const fEl = document.getElementById('storage-bar-fill'); if (pEl) pEl.textContent = percent; if (fEl) fEl.style.width = percent + '%'; }
+function checkStorage() {
+
+    const pEl =
+        document.getElementById('storage-percent');
+
+    const fEl =
+        document.getElementById('storage-bar-fill');
+
+    // 저장공간 표시 UI가 없으면 계산하지 않음
+    if (!pEl && !fEl) return;
+
+    const used =
+        encodeURIComponent(
+            JSON.stringify(localStorage)
+        ).length;
+
+    const limit = 5 * 1024 * 1024;
+
+    const percent =
+        Math.min(
+            Math.round((used / limit) * 100),
+            100
+        );
+
+    if (pEl) pEl.textContent = percent;
+
+    if (fEl) fEl.style.width = percent + '%';
+}
 
 // 파일로 내보내기 (다운로드 직전에 한 번 더 꽉 묶어주기!)
 function exportDataToFile() {

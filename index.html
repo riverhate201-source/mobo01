@@ -92,73 +92,48 @@
                     <h4>내 모보 설정</h4>
 
                     <button onclick="openPlatformSettingModal()" class="menu-item">
-                        플랫폼 설정 및 순서
+                        플랫폼 설정
                     </button>
 
                     <button onclick="openLinkSettingModal()" class="menu-item">
-                        출석 링크 직접 설정
+                        출석 링크 설정
                     </button>
 
                 </div>
 
 
-                <!-- 작품 모아보기 -->
                 <!-- 작품 모아보기 -->
                 <div class="nav-section">
 
                     <h4>작품 모아보기</h4>
 
-                    <div id="mobo-menu-work-grid" class="mobo-menu-work-grid no-biweekly">
+                    <div id="mobo-menu-work-grid" class="mobo-menu-work-grid">
 
-                        <!-- 10일 연재 -->
                         <button type="button" id="menu-ten-day" onclick="handleMenuAction('day', '10일 연재')"
-                            class="menu-item mobo-menu-data-btn">
-                            <span>10일 연재</span>
-
+                            class="menu-item">
+                            10일 연재
                         </button>
 
-                        <!-- 격주 연재 -->
                         <button type="button" id="menu-biweekly" onclick="handleMenuAction('day', '격주 연재')"
-                            class="menu-item mobo-menu-data-btn" style="display: none;">
-
-                            
-
-                            <span>격주 연재</span>
-
+                            class="menu-item">
+                            격주 연재
                         </button>
 
-                        <!-- 휴재 -->
-                        <button type="button" onclick="handleMenuAction('day', '휴재')"
-                            class="menu-item mobo-menu-data-btn">
-
-                            
-
-                            <span>휴재 작품</span>
-
+                        <button type="button" onclick="handleMenuAction('day', '휴재')" class="menu-item">
+                            휴재 작품
                         </button>
 
-                        <!-- 완결 -->
-                        <button type="button" onclick="handleMenuAction('day', '완결')"
-                            class="menu-item mobo-menu-data-btn">
-
-                            
-                            <span>완결 작품</span>
-
+                        <button type="button" onclick="handleMenuAction('day', '완결')" class="menu-item">
+                            완결 작품
                         </button>
 
                     </div>
 
-                    <!-- 작품 검색 -->
-                    <button type="button" onclick="openSearchModal()" class="menu-item mobo-menu-search-btn">
-
-                        <i data-lucide="search" aria-hidden="true"></i>
-
-                        <span>작품 검색하기</span>
-
+                    <button type="button" onclick="openSearchModal()" class="menu-item">
+                        작품 검색
                     </button>
 
                 </div>
-
 
                 <!-- 재화 및 정산 -->
                 <div class="nav-section">
@@ -170,11 +145,11 @@
                     </button>
 
                     <button onclick="deductToday()" class="menu-item">
-                        오늘 작품 미리 정산
+                        오늘 작품 정산
                     </button>
 
                     <button onclick="showMonthlyReport()" class="menu-item">
-                        이번 달 월말정산 보기
+                        이번 달 월말정산
                     </button>
 
                 </div>
@@ -196,10 +171,10 @@
                 </div>
 
 
-                <!-- 기록 관리 -->
+                <!-- 기록 및 도움말 -->
                 <div class="nav-section">
 
-                    <h4>기록 관리</h4>
+                    <h4>기록 및 도움말</h4>
 
                     <div class="mobo-menu-data-actions">
 
@@ -207,7 +182,7 @@
 
                             <i data-lucide="file-down" aria-hidden="true"></i>
 
-                            <span>백업하기</span>
+                            <span>백업</span>
 
                         </button>
 
@@ -215,22 +190,21 @@
 
                             <i data-lucide="file-up" aria-hidden="true"></i>
 
-                            <span>복구하기</span>
+                            <span>복구</span>
 
                         </button>
 
                     </div>
 
-                    <div class="storage-mini-info">
+                    <button type="button" class="menu-item mobo-menu-guide-btn" onclick="alert('사용 가이드는 준비 중이에요.')">
 
-                        저장공간량:
-                        <span id="storage-percent">0</span>%
+                        <i data-lucide="book-open" aria-hidden="true"></i>
 
-                        <div class="mini-bar">
-                            <div id="storage-bar-fill"></div>
-                        </div>
+                        <span>모보 사용 가이드</span>
 
-                    </div>
+                        <i data-lucide="chevron-right" class="mobo-menu-guide-arrow" aria-hidden="true"></i>
+
+                    </button>
 
                 </div>
             </div>
