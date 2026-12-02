@@ -248,6 +248,24 @@
         'chapter4-quick-actions',
         'chapter4-calc-tab',
         'chapter4-calc-example',
+        'chapter4-calc-current',
+        'chapter4-calc-price',
+        'chapter4-coinback-toggle',
+        'chapter4-coinback-percent',
+        'chapter4-calc-run',
+        'chapter4-calc-result'
+    ];
+
+    const MOBO_CALC_INPUT_STEPS = {
+        'chapter4-calc-example': 'calc-total',
+        'chapter4-calc-current': 'calc-current',
+        'chapter4-calc-price': 'calc-price',
+        'chapter4-coinback-percent': 'calc-coinback-percent'
+    };
+
+    const MOBO_CALC_PRACTICE_STEPS = [
+        ...Object.keys(MOBO_CALC_INPUT_STEPS),
+        'chapter4-coinback-toggle',
         'chapter4-calc-run',
         'chapter4-calc-result'
     ];
@@ -344,7 +362,35 @@
                             'quick-deduct-amount'
                         )?.value || ''
                 }
-                : old?.quickDraft || null
+                : old?.quickDraft || null,
+
+            calcDraft: (
+                current.startsWith('chapter4-') &&
+                document.getElementById('calc-modal')
+                    ?.style.display === 'flex'
+            )
+                ? {
+                    'calc-total':
+                        document.getElementById(
+                            'calc-total'
+                        )?.value || '',
+
+                    'calc-current':
+                        document.getElementById(
+                            'calc-current'
+                        )?.value || '',
+
+                    'calc-price':
+                        document.getElementById(
+                            'calc-price'
+                        )?.value || '',
+
+                    'calc-coinback-percent':
+                        document.getElementById(
+                            'calc-coinback-percent'
+                        )?.value || ''
+                }
+                : old?.calcDraft || null
         };
 
         try {
@@ -768,6 +814,30 @@
         if (current === 'chapter4-calc-tab') {
             return document.getElementById(
                 'calc-mode-calc'
+            );
+        }
+
+        if (current === 'chapter4-coinback-toggle') {
+            return document.querySelector(
+                '#calc-modal .coinback-label'
+            );
+        }
+
+        if (MOBO_CALC_INPUT_STEPS[current]) {
+            return document.getElementById(
+                MOBO_CALC_INPUT_STEPS[current]
+            );
+        }
+
+        if (current === 'chapter4-calc-run') {
+            return document.getElementById(
+                'calc-calculate-btn'
+            );
+        }
+
+        if (current === 'chapter4-calc-result') {
+            return document.querySelector(
+                '#calc-result-box .calc-result-summary'
             );
         }
 
@@ -1394,6 +1464,7 @@
             tourOpenedCalcModal &&
             typeof closeCalcModal === 'function'
         ) {
+            moboCalcClearResult();
             closeCalcModal();
         }
 
@@ -1463,7 +1534,56 @@
                 number: 7,
                 title: '정주행 계산기',
                 body: '아직 감상하지 않은 회차를 모두 감상하려면 얼마나 많은 재화가 필요할까요? 정주행 계산기에서 미리 알아볼 수 있습니다.',
-                hint: ''
+                hint: '정주행 계산기 탭을 눌러주세요.'
+            },
+
+            'chapter4-calc-example': {
+                number: 8,
+                title: '작품 총 화수 입력하기',
+                body: '정주행하려는 작품의 전체 회차를 입력하는 곳입니다.',
+                hint: '연습용으로 100을 입력해 보세요.'
+            },
+
+            'chapter4-calc-current': {
+                number: 9,
+                title: '내가 본 화수 입력하기',
+                body: '이미 감상한 회차를 입력하면 아직 감상하지 않은 회차만 계산할 수 있습니다.',
+                hint: '연습용으로 15를 입력해 보세요.'
+            },
+
+            'chapter4-calc-price': {
+                number: 10,
+                title: '1화당 필요 재화 입력하기',
+                body: '작품 한 회차를 감상하는 데 필요한 재화를 입력해 주세요.',
+                hint: '연습용으로 3코인을 입력해 보세요.'
+            },
+
+            'chapter4-coinback-toggle': {
+                number: 11,
+                title: '코인백 / 페이백 적용하기',
+                body: '플랫폼에서 코인백이나 페이백 이벤트를 진행한다면 돌려받을 재화까지 함께 계산할 수 있습니다.',
+                hint: '강조된 체크박스를 눌러보세요.'
+            },
+
+            'chapter4-coinback-percent': {
+                number: 12,
+                title: '환급 비율 입력하기',
+                body: '이벤트에서 돌려받을 재화의 비율을 입력해 주세요. 환급받은 재화로 몇 회차를 더 감상할 수 있는지도 확인할 수 있습니다.',
+                hint: '연습용으로 50을 입력해 보세요.'
+            },
+
+            'chapter4-calc-run': {
+                number: 13,
+                title: '필요한 재화 계산하기',
+                body: '입력한 정보를 바탕으로 남은 회차를 감상하는 데 필요한 재화와 돌려받을 재화를 계산합니다.',
+                hint: '얼마나 필요할까? 버튼을 눌러주세요.'
+            },
+
+            'chapter4-calc-result': {
+                number: 14,
+                title: '정주행 계산 결과',
+                body: '남은 화수와 필요한 재화, 코인백으로 돌려받는 금액을 확인할 수 있습니다. 환급받은 재화로 추가 감상할 수 있는 화수도 표시됩니다.',
+                hint: '계산만으로는 실제 지갑의 잔액이 변경되지 않습니다.'
             }
         };
 
@@ -1503,7 +1623,8 @@
             'chapter4-quick-platform',
             'chapter4-quick-amount',
             'chapter4-quick-actions',
-            'chapter4-calc-tab'
+            'chapter4-calc-tab',
+            ...MOBO_CALC_PRACTICE_STEPS
         ].includes(phase)) {
 
             moboCloseTourNav();
@@ -1513,6 +1634,23 @@
 
             if (modal?.style.display !== 'flex') {
                 openCalcModal();
+
+                // 정주행 계산기 연습 기록 복원
+                const calcDraft =
+                    moboReadTourProgress()?.calcDraft;
+
+                if (calcDraft) {
+                    Object.entries(calcDraft).forEach(
+                        ([id, value]) => {
+                            const input =
+                                document.getElementById(id);
+
+                            if (input) {
+                                input.value = value;
+                            }
+                        }
+                    );
+                }
 
                 // 중단하기 전 연습용 입력값 복원
                 const draft =
@@ -1555,11 +1693,75 @@
                 updateQuickDeductionPreview();
             }
 
-            // STEP 3은 정주행 탭에서 시작
-            if (phase === 'chapter4-quick-tab') {
+            // STEP에 맞는 계산기 탭 표시
+            if (
+                phase === 'chapter4-quick-tab' ||
+                MOBO_CALC_PRACTICE_STEPS.includes(phase)
+            ) {
                 setCalcMode('calc');
             } else {
                 setCalcMode('quick');
+            }
+
+
+            // 정주행 계산기 연습 환경 고정
+            if (MOBO_CALC_PRACTICE_STEPS.includes(phase)) {
+
+                const platform =
+                    document.getElementById('calc-platform');
+
+                platform.value = 'coin';
+
+                // 입력값 초기화 없이 재화 단위만 표시
+                const priceLabel =
+                    document.getElementById('calc-price-label');
+
+                if (priceLabel) {
+                    priceLabel.textContent =
+                        '1화당 코인 (레진/봄툰)';
+                }
+
+                const coinback =
+                    document.getElementById(
+                        'calc-coinback-toggle'
+                    );
+
+                // 코인백 체험 단계에 맞춰 체크 상태 유지
+                coinback.checked = [
+                    'chapter4-coinback-percent',
+                    'chapter4-calc-run',
+                    'chapter4-calc-result'
+                ].includes(phase);
+
+                toggleCoinbackInput();
+
+
+                // 결과 이전 단계에서는 이전 계산 결과 초기화
+                if (phase !== 'chapter4-calc-result') {
+                    moboCalcClearResult();
+                }
+
+
+                // 계산 결과 화면에서 이어하기
+                if (phase === 'chapter4-calc-result') {
+
+                    const result =
+                        document.getElementById(
+                            'calc-result-box'
+                        );
+
+                    if (result?.style.display !== 'block') {
+                        calculateCoins();
+                    }
+
+                    // 정상 결과가 없다면 입력 단계로 복귀
+                    if (result?.style.display !== 'block') {
+                        showChapterFourStep(
+                            'chapter4-calc-example'
+                        );
+                        return;
+                    }
+                }
             }
 
             // 실제 차감 및 누적 담기 등
@@ -1570,7 +1772,7 @@
                 const isBlockedStep = [
                     'chapter4-quick-platform',
                     'chapter4-quick-actions',
-                    'chapter4-calc-tab'
+                    'chapter4-calc-result'
                 ].includes(current);
 
                 if (
@@ -1580,6 +1782,34 @@
                     event.preventDefault();
                     event.stopImmediatePropagation();
                 }
+            }, {
+                capture: true,
+                signal: chapter2StepAbort.signal
+            });
+
+            modal?.addEventListener('keydown', event => {
+
+                if (
+                    event.key === 'Tab' ||
+                    event.key === 'Escape'
+                ) return;
+
+                const allowed = getTarget();
+
+                const blocked = [
+                    'chapter4-quick-platform',
+                    'chapter4-quick-actions',
+                    'chapter4-calc-result'
+                ].includes(current);
+
+                if (
+                    blocked ||
+                    !allowed?.contains(event.target)
+                ) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+
             }, {
                 capture: true,
                 signal: chapter2StepAbort.signal
@@ -1617,7 +1847,7 @@
             [
                 'chapter4-quick-platform',
                 'chapter4-quick-actions',
-                'chapter4-calc-tab'
+                'chapter4-calc-result'
             ].includes(phase)
         );
 
@@ -1813,6 +2043,180 @@
                     'chapter4-calc-tab'
                 );
             };
+        }
+
+        // STEP 7 · 정주행 계산기 탭 직접 선택
+        if (phase === 'chapter4-calc-tab') {
+
+            target.addEventListener('click', () => {
+                window.requestAnimationFrame(() => {
+
+                    if (
+                        !active ||
+                        current !== 'chapter4-calc-tab'
+                    ) return;
+
+                    if (target.classList.contains('active')) {
+                        showChapterFourStep(
+                            'chapter4-calc-example'
+                        );
+                    }
+
+                });
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+
+        // STEP 11 · 코인백 체크박스 직접 선택
+        if (phase === 'chapter4-coinback-toggle') {
+
+            const checkbox =
+                document.getElementById(
+                    'calc-coinback-toggle'
+                );
+
+            checkbox.addEventListener('change', () => {
+
+                if (
+                    !active ||
+                    current !== 'chapter4-coinback-toggle'
+                ) return;
+
+                if (checkbox.checked) {
+
+                    window.requestAnimationFrame(() => {
+
+                        if (
+                            active &&
+                            current === 'chapter4-coinback-toggle'
+                        ) {
+                            showChapterFourStep(
+                                'chapter4-coinback-percent'
+                            );
+                        }
+
+                    });
+                }
+
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+        // STEP 8~10 · 정주행 계산기 입력 체험
+        if (MOBO_CALC_INPUT_STEPS[phase]) {
+
+            const nextSteps = {
+                'chapter4-calc-example':
+                    'chapter4-calc-current',
+
+                'chapter4-calc-current':
+                    'chapter4-calc-price',
+
+                'chapter4-calc-price':
+                    'chapter4-coinback-toggle',
+
+                'chapter4-coinback-percent':
+                    'chapter4-calc-run'
+            };
+
+            nextButton.style.display = '';
+
+            function updateCalcInputStep() {
+
+                const raw = target.value.trim();
+                const value = Number(raw);
+
+                const total = Number(
+                    document.getElementById(
+                        'calc-total'
+                    ).value
+                );
+
+                let valid =
+                    /^\d+$/.test(raw) &&
+                    Number.isSafeInteger(value) &&
+                    value <= 100000;
+
+                if (phase === 'chapter4-calc-current') {
+
+                    valid =
+                        valid &&
+                        value >= 0 &&
+                        value < total;
+
+                } else if (phase === 'chapter4-coinback-percent') {
+
+                    // 코인백 연습용 입력값: 1~100%
+                    valid =
+                        valid &&
+                        value >= 1 &&
+                        value <= 100;
+
+                } else {
+
+                    valid = valid && value > 0;
+                }
+
+                nextButton.disabled = !valid;
+
+                moboSaveTourProgress();
+                scheduleLayout();
+            }
+
+            target.addEventListener(
+                'input',
+                updateCalcInputStep,
+                {
+                    signal: chapter2StepAbort.signal
+                }
+            );
+
+            nextButton.onclick = () => {
+
+                if (nextButton.disabled) return;
+
+                target.blur();
+
+                showChapterFourStep(
+                    nextSteps[phase]
+                );
+            };
+
+            updateCalcInputStep();
+        }
+
+
+        // STEP 11 · 실제 계산 실행
+        if (phase === 'chapter4-calc-run') {
+
+            target.addEventListener('click', () => {
+
+                window.requestAnimationFrame(() => {
+
+                    if (
+                        !active ||
+                        current !== 'chapter4-calc-run'
+                    ) return;
+
+                    const result =
+                        document.getElementById(
+                            'calc-result-box'
+                        );
+
+                    if (result?.style.display === 'block') {
+
+                        showChapterFourStep(
+                            'chapter4-calc-result'
+                        );
+                    }
+                });
+
+            }, {
+                signal: chapter2StepAbort.signal
+            });
         }
 
         target.scrollIntoView({
@@ -2255,6 +2659,19 @@
             showChapterFourStep('chapter4-quick-actions');
             return;
         }
+
+        // 정주행 계산기 이전 스텝
+        if (MOBO_CALC_PRACTICE_STEPS.includes(current)) {
+
+            const index =
+                MOBO_CHAPTER4_STEPS.indexOf(current);
+
+            showChapterFourStep(
+                MOBO_CHAPTER4_STEPS[index - 1]
+            );
+
+            return;
+        }
     }
 
 
@@ -2499,6 +2916,28 @@
 
         let raw = target.getBoundingClientRect();
 
+        // 정주행 결과와 코인백 결과 함께 강조
+        if (current === 'chapter4-calc-result') {
+
+            const coinbackResult =
+                document.getElementById(
+                    'calc-coinback-result'
+                );
+
+            if (visible(coinbackResult)) {
+
+                const b =
+                    coinbackResult.getBoundingClientRect();
+
+                raw = {
+                    left: Math.min(raw.left, b.left),
+                    top: Math.min(raw.top, b.top),
+                    right: Math.max(raw.right, b.right),
+                    bottom: Math.max(raw.bottom, b.bottom)
+                };
+            }
+        }
+
         if (current === 'chapter2-summary') {
             const balance = target
                 .closest('.webtoon-container')
@@ -2544,7 +2983,8 @@
         const isInputStep = [
             'title',
             'coin',
-            'chapter4-quick-amount'
+            'chapter4-quick-amount',
+            ...Object.keys(MOBO_CALC_INPUT_STEPS)
         ].includes(current);
 
         const isTyping =
@@ -2594,12 +3034,32 @@
                 keyboardOpen ? 'block' : 'none';
 
             if (keyboardOpen) {
+                const miniGuideMessages = {
+                    'title':
+                        '"테스트"라고 입력해 보세요!',
+
+                    'coin':
+                        '1화당 필요 재화를 입력해 주세요!',
+
+                    'chapter4-quick-amount':
+                        '연습용으로 3을 입력해 보세요!',
+
+                    'chapter4-calc-example':
+                        '총 화수 100을 입력해 보세요!',
+
+                    'chapter4-calc-current':
+                        '감상한 화수 15를 입력해 보세요!',
+
+                    'chapter4-calc-price':
+                        '1화당 3을 입력해 보세요!',
+
+                    'chapter4-coinback-percent':
+                        '코인백 비율 50을 입력해 보세요!'
+
+                };
+
                 miniGuide.textContent =
-                    current === 'title'
-                        ? '"테스트"라고 입력해 보세요!'
-                        : current === 'chapter4-quick-amount'
-                            ? '연습용으로 3을 입력해 보세요!'
-                            : '1화당 필요 재화를 입력해 주세요!';
+                    miniGuideMessages[current] || '';
 
                 // 스크롤 후 입력칸 위치를 다시 확인
                 const rect = target.getBoundingClientRect();
