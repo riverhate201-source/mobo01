@@ -6620,6 +6620,7 @@ body.dark-mode .calc-mode-tab.active {
 .mobo-menu-guide-btn {
     display: flex;
     gap: 8px;
+    padding: 14px 15px;
 }
 
 .mobo-menu-guide-btn svg {
