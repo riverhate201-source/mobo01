@@ -253,7 +253,12 @@
         'chapter4-coinback-toggle',
         'chapter4-coinback-percent',
         'chapter4-calc-run',
-        'chapter4-calc-result'
+        'chapter4-calc-result',
+        'chapter4-result-wallet',
+        'chapter4-result-deduct',
+        'chapter4-cum-entry',
+        'chapter4-cum-list',
+        'chapter4-cum-actions'
     ];
 
     const MOBO_CALC_INPUT_STEPS = {
@@ -263,11 +268,36 @@
         'chapter4-coinback-percent': 'calc-coinback-percent'
     };
 
+    // 계산 결과를 유지해야 하는 단계
+    const MOBO_CALC_RESULT_STEPS = [
+        'chapter4-calc-result',
+        'chapter4-result-wallet',
+        'chapter4-result-deduct',
+        'chapter4-cum-entry'
+    ];
+
+    // 누적 계산 화면 단계
+    const MOBO_CUM_LIST_STEPS = [
+        'chapter4-cum-list',
+        'chapter4-cum-actions'
+    ];
+
+    // 클릭하지 않고 설명만 살펴보는 단계
+    const MOBO_CALC_READONLY_STEPS = [
+        'chapter4-quick-platform',
+        'chapter4-quick-actions',
+        'chapter4-calc-result',
+        'chapter4-result-wallet',
+        'chapter4-result-deduct',
+        ...MOBO_CUM_LIST_STEPS
+    ];
+
     const MOBO_CALC_PRACTICE_STEPS = [
         ...Object.keys(MOBO_CALC_INPUT_STEPS),
         'chapter4-coinback-toggle',
         'chapter4-calc-run',
-        'chapter4-calc-result'
+        ...MOBO_CALC_RESULT_STEPS,
+        ...MOBO_CUM_LIST_STEPS
     ];
 
 
@@ -838,6 +868,41 @@
         if (current === 'chapter4-calc-result') {
             return document.querySelector(
                 '#calc-result-box .calc-result-summary'
+            );
+        }
+
+        // 차감할 지갑 선택 및 누적 담기
+        if (current === 'chapter4-result-wallet') {
+            return document.getElementById(
+                'calc-wallet-wrap'
+            );
+        }
+
+        // 지갑에서 바로 차감하기
+        if (current === 'chapter4-result-deduct') {
+            return document.getElementById(
+                'calc-deduct-btn'
+            );
+        }
+
+        // 여러 작품 누적 계산 열기
+        if (current === 'chapter4-cum-entry') {
+            return document.querySelector(
+                '#calc-standard-section .mobo-cum-entry-link'
+            );
+        }
+
+        // 누적 계산 목록
+        if (current === 'chapter4-cum-list') {
+            return document.getElementById(
+                'mobo-cum-items'
+            );
+        }
+
+        // 누적 계산 하단 버튼
+        if (current === 'chapter4-cum-actions') {
+            return document.getElementById(
+                'mobo-cum-bottom-actions'
             );
         }
 
@@ -1584,6 +1649,41 @@
                 title: '정주행 계산 결과',
                 body: '남은 화수와 필요한 재화, 코인백으로 돌려받는 금액을 확인할 수 있습니다. 환급받은 재화로 추가 감상할 수 있는 화수도 표시됩니다.',
                 hint: '계산만으로는 실제 지갑의 잔액이 변경되지 않습니다.'
+            },
+
+            'chapter4-result-wallet': {
+                number: 15,
+                title: '차감할 지갑과 누적 담기',
+                body: '계산한 재화를 어느 플랫폼의 지갑에서 사용할지 선택할 수 있습니다. 누적 담기를 이용하면 계산 결과를 여러 작품의 목록에 추가할 수 있습니다.',
+                hint: '지금은 기능의 위치만 확인해 보겠습니다.'
+            },
+
+            'chapter4-result-deduct': {
+                number: 16,
+                title: '지갑에서 바로 차감하기',
+                body: '계산한 금액을 선택한 플랫폼의 지갑에서 바로 차감하고 지출을 기록할 수 있습니다.',
+                hint: '튜토리얼에서는 실제 재화를 차감하지 않습니다.'
+            },
+
+            'chapter4-cum-entry': {
+                number: 17,
+                title: '여러 작품 누적 계산',
+                body: '보고 싶은 작품이 여러 개라면 각각 계산한 결과를 모아 플랫폼별로 필요한 재화를 한눈에 확인할 수 있습니다.',
+                hint: '여러 작품 누적 계산 버튼을 눌러주세요.'
+            },
+
+            'chapter4-cum-list': {
+                number: 18,
+                title: '누적 계산 목록',
+                body: '누적 담기로 추가한 작품은 이곳에 플랫폼별로 정리됩니다. 작품별 필요 재화와 코인백, 플랫폼별 합계를 확인할 수 있습니다.',
+                hint: '아직 담은 작품이 없다면 빈 목록이 표시됩니다.'
+            },
+
+            'chapter4-cum-actions': {
+                number: 19,
+                title: '누적 계산 목록 관리',
+                body: '목록 비우기로 담아둔 계산 결과를 삭제하거나, 지갑 차감으로 포함된 작품의 필요 재화를 한 번에 차감할 수 있습니다.',
+                hint: '튜토리얼에서는 기존 목록과 지갑을 변경하지 않습니다.'
             }
         };
 
@@ -1693,19 +1793,34 @@
                 updateQuickDeductionPreview();
             }
 
-            // STEP에 맞는 계산기 탭 표시
-            if (
+            // STEP에 맞는 계산기 화면 표시
+            if (MOBO_CUM_LIST_STEPS.includes(phase)) {
+
+                const cumulative =
+                    document.getElementById('mobo-cum-view');
+
+                if (cumulative?.style.display !== 'block') {
+                    moboCumOpen('calc');
+                }
+
+            } else if (
                 phase === 'chapter4-quick-tab' ||
                 MOBO_CALC_PRACTICE_STEPS.includes(phase)
             ) {
+
                 setCalcMode('calc');
+
             } else {
+
                 setCalcMode('quick');
             }
 
 
             // 정주행 계산기 연습 환경 고정
-            if (MOBO_CALC_PRACTICE_STEPS.includes(phase)) {
+            if (
+                MOBO_CALC_PRACTICE_STEPS.includes(phase) &&
+                !MOBO_CUM_LIST_STEPS.includes(phase)
+            ) {
 
                 const platform =
                     document.getElementById('calc-platform');
@@ -1730,20 +1845,20 @@
                 coinback.checked = [
                     'chapter4-coinback-percent',
                     'chapter4-calc-run',
-                    'chapter4-calc-result'
+                    ...MOBO_CALC_RESULT_STEPS
                 ].includes(phase);
 
                 toggleCoinbackInput();
 
 
-                // 결과 이전 단계에서는 이전 계산 결과 초기화
-                if (phase !== 'chapter4-calc-result') {
+                // 계산 결과 설명 단계에서는 결과 유지
+                if (!MOBO_CALC_RESULT_STEPS.includes(phase)) {
                     moboCalcClearResult();
                 }
 
 
                 // 계산 결과 화면에서 이어하기
-                if (phase === 'chapter4-calc-result') {
+                if (MOBO_CALC_RESULT_STEPS.includes(phase)) {
 
                     const result =
                         document.getElementById(
@@ -1769,11 +1884,8 @@
             modal?.addEventListener('click', event => {
                 const allowed = getTarget();
 
-                const isBlockedStep = [
-                    'chapter4-quick-platform',
-                    'chapter4-quick-actions',
-                    'chapter4-calc-result'
-                ].includes(current);
+                const isBlockedStep =
+                    MOBO_CALC_READONLY_STEPS.includes(current);
 
                 if (
                     isBlockedStep ||
@@ -1796,11 +1908,8 @@
 
                 const allowed = getTarget();
 
-                const blocked = [
-                    'chapter4-quick-platform',
-                    'chapter4-quick-actions',
-                    'chapter4-calc-result'
-                ].includes(current);
+                const blocked =
+                    MOBO_CALC_READONLY_STEPS.includes(current);
 
                 if (
                     blocked ||
@@ -1844,11 +1953,7 @@
         // 실제 버튼을 눌러야 하는 STEP만 클릭 허용
         focus.classList.toggle(
             'mobo-tour-blocked',
-            [
-                'chapter4-quick-platform',
-                'chapter4-quick-actions',
-                'chapter4-calc-result'
-            ].includes(phase)
+            MOBO_CALC_READONLY_STEPS.includes(phase)
         );
 
         card.querySelector('.mobo-tour-step').textContent =
@@ -2211,6 +2316,70 @@
                         showChapterFourStep(
                             'chapter4-calc-result'
                         );
+                    }
+                });
+
+            }, {
+                signal: chapter2StepAbort.signal
+            });
+        }
+
+        // STEP 14~16, STEP 18 · 설명 단계
+        const explanationNextSteps = {
+
+            'chapter4-calc-result':
+                'chapter4-result-wallet',
+
+            'chapter4-result-wallet':
+                'chapter4-result-deduct',
+
+            'chapter4-result-deduct':
+                'chapter4-cum-entry',
+
+            'chapter4-cum-list':
+                'chapter4-cum-actions'
+        };
+
+        if (explanationNextSteps[phase]) {
+
+            nextButton.style.display = '';
+            nextButton.disabled = false;
+
+            nextButton.onclick = () => {
+
+                showChapterFourStep(
+                    explanationNextSteps[phase]
+                );
+
+            };
+        }
+
+
+        // STEP 17 · 여러 작품 누적 계산 직접 열기
+        if (phase === 'chapter4-cum-entry') {
+
+            target.addEventListener('click', () => {
+
+                window.requestAnimationFrame(() => {
+
+                    if (
+                        !active ||
+                        current !== 'chapter4-cum-entry'
+                    ) return;
+
+                    const cumulative =
+                        document.getElementById(
+                            'mobo-cum-view'
+                        );
+
+                    if (
+                        cumulative?.style.display === 'block'
+                    ) {
+
+                        showChapterFourStep(
+                            'chapter4-cum-list'
+                        );
+
                     }
                 });
 
