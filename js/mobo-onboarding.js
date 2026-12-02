@@ -7,6 +7,32 @@
 
     const MOBO_TOUR_LATER_KEY = 'moboTourLaterV1';
 
+
+    /* 마지막으로 진행한 튜토리얼 STEP */
+    const MOBO_TOUR_PROGRESS_KEY = 'moboTourProgressV1';
+
+    function moboReadTourProgress() {
+        try {
+            const raw = localStorage.getItem(
+                MOBO_TOUR_PROGRESS_KEY
+            );
+
+            if (!raw) return null;
+
+            const saved = JSON.parse(raw);
+
+            return saved?.version === 1 &&
+                typeof saved.phase === 'string'
+                ? saved
+                : null;
+
+        } catch (error) {
+            console.warn('튜토리얼 기록 읽기 실패:', error);
+            return null;
+        }
+    }
+
+
     /* 튜토리얼 시작 버튼 표시 상태 */
     function updateTourStartButton() {
         const button =
@@ -19,7 +45,8 @@
         ).get('moboTour') === '1';
 
         const paused =
-            localStorage.getItem(MOBO_TOUR_LATER_KEY) === '1';
+            localStorage.getItem(MOBO_TOUR_LATER_KEY) === '1' ||
+            !!moboReadTourProgress();
 
         button.style.display =
             paused && !tourRequested ? 'inline-flex' : 'none';
@@ -148,6 +175,228 @@
     let tutorialTitleDraft = null;
     let chapter2ProgressExperienced = false;
     let chapter2StepAbort = null;
+
+
+    /* 챕터 2 단계 목록 */
+    const MOBO_CHAPTER2_STEPS = [
+        'chapter2-cards',
+        'chapter2-summary',
+        'chapter2-filter',
+        'chapter2-detail',
+        'chapter2-info',
+        'chapter2-image',
+        'chapter2-progress',
+        'chapter2-menu',
+        'chapter2-actions'
+    ];
+
+    /* 작품 추가 중 입력한 내용 보관 */
+    function moboGetTourDraft() {
+        const modal = document.getElementById('custom-modal');
+
+        if (modal?.style.display !== 'flex') return null;
+
+        const fieldIds = [
+            'input-title',
+            'input-url',
+            'input-time',
+            'input-coin',
+            'input-progress'
+        ];
+
+        const values = {};
+
+        fieldIds.forEach(id => {
+            values[id] =
+                document.getElementById(id)?.value || '';
+        });
+
+        return {
+            values,
+            days: [
+                ...document.querySelectorAll(
+                    'input[name="day-chk"]:checked'
+                )
+            ].map(el => el.value)
+        };
+    }
+
+    /* 현재 진행 단계 저장 */
+    function moboSaveTourProgress() {
+        if (!active || !current) return;
+
+        const validPhase =
+            PHASES.includes(current) ||
+            MOBO_CHAPTER2_STEPS.includes(current) ||
+            current === 'done' ||
+            current === 'chapter2-intro';
+
+        if (!validPhase) return;
+
+        const old = moboReadTourProgress();
+
+        const saved = {
+            version: 1,
+            phase: current,
+            platform: tutorialPlatform,
+            index: tutorialSavedIndex,
+            title: tutorialSavedTitle,
+            progressExperienced: chapter2ProgressExperienced,
+            draft: moboGetTourDraft() || old?.draft || null
+        };
+
+        try {
+            localStorage.setItem(
+                MOBO_TOUR_PROGRESS_KEY,
+                JSON.stringify(saved)
+            );
+        } catch (error) {
+            console.warn('튜토리얼 기록 저장 실패:', error);
+        }
+    }
+
+    /* 저장된 단계로 복귀 */
+    function moboRestoreTourProgress(saved) {
+        if (!saved) {
+            showPhase('overview');
+            return;
+        }
+
+        const phase = saved.phase;
+
+        tutorialPlatform = saved.platform || null;
+        tutorialSavedIndex =
+            Number.isInteger(saved.index) ? saved.index : -1;
+
+        tutorialSavedTitle = saved.title || '';
+
+        chapter2ProgressExperienced =
+            saved.progressExperienced === true;
+
+        // 챕터 1 복원
+        if (PHASES.includes(phase)) {
+
+            if (!['overview', 'day'].includes(phase)) {
+                changeDay('월요일');
+            }
+
+            const requiresModal = [
+                'title', 'weekday', 'coin', 'save'
+            ].includes(phase);
+
+            if (requiresModal) {
+                if (!tutorialPlatform) {
+                    showPhase('add');
+                    return;
+                }
+
+                openAddModal(tutorialPlatform);
+                tourOpenedModal = true;
+
+                const draft = saved.draft;
+
+                if (draft?.values) {
+                    Object.entries(draft.values).forEach(
+                        ([id, value]) => {
+                            const input =
+                                document.getElementById(id);
+
+                            if (input) input.value = value;
+                        }
+                    );
+                }
+
+                if (Array.isArray(draft?.days)) {
+                    document.querySelectorAll(
+                        'input[name="day-chk"]'
+                    ).forEach(input => {
+                        input.checked =
+                            draft.days.includes(input.value);
+                    });
+                }
+
+                // 제목 입력 이외의 단계에서 키보드 자동 열림 방지
+                if (phase !== 'title') {
+                    window.setTimeout(() => {
+                        document.getElementById(
+                            'input-title'
+                        )?.blur();
+                    }, 150);
+                }
+            }
+
+            showPhase(phase);
+            return;
+        }
+
+        // 챕터 1 완료 화면 복원
+        if (phase === 'done') {
+            current = 'done';
+
+            cover(
+                '첫 작품 등록을 완료했습니다!',
+                '다음 챕터에서는 등록한 작품을 확인하고 관리하는 방법을 알아보겠습니다.',
+                '다음 챕터로 넘어가기',
+                true
+            );
+            return;
+        }
+
+        // 챕터 2 시작 화면 복원
+        if (phase === 'chapter2-intro') {
+            showChapterTwoIntro();
+            return;
+        }
+
+        // 챕터 2의 개별 STEP 복원
+        if (MOBO_CHAPTER2_STEPS.includes(phase)) {
+            changeDay('월요일');
+
+            const works =
+                state[tutorialPlatform]?.['월요일'] || [];
+
+            const work = works[tutorialSavedIndex];
+
+            if (!work || work.title !== tutorialSavedTitle) {
+                tutorialSavedIndex = works.findIndex(
+                    item => item.title === tutorialSavedTitle
+                );
+            }
+
+            const needsRegisteredWork =
+                MOBO_CHAPTER2_STEPS.indexOf(phase) >= 3;
+
+            if (
+                needsRegisteredWork &&
+                tutorialSavedIndex < 0
+            ) {
+                alert(
+                    '튜토리얼에서 등록한 작품을 찾지 못했어요.\n' +
+                    '기존 작품 기록은 변경하지 않았습니다.'
+                );
+
+                showChapterTwoIntro();
+                return;
+            }
+
+            // 작품 관리 메뉴까지 열었던 경우
+            if (phase === 'chapter2-actions') {
+                openActionModal(
+                    tutorialPlatform,
+                    '월요일',
+                    tutorialSavedIndex
+                );
+
+                tourOpenedActionModal = true;
+            }
+
+            showChapterTwoStep(phase);
+            return;
+        }
+
+        showPhase('overview');
+    }
+
 
 
 
@@ -304,6 +553,17 @@
     }
     function remove() {
         active = false;
+        document.removeEventListener(
+            'input', moboSaveTourProgress, true
+        );
+
+        document.removeEventListener(
+            'change', moboSaveTourProgress, true
+        );
+
+        window.removeEventListener(
+            'pagehide', moboSaveTourProgress
+        );
         chapter2StepAbort?.abort();
 
         if (tourOpenedActionModal) {
@@ -547,6 +807,7 @@
                     updatedProgress !== previousProgress
                 ) {
                     chapter2ProgressExperienced = true;
+                    moboSaveTourProgress();
                     transitionPending = true;
 
                     focus.classList.add('mobo-tour-blocked');
@@ -599,6 +860,9 @@
 
 
     function showChapterTwoIntro() {
+        current = 'chapter2-intro';
+        moboSaveTourProgress();
+
         cover(
             '챕터 2 · 등록한 작품 관리하기',
             '앞서 등록한 작품을 목록에서 확인하고, 작품 관리 기능을 살펴보겠습니다.',
@@ -619,11 +883,13 @@
             <div class="mobo-tour-welcome-head">
                 <span class="mobo-tour-brand">MOBO</span>
                 <span class="mobo-tour-kicker">
-                    ${isFinal === 'chapter2intro'
-                ? 'CHAPTER 02'
-                : isFinal
-                    ? 'CHAPTER 01 · COMPLETE'
-                    : 'GETTING STARTED'}
+                    ${isFinal === 'resume'
+                ? 'CONTINUE'
+                : isFinal === 'chapter2intro'
+                    ? 'CHAPTER 02'
+                    : isFinal
+                        ? 'CHAPTER 01 · COMPLETE'
+                        : 'GETTING STARTED'}
                 </span>
             </div>
 
@@ -667,6 +933,12 @@
 
         startBtn.onclick = () => {
 
+            if (isFinal === 'resume') {
+                const saved = moboReadTourProgress();
+                moboRestoreTourProgress(saved);
+                return;
+            }
+
             if (isFinal === 'chapter2intro') {
                 showChapterTwoStep('chapter2-cards');
             }
@@ -679,7 +951,10 @@
 
 
         const laterBtn = bg.querySelector('.mobo-tour-link');
-        laterBtn.textContent = isFinal ? '닫기' : '나중에 하기';
+        laterBtn.textContent =
+            isFinal === 'resume' || !isFinal
+                ? '나중에 하기'
+                : '닫기';
 
         laterBtn.onclick = () => {
             // 최종 완료 화면에서는 다시 시작 버튼을 띄우지 않음
@@ -711,7 +986,7 @@
 
 
 
-        if (isFinal) {
+        if (isFinal && isFinal !== 'resume') {
             startBtn.querySelector(
                 '[data-lucide="arrow-right"], svg'
             )?.remove();
@@ -725,6 +1000,8 @@
     }
 
     function buildStage() {
+        moboSaveTourProgress();
+
         root.innerHTML = '';
         masks = Array.from({ length: 4 }, () => {
             const mask = document.createElement('div');
@@ -1061,6 +1338,7 @@
         if (overlayClosed() && newCount > startCount && startCount >= 0) {
             tourOpenedModal = false;
             current = 'done';
+            moboSaveTourProgress(); chapter2ProgressExperienced = true;
 
             cover(
                 '첫 작품 등록을 완료했습니다!',
@@ -1281,12 +1559,62 @@
         document.addEventListener('focusin', scheduleLayout, true);
         document.addEventListener('focusout', scheduleLayout, true);
 
-        cover(
-            '모보에 오신 것을 환영합니다.',
-            '웹툰 연재 일정부터 코인·캐시 관리까지, 튜토리얼을 통해 모보의 주요 기능을 직접 사용하며 익혀보세요. ',
-            '시작하기',
-            false
+        // 입력 중이거나 앱을 종료할 때도 진행 상태 보관
+        document.addEventListener(
+            'input', moboSaveTourProgress, true
         );
+
+        document.addEventListener(
+            'change', moboSaveTourProgress, true
+        );
+
+        window.addEventListener(
+            'pagehide', moboSaveTourProgress
+        );
+
+
+        const savedTour = moboReadTourProgress();
+
+        if (savedTour) {
+            const chapter1Index =
+                PHASES.indexOf(savedTour.phase);
+
+            const chapter2Index =
+                MOBO_CHAPTER2_STEPS.indexOf(savedTour.phase);
+
+            let stepLabel = '이전에 진행하던 단계';
+
+            if (chapter1Index >= 0) {
+                stepLabel =
+                    `챕터 1 · STEP ${chapter1Index + 1}`;
+
+            } else if (chapter2Index >= 0) {
+                stepLabel =
+                    `챕터 2 · STEP ${chapter2Index + 1}`;
+
+            } else if (savedTour.phase === 'done') {
+                stepLabel = '챕터 1 완료 화면';
+
+            } else if (savedTour.phase === 'chapter2-intro') {
+                stepLabel = '챕터 2 시작 화면';
+            }
+
+            cover(
+                '튜토리얼을 이어서 할까요?',
+                `${stepLabel}에서 멈췄어요. 이어하기를 누르면 해당 단계부터 다시 시작해요.`,
+                '이어하기',
+                'resume'
+            );
+
+        } else {
+            cover(
+                '모보에 오신 것을 환영합니다.',
+                '웹툰 연재 일정부터 코인·캐시 관리까지, 튜토리얼을 통해 모보의 주요 기능을 직접 사용하며 익혀보세요.',
+                '시작하기',
+                false
+            );
+        }
+
 
     }
     function waitForApp() {
