@@ -261,7 +261,9 @@
         'chapter4-cum-actions',
         'chapter4-cum-demo',
         'chapter4-cum-demo-toggle',
-        'chapter4-cum-demo-result'
+        'chapter4-cum-demo-result',
+        'chapter4-cum-demo-include',
+        'chapter4-cum-demo-restored'
     ];
 
     const MOBO_CALC_INPUT_STEPS = {
@@ -283,7 +285,9 @@
     const MOBO_CUM_DEMO_STEPS = [
         'chapter4-cum-demo',
         'chapter4-cum-demo-toggle',
-        'chapter4-cum-demo-result'
+        'chapter4-cum-demo-result',
+        'chapter4-cum-demo-include',
+        'chapter4-cum-demo-restored'
     ];
 
     // 누적 계산 화면 단계
@@ -301,7 +305,10 @@
         'chapter4-result-deduct',
 
         ...MOBO_CUM_LIST_STEPS.filter(
-            step => step !== 'chapter4-cum-demo-toggle'
+            step => ![
+                'chapter4-cum-demo-toggle',
+                'chapter4-cum-demo-include'
+            ].includes(step)
         )
     ];
 
@@ -373,7 +380,8 @@
                 'chapter2-intro',
                 'chapter3-intro',
                 'chapter3-complete',
-                'chapter4-intro'
+                'chapter4-intro',
+                'chapter4-complete'
             ].includes(current);
 
         if (!validPhase) return;
@@ -654,6 +662,11 @@
             return;
         }
 
+        if (phase === 'chapter4-complete') {
+            showChapterFourDone();
+            return;
+        }
+
         if (MOBO_CHAPTER4_STEPS.includes(phase)) {
             showChapterFourStep(phase);
             return;
@@ -926,15 +939,23 @@
             );
         }
 
-        // 연습 작품 제외 버튼
-        if (current === 'chapter4-cum-demo-toggle') {
+        // 연습 작품 제외 및 포함 버튼
+        if ([
+            'chapter4-cum-demo-toggle',
+            'chapter4-cum-demo-include'
+        ].includes(current)) {
+
             return document.getElementById(
                 'mobo-tour-cum-toggle'
             );
         }
 
-        // 제외 후 변경된 합계
-        if (current === 'chapter4-cum-demo-result') {
+        // 제외 및 포함 후 변경된 합계
+        if ([
+            'chapter4-cum-demo-result',
+            'chapter4-cum-demo-restored'
+        ].includes(current)) {
+
             return document.querySelector(
                 '#mobo-tour-cum-preview .mobo-cum-summary-row'
             );
@@ -1557,6 +1578,29 @@
         );
     }
 
+    /* 챕터 4 완료 화면 */
+    function showChapterFourDone() {
+
+        if (!active) return;
+
+        chapter2StepAbort?.abort();
+
+        // 연습용 목록 제거 및 실제 목록 복원
+        moboCloseTourCalcModal();
+        moboCloseTourNav();
+
+        current = 'chapter4-complete';
+
+        moboSaveTourProgress();
+
+        cover(
+            '챕터 4를 완료했어요!',
+            '빠른 차감과 정주행 계산기부터 코인백, 여러 작품 누적 계산까지 모두 알아봤습니다. 이제 작품 감상에 필요한 재화를 더욱 편리하게 관리할 수 있어요.',
+            '모보로 돌아가기',
+            'chapter4done'
+        );
+    }
+
     /* =========================================
    튜토리얼 전용 누적 계산 예시
 ========================================= */
@@ -1901,8 +1945,22 @@
             'chapter4-cum-demo-result': {
                 number: 22,
                 title: '변경된 합계 확인하기',
-                body: '제외한 작품의 금액이 총 구매 비용에서 빠졌습니다. 다시 포함하면 언제든 합계에 추가할 수 있습니다.',
-                hint: '연습용 계산이므로 실제 목록과 지갑은 변경되지 않았습니다.'
+                body: '제외한 작품의 금액이 총 구매 비용에서 빠졌습니다. 작품을 삭제하지 않고도 필요한 재화를 조정할 수 있습니다.',
+                hint: ''
+            },
+
+            'chapter4-cum-demo-include': {
+                number: 23,
+                title: '작품 다시 포함하기',
+                body: '제외했던 작품을 다시 감상할 예정이라면 포함 버튼을 눌러 계산 목록의 합계에 추가할 수 있습니다.',
+                hint: '연습 작품 B의 포함 버튼을 눌러보세요.'
+            },
+
+            'chapter4-cum-demo-restored': {
+                number: 24,
+                title: '누적 계산 체험 완료',
+                body: '다시 포함한 작품의 금액이 합계에 추가되었습니다. 이처럼 감상할 작품만 선택하여 플랫폼별 필요 재화를 관리할 수 있습니다.',
+                hint: '연습용 목록이므로 실제 지갑과 누적 계산 기록은 변경되지 않았습니다.'
             }
         };
 
@@ -2030,7 +2088,10 @@
                 if (MOBO_CUM_DEMO_STEPS.includes(phase)) {
 
                     moboShowTourCumDemo(
-                        phase === 'chapter4-cum-demo-result'
+                        [
+                            'chapter4-cum-demo-result',
+                            'chapter4-cum-demo-include'
+                        ].includes(phase)
                     );
                 }
 
@@ -2574,7 +2635,10 @@
                 'chapter4-cum-demo',
 
             'chapter4-cum-demo':
-                'chapter4-cum-demo-toggle'
+                'chapter4-cum-demo-toggle',
+
+            'chapter4-cum-demo-result':
+                'chapter4-cum-demo-include'
         };
         if (explanationNextSteps[phase]) {
 
@@ -2625,26 +2689,42 @@
         }
 
         // STEP 21 · 연습 작품 제외 체험
-        if (phase === 'chapter4-cum-demo-toggle') {
+        // STEP 21, 23 · 연습 작품 제외 및 포함 체험
+        if ([
+            'chapter4-cum-demo-toggle',
+            'chapter4-cum-demo-include'
+        ].includes(phase)) {
 
             target.addEventListener('click', () => {
 
-                if (
-                    !active ||
-                    current !== 'chapter4-cum-demo-toggle'
-                ) return;
+                if (!active || current !== phase) {
+                    return;
+                }
 
-                // 실제 목록을 수정하지 않고
-                // 제외 상태의 연습 화면으로 이동
-                showChapterFourStep(
-                    'chapter4-cum-demo-result'
-                );
+                const nextPhase =
+                    phase === 'chapter4-cum-demo-toggle'
+                        ? 'chapter4-cum-demo-result'
+                        : 'chapter4-cum-demo-restored';
+
+                showChapterFourStep(nextPhase);
 
             }, {
                 signal: chapter2StepAbort.signal
             });
         }
 
+
+        // STEP 24 · 챕터 완료 버튼
+        if (phase === 'chapter4-cum-demo-restored') {
+
+            nextButton.style.display = '';
+            nextButton.disabled = false;
+
+            nextButton.querySelector('span').textContent =
+                '챕터 완료';
+
+            nextButton.onclick = showChapterFourDone;
+        }
         target.scrollIntoView({
             block: 'center',
             inline: 'nearest',
@@ -2744,6 +2824,11 @@
                 'CHAPTER 04';
         }
 
+        if (isFinal === 'chapter4done') {
+            bg.querySelector('.mobo-tour-kicker').textContent =
+                'CHAPTER 04 · COMPLETE';
+        }
+
         if (isFinal === 'chapter3done') {
             bg.querySelector('.mobo-tour-kicker').textContent =
                 'CHAPTER 03 · COMPLETE';
@@ -2811,6 +2896,29 @@
                 return;
             }
 
+            if (isFinal === 'chapter4done') {
+
+                // 튜토리얼 진행 기록 정리
+                moboFinishTour();
+
+                remove();
+
+                // QA 주소에서 일반 모보 주소로 복귀
+                const url = new URL(window.location.href);
+
+                url.searchParams.delete('moboTour');
+
+                window.history.replaceState(
+                    window.history.state,
+                    '',
+                    url.pathname + url.search + url.hash
+                );
+
+                updateTourStartButton();
+
+                return;
+            }
+
             if (isFinal === 'missing-work') {
                 showPhase('add');
                 return;
@@ -2860,6 +2968,19 @@
 
 
 
+        // 챕터 4 완료 화면의 보조 버튼
+        if (isFinal === 'chapter4done') {
+
+            laterBtn.textContent = '다시 확인하기';
+
+            laterBtn.onclick = () => {
+
+                showChapterFourStep(
+                    'chapter4-cum-demo-restored'
+                );
+
+            };
+        }
 
         if (
             isFinal &&
@@ -3634,6 +3755,9 @@
 
             } else if (savedTour.phase === 'chapter4-intro') {
                 stepLabel = '챕터 4 시작 화면';
+
+            } else if (savedTour.phase === 'chapter4-complete') {
+                stepLabel = '챕터 4 완료 화면';
             }
 
 
