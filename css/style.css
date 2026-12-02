@@ -6427,6 +6427,73 @@ body.dark-mode #mobo-noti-modal .mobo-noti-select {
 
 
 
+/* 복귀일 설정과 밤 10시 옵션을 하나로 묶기 */
+#break-setting-row .break-btn {
+    margin-bottom: 0;
+}
+
+#mobo-return-time-row {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    width: 100%;
+    box-sizing: border-box;
+
+    /* 달력 아래에는 가깝게 */
+    margin-top: 8px;
+
+    /* 다음 코인 입력칸과는 여유 있게 */
+    margin-bottom: 16px !important;
+
+    /* 양쪽 정렬 */
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+#mobo-return-time-row label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+#mobo-return-time-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+#mobo-return-time-hint {
+    text-align: right;
+    margin: 0;
+}
+
+
+
+/* 휴재 달력과 버튼의 위아래 라인 통일 */
+#break-setting-row:not(.biweekly-break-mode) {
+    align-items: stretch;
+}
+
+#break-setting-row:not(.biweekly-break-mode)>.break-date-input,
+#break-setting-row:not(.biweekly-break-mode)>.break-btn {
+    height: 46px;
+    min-height: 46px;
+    box-sizing: border-box;
+
+    margin-top: 0;
+    margin-bottom: 0;
+
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+
+
 /* 애플(iOS/iPadOS) 강제 파란색 링크(데이터 탐지) 영구 박멸! */
 a[x-apple-data-detectors] {
     color: inherit !important;

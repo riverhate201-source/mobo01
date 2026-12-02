@@ -694,9 +694,9 @@
                     </div>
 
 
-                    <div id="break-setting-row" class="break-setting-row">
+                    <div id="break-setting-row" class="break-setting-row" onclick="moboUpdateReturnTimeHint()">
                         <input type="date" id="break-return-date" class="break-date-input"
-                            onchange="clearActiveBreakBtns()">
+                            onchange="clearActiveBreakBtns(); moboUpdateReturnTimeHint()">
 
                         <button type="button" id="btn-break-1" class="break-btn"
                             onclick="setBreakWeeks(1, this)">+1주</button>
@@ -707,6 +707,32 @@
                         <button type="button" class="break-btn break-btn-clear"
                             onclick="clearBreakDate(this)">미정</button>
                     </div>
+
+
+                    <!-- 복귀 시간: 밤 10시 -->
+                    <div id="mobo-return-time-row" style="display:none; align-items:center;
+            justify-content:space-between;
+            gap:8px; margin-top:8px; margin-bottom:2px;">
+
+                        <label style="display:flex; align-items:center;
+                  gap:7px; font-size:13px;
+                  white-space:nowrap; cursor:pointer;
+                  flex-shrink:0;">
+                            <input type="checkbox" id="mobo-return-2200" onchange="moboHandleReturnTimeToggle(this)"
+                                style="width:16px; height:16px;
+                      margin:0; accent-color:#686C9D;">
+                            <span>복귀 시간: 밤 10시</span>
+                        </label>
+
+                        <span id="mobo-return-time-hint" style="font-size:11px; color:#888;
+                 text-align:right; line-height:1.4;
+                 white-space:nowrap; min-width:0;">
+                            복귀일을 선택해 주세요.
+                        </span>
+                    </div>
+
+
+
 
                     <div style="display: flex; gap: 10px; margin-top: 8px;">
                         <input type="text" id="input-coin" inputmode="numeric" maxlength="6" placeholder="코인"

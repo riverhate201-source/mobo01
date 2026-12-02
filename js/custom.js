@@ -5127,8 +5127,13 @@ function autoUpdatePastBiweeklyDates() {
                 // 🔥 1. [완성형] 휴재 복귀 시 부활 + 원래 요일의 원래 순서로 이사!
                 if (work.status === '휴재' && work.breakDate) {
                     if (todayStr >= work.breakDate) {
+
                         work.status = '연재중';
                         work.breakDate = '';
+
+                        // 복귀 완료 후 이전 밤 10시 설정 정리
+                        delete work.officialReturnAt;
+
 
                         // 🌟 [핵심 1] 원래 집(origDay)으로 이사
                         if (
@@ -6987,7 +6992,7 @@ function renderList(platform) {
 
         // 🌟 [신규] 복귀 일정이 있는 휴재작은 주기 대신 '복귀일'을 띄워줍니다!
         if (work.status === '휴재' && work.breakDate) {
-            let breakStr = `${work.breakDate.substring(5).replace('-', '/')} 복귀`;
+            let breakStr = moboGetReturnBadgeText(work);
             cycleTag = `
                 <div style="width: 100%; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; scrollbar-width: none; margin-bottom: 4px;">
                     <span style="background: rgba(230, 126, 34, 0.1); color: #d35400; padding: 4px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; display: inline-block; border: 1px solid rgba(230, 126, 34, 0.3);">
@@ -8130,9 +8135,67 @@ function editFromAction() {
     document.getElementById('input-time').value = work.time || '';
     document.getElementById('input-status').value = work.status || '연재중';
 
+
+    const clonedReturnCheckbox =
+        document.getElementById('mobo-return-2200');
+
+    const clonedReturnInput =
+        document.getElementById('break-return-date');
+
+    if (clonedReturnCheckbox) {
+        clonedReturnCheckbox.checked = false;
+    }
+
+    if (clonedReturnInput) {
+        clonedReturnInput.value = '';
+        clonedReturnInput.dataset.moboSavedOfficial = '';
+        clonedReturnInput.dataset.moboSavedApplied = '';
+    }
+
+    moboUpdateReturnTimeHint();
+
+
     // 🌟 [추가] 저장된 복귀일을 달력에 다시 불러오고, 휴재면 달력창 띄워주기!
-    const breakDateInput = document.getElementById('break-return-date');
-    if (breakDateInput) breakDateInput.value = work.breakDate || "";
+
+    const breakDateInput =
+        document.getElementById('break-return-date');
+
+    const return2200Checkbox =
+        document.getElementById('mobo-return-2200');
+
+    const officialAt = String(work.officialReturnAt || '');
+
+    const officialDate = /^\d{4}-\d{2}-\d{2}T22:00$/.test(officialAt)
+        ? officialAt.slice(0, 10)
+        : '';
+
+    const saved2200 =
+        work.status === '휴재' &&
+        !!officialDate &&
+        moboNextReturnDateAfter2200(officialDate) === work.breakDate;
+
+    if (return2200Checkbox) {
+        return2200Checkbox.checked = saved2200;
+    }
+
+
+    if (breakDateInput) {
+        breakDateInput.value = saved2200
+            ? officialDate
+            : (work.breakDate || '');
+
+        // 저장된 공지 날짜
+        breakDateInput.dataset.moboSavedOfficial =
+            saved2200 ? officialDate : '';
+
+        // 저장된 모보 내부 복귀일
+        breakDateInput.dataset.moboSavedApplied =
+            saved2200 ? (work.breakDate || '') : '';
+    }
+
+
+    moboUpdateReturnTimeHint();
+
 
     // 상태에 맞춰 연재주기창/달력창 스위치 찰칵!
     if (typeof toggleBreakSettingRow === "function") {
@@ -8315,6 +8378,23 @@ function openAddModal(platform) {
 
     if (document.getElementById('break-return-date')) document.getElementById('break-return-date').value = '';
 
+
+    const returnCheckbox =
+        document.getElementById('mobo-return-2200');
+
+    if (returnCheckbox) returnCheckbox.checked = false;
+
+    const returnInput =
+        document.getElementById('break-return-date');
+
+    if (returnInput) {
+        returnInput.dataset.before2200 = '';
+        returnInput.dataset.officialOnEnable = '';
+        returnInput.dataset.moboSavedOfficial = '';
+        returnInput.dataset.moboSavedApplied = '';
+    }
+
+
     // 🌟 에러 안 나게 안전장치 걸어서 초기화
     const cycleType = document.getElementById('input-cycle-type');
     if (cycleType) cycleType.value = '';
@@ -8382,6 +8462,138 @@ function openAddModal(platform) {
 
 
 function closeAddModal() { document.getElementById('custom-modal').style.display = 'none'; }
+
+
+
+function moboUpdateReturnTimeHint() {
+    const dateValue =
+        document.getElementById('break-return-date')?.value || '';
+
+    const status =
+        document.getElementById('input-status')?.value;
+
+    const checkbox =
+        document.getElementById('mobo-return-2200');
+
+    const row =
+        document.getElementById('mobo-return-time-row');
+
+    const hint =
+        document.getElementById('mobo-return-time-hint');
+
+    // 휴재 상태이면서 복귀일이 지정된 경우에만 표시
+    const shouldShow =
+        status === '휴재' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(dateValue);
+
+    if (row) {
+        row.style.display = shouldShow ? 'flex' : 'none';
+    }
+
+    // 날짜가 삭제되면 밤 10시 설정도 초기화
+    if (!shouldShow) {
+        if (checkbox) checkbox.checked = false;
+
+        if (hint) {
+            hint.textContent = '복귀일을 선택해 주세요.';
+        }
+
+        return;
+    }
+
+    // 복귀일이 있을 때 안내 문구 표시
+    const [, month, day] = dateValue.split('-').map(Number);
+
+    if (hint) {
+        hint.textContent = checkbox?.checked
+            ? `${month}월 ${day}일 22시에 복귀해요!`
+            : `${month}월 ${day}일에 복귀해요!`;
+    }
+}
+
+
+
+/* 밤 10시 복귀: 공지 날짜 → 모보 내부 복귀일 */
+function moboNextReturnDateAfter2200(dateStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) {
+        return '';
+    }
+
+    const date = new Date(`${dateStr}T00:00:00Z`);
+
+    if (
+        !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== dateStr
+    ) {
+        return '';
+    }
+
+    date.setUTCDate(date.getUTCDate() + 1);
+
+    return date.toISOString().slice(0, 10);
+}
+
+
+function moboHandleReturnTimeToggle(checkbox) {
+    const input = document.getElementById('break-return-date');
+    if (!input) return;
+
+    // 작품에 마지막으로 저장된 날짜 기억
+    const savedOfficial =
+        input.dataset.moboSavedOfficial || '';
+
+    const savedApplied =
+        input.dataset.moboSavedApplied || '';
+
+    // 기존에 밤 10시 복귀로 저장된 작품만
+    // 두 날짜 사이에서 안전하게 전환
+    if (savedOfficial && savedApplied) {
+
+        if (checkbox.checked) {
+            // 일반 날짜에서 다시 밤 10시로 변경
+            if (input.value === savedApplied) {
+                input.value = savedOfficial;
+            }
+
+        } else {
+            // 밤 10시 설정 해제 시
+            // 기존 내부 복귀일 유지
+            if (input.value === savedOfficial) {
+                input.value = savedApplied;
+            }
+        }
+    }
+
+    // 새 작품이나 직접 변경한 날짜는
+    // 체크만으로 날짜를 수정하지 않음
+    moboUpdateReturnTimeHint();
+}
+
+
+
+function moboGetReturnBadgeText(work) {
+    let displayDate = work.breakDate || '';
+    let timeText = '';
+
+    const officialAt = String(work.officialReturnAt || '');
+    const match = officialAt.match(
+        /^(\d{4}-\d{2}-\d{2})T22:00$/
+    );
+
+    if (
+        match &&
+        moboNextReturnDateAfter2200(match[1]) === work.breakDate
+    ) {
+        // 사용자에게는 플랫폼 공지 날짜 표시
+        displayDate = match[1];
+        timeText = '22시 ';
+    }
+
+    return (
+        displayDate.substring(5).replace('-', '/') +
+        ' ' + timeText + '복귀'
+    );
+}
 
 
 
@@ -8722,6 +8934,194 @@ function moboValidateScheduleForm() {
     return true;
 }
 
+
+/* 작품 제목 비교: 띄어쓰기와 영문 대소문자 차이 무시 */
+function moboNormalizeWorkTitle(title) {
+    return String(title || '')
+        .normalize('NFKC')
+        .replace(/\s+/g, '')
+        .toLocaleLowerCase();
+}
+
+/* 모든 플랫폼에서 동일 제목 검색 */
+function moboFindDuplicateWorks(title, excludedWork = null) {
+    const targetTitle = moboNormalizeWorkTitle(title);
+    if (!targetTitle) return [];
+
+    const results = [];
+    const seen = new Set();
+
+    const platforms = [
+        'lezhin', 'bomtoon', 'ridi', 'mrblue'
+    ];
+
+    platforms.forEach(platform => {
+        const dayGroups = state[platform] || {};
+
+        Object.entries(dayGroups).forEach(([day, works]) => {
+            if (!Array.isArray(works)) return;
+
+            works.forEach((work, index) => {
+                if (
+                    moboNormalizeWorkTitle(work.title) !==
+                    targetTitle
+                ) return;
+
+                // 기존 작품을 수정할 때 자기 자신은 제외
+                if (
+                    excludedWork &&
+                    excludedWork.platform === platform
+                ) {
+                    if (
+                        excludedWork.id &&
+                        work.id === excludedWork.id
+                    ) return;
+
+                    if (
+                        !excludedWork.id &&
+                        excludedWork.day === day &&
+                        excludedWork.index === index
+                    ) return;
+                }
+
+                // 같은 작품이 여러 요일에 저장된 경우
+                // 동일 ID는 한 작품으로 취급
+                const uniqueKey = work.id
+                    ? `${platform}:${work.id}`
+                    : `${platform}:${day}:${index}`;
+
+                if (seen.has(uniqueKey)) return;
+                seen.add(uniqueKey);
+
+                results.push({
+                    platform,
+                    day,
+                    index,
+                    work
+                });
+            });
+        });
+    });
+
+    return results;
+}
+
+
+/* 중복 발견 시 기존 작품을 다른 플랫폼으로 이동 */
+function moboMoveDuplicateToPlatform(found, targetPlatform) {
+    const sourcePlatform = found?.platform;
+
+    if (
+        !sourcePlatform ||
+        sourcePlatform === targetPlatform ||
+        !state[sourcePlatform] ||
+        !state[targetPlatform]
+    ) {
+        return false;
+    }
+
+    const original =
+        state[sourcePlatform][found.day]?.[found.index];
+
+    if (
+        !original ||
+        moboNormalizeWorkTitle(original.title) !==
+        moboNormalizeWorkTitle(found.work.title) ||
+        (found.work.id && original.id !== found.work.id)
+    ) {
+        alert('이동할 작품을 찾지 못했어요.');
+        return false;
+    }
+
+    // 같은 ID로 여러 요일에 등록된 작품도 함께 이동
+    const moving = [];
+
+    Object.entries(state[sourcePlatform]).forEach(([day, works]) => {
+        if (!Array.isArray(works)) return;
+
+        works.forEach((work, index) => {
+            const isSameWork = original.id
+                ? work.id === original.id
+                : day === found.day && index === found.index;
+
+            if (isSameWork) {
+                moving.push({ day, work: { ...work } });
+            }
+        });
+    });
+
+    if (!moving.length) return false;
+
+    // 이동 대상 플랫폼에 같은 제목이 생겼는지 재확인
+    const alreadyExists = Object.values(
+        state[targetPlatform]
+    ).some(works =>
+        Array.isArray(works) &&
+        works.some(work =>
+            moboNormalizeWorkTitle(work.title) ===
+            moboNormalizeWorkTitle(original.title)
+        )
+    );
+
+    if (alreadyExists) {
+        alert('이동할 플랫폼에 이미 같은 제목의 작품이 있어요.');
+        return false;
+    }
+
+    // 저장 실패 시 원래 상태로 돌리기 위한 백업
+    const beforeSource = JSON.parse(
+        JSON.stringify(state[sourcePlatform])
+    );
+
+    const beforeTarget = JSON.parse(
+        JSON.stringify(state[targetPlatform])
+    );
+
+    try {
+        // 기존 플랫폼에서 제거
+        if (original.id) {
+            Object.entries(state[sourcePlatform]).forEach(
+                ([day, works]) => {
+                    if (!Array.isArray(works)) return;
+
+                    state[sourcePlatform][day] = works.filter(
+                        work => work.id !== original.id
+                    );
+                }
+            );
+        } else {
+            state[sourcePlatform][found.day].splice(found.index, 1);
+        }
+
+        // 새 플랫폼에 모든 요일 데이터 이동
+        moving.forEach(({ day, work }) => {
+            if (!Array.isArray(state[targetPlatform][day])) {
+                state[targetPlatform][day] = [];
+            }
+
+            state[targetPlatform][day].push({ ...work });
+        });
+
+        // 저장에 실패하면 이동 취소
+        if (saveData() !== true) {
+            state[sourcePlatform] = beforeSource;
+            state[targetPlatform] = beforeTarget;
+            return false;
+        }
+
+        return true;
+
+    } catch (error) {
+        state[sourcePlatform] = beforeSource;
+        state[targetPlatform] = beforeTarget;
+
+        console.error('작품 플랫폼 이동 실패:', error);
+        alert('작품 이동 중 오류가 발생했어요.');
+        return false;
+    }
+}
+
+
 async function saveWorkFinal(buyCount = null) {
     const batchSection = document.getElementById('batch-add-section');
     const isBatchMode = batchSection && batchSection.style.display !== 'none';
@@ -8740,6 +9140,110 @@ async function saveWorkFinal(buyCount = null) {
 
         let addedCount = 0;
         const dayList = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일', '10일 연재', '격주 연재'];
+
+
+        /* 일괄 추가: 저장 전 중복 검사 */
+        const batchWorks = new Map();
+
+        const specialDays = new Set([
+            '10일 연재',
+            '격주 연재'
+        ]);
+
+        for (const day of dayList) {
+            const tagList =
+                document.getElementById(`tag-list-${day}`);
+
+            const input =
+                document.getElementById(`batch-input-${day}`);
+
+            const titles = [];
+
+            if (tagList) {
+                Array.from(tagList.children).forEach(span => {
+                    if (span.dataset.val) {
+                        titles.push(span.dataset.val);
+                    }
+                });
+            }
+
+            if (input?.value.trim()) {
+                titles.push(input.value.trim());
+            }
+
+            const seenInDay = new Set();
+
+            for (const rawTitle of titles) {
+                const title = rawTitle.trim();
+                const key = moboNormalizeWorkTitle(title);
+
+                if (!key) continue;
+
+                // 같은 요일에서 두 번 입력한 경우
+                if (seenInDay.has(key)) {
+                    alert(
+                        `같은 요일에 중복된 작품이 있어요!\n\n` +
+                        `작품명: ${title}\n` +
+                        `요일: ${day}`
+                    );
+                    return false;
+                }
+
+                seenInDay.add(key);
+
+                // 이미 등록된 작품 검사
+                const duplicates = moboFindDuplicateWorks(title);
+
+                if (duplicates.length > 0) {
+                    const found = duplicates[0];
+
+                    const platformNames = {
+                        lezhin: '레진코믹스',
+                        bomtoon: '봄툰',
+                        ridi: '리디',
+                        mrblue: '미스터블루'
+                    };
+
+                    alert(
+                        `이미 등록된 작품이에요!\n\n` +
+                        `기존 작품명: ${found.work.title}\n` +
+                        `등록된 플랫폼: ${platformNames[found.platform]}\n\n` +
+                        `일괄 추가에서는 중복 등록을 막았어요.\n` +
+                        `플랫폼 이동이 필요하면 단일 추가를 이용해 주세요.`
+                    );
+
+                    return false;
+                }
+
+                // 같은 제목을 여러 일반 요일에 등록하는 것은 허용
+                const existing = batchWorks.get(key);
+
+                if (existing) {
+                    if (
+                        specialDays.has(day) ||
+                        existing.days.some(d => specialDays.has(d))
+                    ) {
+                        alert(
+                            `${existing.title}\n\n` +
+                            `10일·격주 연재와 일반 요일을 ` +
+                            `동시에 선택할 수 없어요.`
+                        );
+                        return false;
+                    }
+
+                    existing.days.push(day);
+
+                } else {
+                    batchWorks.set(key, {
+                        title,
+                        days: [day],
+                        id: Date.now().toString() + '_' +
+                            Math.random().toString(36).slice(2, 7)
+                    });
+                }
+            }
+        }
+
 
         // 일괄 등록 전에 요일별 기존 작품 수 보관
         const previousLengths = Object.fromEntries(
@@ -8765,7 +9269,12 @@ async function saveWorkFinal(buyCount = null) {
 
             if (titles.length > 0) {
                 titles.forEach(title => {
-                    const workId = Date.now().toString() + "_" + Math.random().toString(36).substr(2, 5);
+                    const batchWork = batchWorks.get(
+                        moboNormalizeWorkTitle(title)
+                    );
+
+                    const workId = batchWork.id;
+                    title = batchWork.title;
                     let defaultCycle = "";
 
                     if (day === '10일 연재') {
@@ -8902,9 +9411,158 @@ async function saveWorkFinal(buyCount = null) {
     const progress = document.getElementById('input-progress').value || "1화";
     const time = document.getElementById('input-time').value.trim();
     const targetStatus = document.getElementById('input-status').value;
-    const breakReturnDate = document.getElementById('break-return-date') ? document.getElementById('break-return-date').value : "";
+
+    const enteredBreakDate =
+        document.getElementById('break-return-date')?.value || '';
+
+    const use2200Return =
+        targetStatus === '휴재' &&
+        document.getElementById('mobo-return-2200')?.checked === true;
+
+    if (use2200Return && !enteredBreakDate) {
+        alert('밤 10시 복귀 날짜를 먼저 선택해 주세요.');
+        return false;
+    }
+
+    // 기존 검증은 이미 위에서 입력 날짜 기준으로 완료됨
+    const breakReturnDate = use2200Return
+        ? moboNextReturnDateAfter2200(enteredBreakDate)
+        : enteredBreakDate;
+
+    if (use2200Return && !breakReturnDate) {
+        alert('올바른 복귀 날짜를 선택해 주세요.');
+        return false;
+    }
+
 
     if (!title) return alert("제목을 입력해주세요!");
+
+
+    /* 작품 중복 등록 방지 */
+    const originalWork = editMode
+        ? state[actionPlt]?.[actionOrigDay]?.[actionIdx]
+        : null;
+
+    const excludedWork = editMode ? {
+        platform: actionPlt,
+        id: originalWork?.id || '',
+        day: actionOrigDay,
+        index: actionIdx
+    } : null;
+
+    const duplicates = moboFindDuplicateWorks(
+        title,
+        excludedWork
+    );
+
+    const platformNames = {
+        lezhin: '레진코믹스',
+        bomtoon: '봄툰',
+        ridi: '리디',
+        mrblue: '미스터블루'
+    };
+
+    const samePlatformWork = duplicates.find(
+        item => item.platform === currentPlatform
+    );
+
+    if (samePlatformWork) {
+        alert(
+            `이미 ${platformNames[currentPlatform]}에 ` +
+            `등록된 작품이에요!\n\n` +
+            `작품명: ${samePlatformWork.work.title}\n` +
+            `기존 작품을 수정해 주세요.`
+        );
+        return false;
+    }
+
+    const otherPlatformWorks = duplicates.filter(
+        item => item.platform !== currentPlatform
+    );
+
+    if (otherPlatformWorks.length > 0) {
+
+        // 작품 수정 중에는 다른 작품을 자동으로 이동하지 않음
+        if (editMode) {
+            alert(
+                '다른 플랫폼에 같은 제목의 작품이 있어요.\n\n' +
+                '기존 작품명: ' +
+                otherPlatformWorks[0].work.title +
+                '\n\n작품 추가 화면에서 이동해 주세요.'
+            );
+            return false;
+        }
+
+        // 이동 시 새 작품 구매 차감이 발생하지 않도록 보호
+        if (document.getElementById('add-deduct-chk')?.checked) {
+            alert(
+                '기존 작품을 이동할 때는 코인을 차감하지 않아요.\n\n' +
+                '구매 화수 차감 체크를 해제한 뒤 다시 저장해 주세요.'
+            );
+            return false;
+        }
+
+        let selected = otherPlatformWorks[0];
+
+        // 같은 제목의 기존 작품이 여러 개라면 직접 선택
+        if (otherPlatformWorks.length > 1) {
+            const choices = otherPlatformWorks.map(
+                (item, index) =>
+                    `${index + 1}. ${platformNames[item.platform]}` +
+                    ` / ${item.day} / ${item.work.title}`
+            ).join('\n');
+
+            const answer = prompt(
+                '같은 제목의 작품이 여러 개 있어요.\n\n' +
+                choices +
+                '\n\n이동할 작품의 번호를 입력해 주세요.'
+            );
+
+            if (answer === null) return false;
+
+            const number = Number(answer.trim());
+
+            if (
+                !/^\d+$/.test(answer.trim()) ||
+                number < 1 ||
+                number > otherPlatformWorks.length
+            ) {
+                alert('목록에 있는 번호를 입력해 주세요.');
+                return false;
+            }
+
+            selected = otherPlatformWorks[number - 1];
+        }
+
+        const sourceName = platformNames[selected.platform];
+        const targetName = platformNames[currentPlatform];
+
+        const confirmed = confirm(
+            `이미 ${sourceName}에 등록된 작품이에요!\n\n` +
+            `기존 작품명: ${selected.work.title}\n\n` +
+            `${sourceName} → ${targetName}\n\n` +
+            '기존 작품을 이동할까요?\n\n' +
+            '기존 진도, 연재일, 코인, 사진, 링크는 유지돼요.\n' +
+            '현재 추가 창에 입력한 새 설정은 적용되지 않아요.\n' +
+            '이동 후 코인 단위와 작품 링크를 확인해 주세요.'
+        );
+
+        if (!confirmed) return false;
+
+        const moved = moboMoveDuplicateToPlatform(
+            selected,
+            currentPlatform
+        );
+
+        if (!moved) return false;
+
+        closeAddModal();
+        showToast(`[${selected.work.title}] 플랫폼 이동 완료!`);
+
+        return true;
+    }
+
+
 
     const isDateBased = cycleStr.includes('10일 연재') || cycleStr.includes('격주 연재');
 
@@ -8994,8 +9652,15 @@ async function saveWorkFinal(buyCount = null) {
         img: finalImgUrl,
         time: time,
         lastDeductDate: finalDeductDate,
+
         registeredOn: registeredOn,
-        breakDate: breakReturnDate
+        breakDate: breakReturnDate,
+
+        // 밤 10시 복귀 작품에만 원래 공지 시각 저장
+        ...(use2200Return ? {
+            officialReturnAt: enteredBreakDate + 'T22:00'
+        } : {})
+
     };
     // 🚨 여기까지 추가 완료 🚨
 
@@ -11058,7 +11723,7 @@ function openGlobalDrawerModal(activePlt) {
                 // 🌟 [수정] 서랍에서도 날짜가 있을 때만 보여주고 미정이면 아예 안 달기!
                 // 🌟 [신규] 서랍에서도 복귀일 띄우기!
                 if (work.status === '휴재' && work.breakDate) {
-                    let breakStr = `${work.breakDate.substring(5).replace('-', '/')} 복귀`;
+                    let breakStr = moboGetReturnBadgeText(work);
                     const badgeBg = isDark ? '#3d2516' : '#fef0e6';
                     const badgeColor = isDark ? '#e67e22' : '#d35400';
                     cycleBadge = `<span style="font-size: 11px; color: ${badgeColor}; background: ${badgeBg}; padding: 4px 6px; border-radius: 4px; margin-left: 6px; font-weight: bold; white-space: nowrap; display: inline-block; vertical-align: middle; border: 1px solid rgba(230,126,34,0.3);">${breakStr}</span>`;
@@ -12753,6 +13418,19 @@ function toggleBreakSettingRow(selectElement, fromUser = false) {
 
     updateBreakReturnDateMin();
     updateBiweeklyBreakSummary();
+
+
+
+    const returnTimeRow = document.getElementById('mobo-return-time-row');
+
+    if (returnTimeRow) {
+        returnTimeRow.style.display =
+            statusValue === '휴재' ? 'flex' : 'none';
+    }
+
+    moboUpdateReturnTimeHint();
+
+
 }
 
 
@@ -13172,6 +13850,17 @@ function clearBreakDate(btnElement) {
 
     // 미정 활성화
     dateInput.value = '';
+
+
+    const return2200Checkbox =
+        document.getElementById('mobo-return-2200');
+
+    if (return2200Checkbox) {
+        return2200Checkbox.checked = false;
+    }
+
+    moboUpdateReturnTimeHint();
+
 
     if (btnElement) {
         btnElement.classList.add(

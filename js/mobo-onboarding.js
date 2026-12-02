@@ -63,6 +63,9 @@
 
     let root = null, card = null, current = null, active = false, timer = 0;
     let startCount = 0, tourOpenedModal = false, frame = 0;
+
+    let tourFullViewportHeight = 0;
+
     let focus = null, masks = [];
 
     let tutorialPlatform = null;
@@ -252,6 +255,8 @@
         document.removeEventListener('input', fieldUpdate, true);
         document.removeEventListener('change', fieldUpdate, true);
         document.removeEventListener('keydown', handleKeyboard, true);
+        document.removeEventListener('focusin', scheduleLayout, true);
+        document.removeEventListener('focusout', scheduleLayout, true);
         if (tourOpenedModal && !overlayClosed() && typeof closeAddModal === 'function') {
             closeAddModal();  // Discard only an unsaved tutorial form.
         }
@@ -900,6 +905,48 @@
         const vw = window.visualViewport;
         const visibleTop = vw ? vw.offsetTop : 0;
         const visibleBottom = vw ? vw.height + visibleTop : h;
+
+        // 모바일 키보드와 온보딩 안내 겹침 방지
+        const isInputStep =
+            current === 'title' || current === 'coin';
+
+        const isTyping =
+            isInputStep && document.activeElement === target;
+
+        const isTouchDevice =
+            window.matchMedia('(pointer: coarse)').matches;
+
+        const currentViewportHeight = vw?.height || h;
+
+        const keyboardOpen =
+            isTouchDevice &&
+            isTyping &&
+            tourFullViewportHeight - currentViewportHeight > 130;
+
+        // 키보드가 열렸을 때는 말풍선을 잠시 숨김
+        card.style.visibility = keyboardOpen ? 'hidden' : 'visible';
+        card.style.pointerEvents = keyboardOpen ? 'none' : 'auto';
+
+        // 입력칸이 키보드에 가려지면 모달 내부를 스크롤
+        if (keyboardOpen) {
+            const modalContent =
+                target.closest('#custom-modal .modal-content');
+
+            if (modalContent) {
+                const safeTop = visibleTop + 16;
+                const safeBottom = visibleBottom - 16;
+
+                if (raw.bottom > safeBottom) {
+                    modalContent.scrollTop +=
+                        raw.bottom - safeBottom + 8;
+
+                } else if (raw.top < safeTop) {
+                    modalContent.scrollTop -=
+                        safeTop - raw.top + 8;
+                }
+            }
+        }
+
         const cardW = card.offsetWidth, cardH = card.offsetHeight;
         const cardLeft = Math.max(14, Math.min(w - cardW - 14, left + (right - left) / 2 - cardW / 2));
         const below = bottom + 16, above = top - cardH - 16;
@@ -911,6 +958,13 @@
     }
     function begin() {
         active = true;
+
+        // 키보드가 열리기 전 모바일 화면 높이 기억
+        tourFullViewportHeight = Math.max(
+            window.innerHeight,
+            window.visualViewport?.height || 0
+        );
+
         root = document.createElement('div');
         root.id = 'mobo-tour-root';
         document.body.append(root);
@@ -927,6 +981,8 @@
         document.addEventListener('input', fieldUpdate, true);
         document.addEventListener('change', fieldUpdate, true);
         document.addEventListener('keydown', handleKeyboard, true);
+        document.addEventListener('focusin', scheduleLayout, true);
+        document.addEventListener('focusout', scheduleLayout, true);
 
         cover(
             '모보에 오신 것을 환영합니다.',
