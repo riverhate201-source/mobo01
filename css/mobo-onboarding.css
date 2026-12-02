@@ -471,3 +471,21 @@ body.mobo-tour-overview .day-btn {
     border-top-color: transparent;
     border-bottom-color: #fff3f8;
 }
+
+/* 온보딩 이전 스텝 버튼 */
+.mobo-tour-card .mobo-tour-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: row;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+/* 화살표 크기와 정렬 */
+.mobo-tour-card .mobo-tour-link svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 1.8;
+    flex-shrink: 0;
+}

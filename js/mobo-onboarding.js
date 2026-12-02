@@ -634,9 +634,9 @@
           <p class="mobo-tour-hint"></p>
           <div class="mobo-tour-actions">
             <button class="mobo-tour-link" type="button">
-            <span>이전 스텝</span>
     <i data-lucide="arrow-left"></i>
-    </button>
+    <span>이전 스텝</span>
+</button>
             
 <button class="mobo-tour-next" type="button">
     <span>다음</span>
