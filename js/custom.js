@@ -13071,9 +13071,20 @@ window.addEventListener('load', () => {
     history.pushState(null, null, location.href);
 });
 
+
 window.addEventListener('popstate', (e) => {
-    // 2. 유저가 '뒤로가기'를 누르면, 현재 열려있는 모든 모달창과 메뉴를 스캔합니다.
-    const modals = document.querySelectorAll('.modal-overlay, #side-nav, .filter-modal-overlay');
+
+    // 튜토리얼 실행 중에는 기존 뒤로가기 기능을 건너뛰기
+    // 튜토리얼 전용 뒤로가기 코드가 처리하도록 맡김
+    if (document.getElementById('mobo-tour-root')) {
+        return;
+    }
+
+    // 기존 모보 뒤로가기 처리
+    const modals = document.querySelectorAll(
+        '.modal-overlay, #side-nav, .filter-modal-overlay'
+    );
+
     let isAnyModalOpen = false;
 
     modals.forEach(m => {
