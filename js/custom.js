@@ -459,6 +459,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // 🎛️ 모달창 단일/일괄 스위치 변신 함수!
 function setAddMode(mode) {
+    moboSetCoverMenu(false);
+    moboCloseCycleMenu();
     moboSetScheduleOpen(false, false);
     moboSetReturnOpen(false, false);
 
@@ -487,7 +489,7 @@ function setAddMode(mode) {
 
     // 🌟 요일/상태 공통 부모 박스와 모달창 제목 찾기!
     const commonArea =
-        document.getElementById('mobo-schedule-card').parentElement;
+        document.getElementById('mobo-schedule-time-row').parentElement;
     const modalTitle = document.getElementById('modal-title-label'); // 👈 제목 요소 가져오기
 
     // 🌟 현재 선택된 플랫폼의 한글 이름 변환기
@@ -6657,9 +6659,67 @@ function renderList(platform) {
 
     // 요일 및 10일 연재 필터링 로직
     if (viewDay === '휴재' || viewDay === '완결') {
+
+        const groupedWorks = new Map();
+
+        const weekdays = [
+            '월요일', '화요일', '수요일',
+            '목요일', '금요일', '토요일', '일요일'
+        ];
+
+        // 동일한 작품 ID의 연재 요일 수집
         Object.keys(state[platform]).forEach(d => {
+
+            (state[platform][d] || []).forEach(work => {
+
+                if (!work.id) return;
+
+                if (!groupedWorks.has(work.id)) {
+                    groupedWorks.set(work.id, new Set());
+                }
+
+                groupedWorks.get(work.id).add(d);
+            });
+        });
+
+        const displayedIds = new Set();
+
+        Object.keys(state[platform]).forEach(d => {
+
             (state[platform][d] || []).forEach((work, idx) => {
-                if (work.status === viewDay || (viewDay === '휴재' && isWorkOnBreak(work) && work.status !== '완결')) displayWorks.push({ ...work, origDay: d, origIdx: idx });
+
+                const matchesStatus =
+                    work.status === viewDay ||
+                    (
+                        viewDay === '휴재' &&
+                        isWorkOnBreak(work) &&
+                        work.status !== '완결'
+                    );
+
+                if (!matchesStatus) return;
+
+                // 이미 표시한 작품은 중복 표시하지 않음
+                if (work.id && displayedIds.has(work.id)) {
+                    return;
+                }
+
+                if (work.id) {
+                    displayedIds.add(work.id);
+                }
+
+                const registeredDays = work.id
+                    ? groupedWorks.get(work.id)
+                    : new Set([d]);
+
+                displayWorks.push({
+                    ...work,
+                    origDay: d,
+                    origIdx: idx,
+
+                    moboGroupedDays: weekdays.filter(
+                        day => registeredDays.has(day)
+                    )
+                });
             });
         });
     }
@@ -7014,7 +7074,7 @@ function renderList(platform) {
                 // [조건 1] 1개일 때: 이모티콘 싹 빼고 텍스트만!
                 cycleTag = `
                         <div style="width: 100%; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; scrollbar-width: none; margin-bottom: 4px;">
-                            <span style="background: rgba(232, 240, 254, 0.95); color: #1967d2; padding: 4px 3px; border-radius: 4px; font-size: 11px; font-weight: normal; display: inline-block;">
+                            <span style="background: var(--schedule-bg, #e8f0fe); color: var(--cycle-badge-color, #1967d2); padding: 4px 3px; border-radius: 4px; font-size: 11px; font-weight: normal; display: inline-block;">
                                 ${parts[0]}
                             </span>
                         </div>`;
@@ -7049,7 +7109,7 @@ function renderList(platform) {
 
                 cycleTag = `
                         <div style="width: 100%; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; scrollbar-width: none; margin-bottom: 4px;">
-                            <span style="background: rgba(232, 240, 254, 0.95); color: #1967d2; padding: 4px 3px; border-radius: 4px; font-size: 11px; font-weight: normal; display: inline-block;">
+                            <span style="background: var(--schedule-bg, #e8f0fe); color: var(--cycle-badge-color, #1967d2); padding: 4px 3px; border-radius: 4px; font-size: 11px; font-weight: normal; display: inline-block;">
                                 ${joinedText}
                             </span>
                         </div>`;
@@ -7093,6 +7153,24 @@ function renderList(platform) {
         }
 
         // 3. 시간 뱃지 (제일 밑에 쌓임!)
+        // 복수 요일 휴재 작품 전용 요일 뱃지
+        const groupedDays = work.moboGroupedDays || [];
+
+        const showMultiDayBadge =
+            viewDay === '휴재' &&
+            groupedDays.length >= 2;
+
+        const multiDayText = groupedDays.length === 7
+            ? '매일'
+            : groupedDays
+                .map(day => day.replace('요일', ''))
+                .join('\u2009·\u2009');
+
+        const multiDayBadge = showMultiDayBadge
+            ? `<span class="mobo-multi-day-badge">
+        ${multiDayText}
+       </span>`
+            : '';
         const timeBadge = work.time ? `<span style="background: #f9f9f9; color: #333; padding: 4px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">${work.time}</span>` : '';
 
         const card = document.createElement('div'); card.className = `webtoon-card-link ${platform}-card`;
@@ -7161,6 +7239,7 @@ function renderList(platform) {
         ${!work.img ? `<div class="no-img-title">${work.title}</div>` : ''}
         
         <button class="more-options-btn" onclick="event.stopPropagation(); openActionModal('${platform}', '${work.origDay}', ${work.origIdx})">⋮</button>
+        ${multiDayBadge}
         <span class="progress-badge" id="prog-${platform}-${work.origDay}-${work.origIdx}">${work.progress}</span>
     </div>
     
@@ -8015,7 +8094,9 @@ function moboSetReturnOpen(open, animate = true) {
 
     // 연재 일정과 복귀 일정은 동시에 열지 않음
     if (open) {
-        moboSetScheduleOpen(false, animate);
+        if (
+            moboSetScheduleOpen(false, animate) === false
+        ) return;
     }
 
     if (!open && animate &&
@@ -8063,6 +8144,29 @@ function moboSetScheduleOpen(open, animate = true) {
         motion?.querySelector('.mobo-fold-clip');
 
     if (!motion || !button || !clip) return;
+
+    // 날짜 입력이 완료되지 않으면 연재 일정 접기 차단
+    if (
+        !open &&
+        animate &&
+        button.getAttribute('aria-expanded') === 'true'
+    ) {
+        const mode = moboGetScheduleType();
+
+        if (
+            (mode === 'ten' || mode === 'biweekly') &&
+            !moboIsScheduleReady()
+        ) {
+            showToast(
+                mode === 'ten'
+                    ? '10일 연재 날짜를 입력해 주세요.'
+                    : '격주 연재 기준 날짜를 선택해 주세요.'
+            );
+
+            return false;
+        }
+    }
+
     if (open) {
         moboSetReturnOpen(false, animate);
     }
@@ -8091,6 +8195,13 @@ function moboSetScheduleOpen(open, animate = true) {
     );
 
     clip.inert = !open;
+
+    const timeSlot =
+        document.getElementById('mobo-upload-time-slot');
+
+    if (timeSlot) {
+        timeSlot.inert = open;
+    }
 
     moboRefreshScheduleUI();
 
@@ -8371,6 +8482,447 @@ function moboToggleBiweekly(checkbox) {
     toggleCycleInputs(typeSelect);
 }
 
+function moboRefreshCyclePicker() {
+
+    const select =
+        document.getElementById('input-cycle-type');
+
+    const trigger =
+        document.getElementById('mobo-cycle-trigger');
+
+    const label =
+        document.getElementById('mobo-cycle-value');
+
+    const cycleRow =
+        document.getElementById('cycle-row');
+
+    const weekRow =
+        document.getElementById('mobo-cycle-week-row');
+
+    const weekLabel =
+        document.getElementById('mobo-cycle-week-label');
+
+    if (!select || !trigger || !label) return;
+
+    const hasCycle =
+        !!select.value &&
+        select.value !== '격주 연재';
+
+    const isMonthly =
+        select.value.includes('매월');
+
+    // 화면에 표시할 휴재 주기
+    label.textContent = hasCycle
+        ? (isMonthly ? '매월 1주 휴재' : select.value)
+        : '(없음)';
+
+    // 설정 여부에 따라 한 줄 배치 전환
+    cycleRow?.classList.toggle(
+        'has-cycle',
+        hasCycle
+    );
+
+    trigger.classList.toggle(
+        'has-cycle',
+        hasCycle
+    );
+
+    if (weekRow) {
+        weekRow.hidden = !hasCycle;
+    }
+
+    if (weekLabel) {
+        weekLabel.textContent =
+            isMonthly ? '휴재' : '현재';
+    }
+
+    trigger.setAttribute(
+        'aria-label',
+        `정기 휴재 설정: ${select.value || '없음'}`
+    );
+
+    const weekValue =
+        document.getElementById('input-cycle-week')?.value;
+
+    const weekValueLabel =
+        document.getElementById('mobo-week-value');
+
+    if (weekValueLabel) {
+        weekValueLabel.textContent = weekValue
+            ? `${weekValue}주차`
+            : '주차 선택';
+    }
+
+    moboRefreshStatusTabs();
+}
+
+// 정기 휴재 메뉴 닫기
+function moboCloseCycleMenu() {
+
+    const menu =
+        document.getElementById('mobo-cycle-menu');
+
+    const trigger =
+        document.getElementById('mobo-cycle-trigger');
+
+    if (menu) menu.hidden = true;
+
+    if (trigger) {
+        trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    document.getElementById('mobo-week-trigger')
+        ?.setAttribute('aria-expanded', 'false');
+}
+
+
+// 정기 휴재 메뉴 열기
+function moboToggleCycleMenu(kind = 'cycle') {
+
+    const isWeek = kind === 'week';
+
+    const modal =
+        document.getElementById('custom-modal');
+
+    const content =
+        modal?.querySelector('.modal-content');
+
+    const trigger = document.getElementById(
+        isWeek
+            ? 'mobo-week-trigger'
+            : 'mobo-cycle-trigger'
+    );
+
+    const weekInput =
+        document.getElementById('input-cycle-week');
+
+    const select =
+        document.getElementById('input-cycle-type');
+
+    if (!modal || !content || !trigger || !select) return;
+
+    let menu =
+        document.getElementById('mobo-cycle-menu');
+
+    // 이미 열려 있으면 닫기
+    if (menu && !menu.hidden) {
+
+        const sameMenu = menu.dataset.kind === kind;
+
+        moboCloseCycleMenu();
+
+        if (sameMenu) return;
+    }
+
+    // 처음 실행할 때 메뉴 생성
+    if (!menu) {
+
+        menu = document.createElement('div');
+
+        menu.id = 'mobo-cycle-menu';
+        menu.hidden = true;
+
+        menu.setAttribute('role', 'group');
+        menu.setAttribute('aria-label', '정기 휴재 주기');
+
+        // 내부 스크롤 영역 밖에 배치
+        modal.appendChild(menu);
+    }
+
+    menu.replaceChildren();
+
+    menu.dataset.kind = kind;
+
+    menu.setAttribute(
+        'aria-label',
+        isWeek ? '주차 선택' : '정기 휴재 주기'
+    );
+
+    let options = Array.from(select.options);
+
+    if (isWeek) {
+
+        const match = select.value.match(
+            /^(\d+)연\s+(\d+)휴$/
+        );
+
+        const maxWeek = select.value.includes('매월')
+            ? 5
+            : match
+                ? Number(match[1]) + Number(match[2])
+                : 0;
+
+        if (!weekInput || maxWeek < 1) return;
+
+        options = Array.from(
+            { length: maxWeek },
+            (_, i) => ({
+                value: String(i + 1)
+            })
+        );
+    }
+
+    // 기존 select의 옵션을 그대로 사용
+    options.forEach(option => {
+
+        // 격주 연재 등 숨겨진 옵션 제외
+        if (option.hidden || option.disabled) return;
+
+        const button =
+            document.createElement('button');
+
+        button.type = 'button';
+
+        const selected = isWeek
+            ? weekInput.value === option.value
+            : select.value === option.value;
+
+        button.classList.toggle('active', selected);
+
+        button.setAttribute(
+            'aria-pressed',
+            String(selected)
+        );
+
+        const text =
+            document.createElement('span');
+
+        const runMatch = select.value.match(
+            /^(\d+)연\s*(\d+)휴$/
+        );
+
+        const isAutoBreakWeek =
+            isWeek &&
+            runMatch &&
+            Number(option.value) > Number(runMatch[1]);
+
+        text.textContent = isWeek
+            ? `${option.value}주차${isAutoBreakWeek ? ' (자동휴재)' : ''}`
+            : (option.value || '(없음)');
+
+        button.appendChild(text);
+
+        // 현재 선택 항목에 체크 표시
+        if (selected) {
+
+            const check =
+                document.createElement('span');
+
+            check.textContent = '✓';
+            check.setAttribute('aria-hidden', 'true');
+
+            button.appendChild(check);
+        }
+
+        button.onclick = () => {
+
+            if (isWeek) {
+
+                // 선택한 주차를 기존 입력값에 저장
+                weekInput.value = option.value;
+
+            } else {
+
+                const changed =
+                    select.value !== option.value;
+
+                if (changed) {
+
+                    // 휴재 주기가 달라지면 주차 다시 선택
+                    if (weekInput) weekInput.value = '';
+
+                    select.value = option.value;
+
+                    select.dispatchEvent(
+                        new Event('change', {
+                            bubbles: true
+                        })
+                    );
+                }
+            }
+
+            moboRefreshCyclePicker();
+            moboCloseCycleMenu();
+
+            trigger.focus({ preventScroll: true });
+        };
+
+        menu.appendChild(button);
+    });
+
+    // 모달 내부 위치 계산
+    const modalRect = content.getBoundingClientRect();
+    const triggerRect = trigger.getBoundingClientRect();
+
+    const viewport = window.visualViewport;
+
+    const viewportLeft = viewport?.offsetLeft || 0;
+    const viewportTop = viewport?.offsetTop || 0;
+
+    const viewportRight = viewportLeft +
+        (viewport?.width || window.innerWidth);
+
+    const viewportBottom = viewportTop +
+        (viewport?.height || window.innerHeight);
+
+    // 모달 안쪽 12px 여백 확보
+    const leftLimit =
+        Math.max(modalRect.left, viewportLeft) + 12;
+
+    const rightLimit =
+        Math.min(modalRect.right, viewportRight) - 12;
+
+    const topLimit =
+        Math.max(modalRect.top, viewportTop) + 12;
+
+    const bottomLimit =
+        Math.min(modalRect.bottom, viewportBottom) - 12;
+
+    const width = Math.min(
+        isWeek ? 170 : 200,
+        rightLimit - leftLimit
+    );
+
+    if (width <= 0 || bottomLimit <= topLimit) return;
+
+    menu.style.width = `${width}px`;
+    menu.style.maxHeight = 'none';
+    menu.style.visibility = 'hidden';
+
+    menu.hidden = false;
+
+    const naturalHeight = menu.offsetHeight;
+
+    const spaceBelow = Math.max(
+        0,
+        bottomLimit - triggerRect.bottom - 6
+    );
+
+    const spaceAbove = Math.max(
+        0,
+        triggerRect.top - topLimit - 6
+    );
+
+    // 아래 또는 위 중 공간이 충분한 방향 선택
+    const openBelow =
+        spaceBelow >= naturalHeight ||
+        spaceBelow >= spaceAbove;
+
+    let availableHeight =
+        openBelow ? spaceBelow : spaceAbove;
+
+    // 양쪽 공간 모두 부족하면 모달 내부에 겹쳐서 표시
+    const useOverlay = availableHeight < 110;
+
+    if (useOverlay) {
+        availableHeight = bottomLimit - topLimit;
+    }
+
+    menu.style.maxHeight = `${availableHeight}px`;
+
+    const height = menu.offsetHeight;
+
+    let top = useOverlay
+        ? topLimit
+        : openBelow
+            ? triggerRect.bottom + 6
+            : triggerRect.top - height - 6;
+
+    // 최종 위치가 모달을 벗어나지 않도록 제한
+    top = Math.max(
+        topLimit,
+        Math.min(bottomLimit - height, top)
+    );
+
+    const left = Math.max(
+        leftLimit,
+        Math.min(
+            rightLimit - width,
+            triggerRect.right - width
+        )
+    );
+
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    menu.style.visibility = 'visible';
+
+    trigger.setAttribute('aria-expanded', 'true');
+
+    // 현재 선택 항목이 보이도록 처리
+    const active = menu.querySelector('.active');
+
+    if (active) {
+        menu.scrollTop = Math.max(
+            0,
+            active.offsetTop - menu.clientHeight / 2
+        );
+    }
+}
+
+// 메뉴 바깥쪽을 누르면 닫기
+document.addEventListener('pointerdown', event => {
+
+    if (!event.target.closest(
+        '#mobo-cycle-trigger, #mobo-week-trigger, #mobo-cycle-menu, .mobo-cycle-label'
+    )) {
+        moboCloseCycleMenu();
+    }
+});
+
+
+// 모달을 스크롤하면 메뉴 닫기
+document.addEventListener('scroll', event => {
+
+    const menu =
+        document.getElementById('mobo-cycle-menu');
+
+    // 선택 목록 자체의 스크롤은 허용
+    if (menu && menu.contains(event.target)) return;
+
+    moboCloseCycleMenu();
+
+}, true);
+
+
+// 화면 크기 변경 시 닫기
+window.addEventListener(
+    'resize',
+    moboCloseCycleMenu
+);
+
+window.visualViewport?.addEventListener(
+    'resize',
+    moboCloseCycleMenu
+);
+
+window.visualViewport?.addEventListener(
+    'scroll',
+    moboCloseCycleMenu
+);
+
+
+// ESC 키로 닫기
+document.addEventListener('keydown', event => {
+
+    const menu =
+        document.getElementById('mobo-cycle-menu');
+
+    if (event.key !== 'Escape' || !menu || menu.hidden) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const triggerId = menu.dataset.kind === 'week'
+        ? 'mobo-week-trigger'
+        : 'mobo-cycle-trigger';
+
+    moboCloseCycleMenu();
+
+    document.getElementById(triggerId)
+        ?.focus({ preventScroll: true });
+
+}, true);
+
 function toggleCycleInputs(changedEl) {
     const chk10 = document.getElementById('chk-10day');
     const dayChecks = document.querySelectorAll('input[name="day-chk"]');
@@ -8446,12 +8998,12 @@ function toggleCycleInputs(changedEl) {
             weekInput.style.display = 'block';
             if (typeVal === '매월 특정 주 휴재' || typeVal === '매월 특정주 휴재') {
                 weekInput.type = 'number';
-                weekInput.placeholder = '몇 주차? (예: 1)';
+                weekInput.placeholder = 'n';
             } else if (typeVal === '격주 연재') {
                 weekInput.type = 'date';
             } else {
                 weekInput.type = 'text';
-                weekInput.placeholder = 'n주차 (숫자)';
+                weekInput.placeholder = 'n';
             }
         }
     }
@@ -8477,8 +9029,12 @@ function toggleCycleInputs(changedEl) {
         biweeklyWrap.style.display =
             isBiweekly ? 'block' : 'none';
 
-        const targetParent =
-            isBiweekly ? biweeklyWrap : cycleRow;
+        const targetParent = isBiweekly
+            ? biweeklyWrap
+            : (
+                document.getElementById('mobo-cycle-week-row')
+                || cycleRow
+            );
 
         if (weekInput.parentElement !== targetParent) {
             targetParent.appendChild(weekInput);
@@ -8497,22 +9053,242 @@ function toggleCycleInputs(changedEl) {
     toggleBreakSettingRow(document.getElementById('input-status'));
 }
 
-// 사진 등록 상태에 따라 버튼 변경
+// 표지 등록 상태 갱신
 function moboRefreshPhotoUI() {
-    const pickButton =
+    const pick =
         document.getElementById('mobo-photo-pick');
 
-    const removeButton =
-        document.getElementById('remove-img-btn');
+    const preview =
+        document.getElementById('mobo-cover-preview');
 
-    if (!pickButton || !removeButton) return;
+    if (!pick || !preview) return;
 
-    pickButton.querySelector('span').textContent =
-        tempImg ? '사진 변경하기' : '사진 선택하기';
+    const hasCover = Boolean(tempImg);
 
-    removeButton.style.display =
-        tempImg ? 'flex' : 'none';
+    pick.classList.toggle('has-cover', hasCover);
+
+    pick.setAttribute(
+        'aria-label',
+        hasCover ? '표지 관리' : '표지 추가'
+    );
+
+    if (hasCover) {
+        if (preview.getAttribute('src') !== tempImg) {
+            preview.src = tempImg;
+        }
+    } else {
+        preview.removeAttribute('src');
+    }
+
+    preview.hidden = !hasCover;
+
+    moboSetCoverMenu(false);
 }
+
+
+// 표지 영역 클릭
+function moboToggleCoverMenu() {
+
+    // 사진이 없으면 바로 사진 선택
+    if (!tempImg) {
+        document.getElementById('image-input').click();
+        return;
+    }
+
+    // 사진이 있으면 플로팅 메뉴 열기
+    moboSetCoverMenu(true);
+}
+
+
+// 표지 변경
+function moboChangeCover() {
+    moboSetCoverMenu(false);
+
+    document.getElementById('image-input').click();
+}
+
+
+// 표지 플로팅 메뉴 열기 및 닫기
+function moboSetCoverMenu(open, restoreFocus = false) {
+
+    const actions =
+        document.getElementById('mobo-cover-actions');
+
+    const pick =
+        document.getElementById('mobo-photo-pick');
+
+    const focus =
+        document.getElementById('mobo-cover-focus');
+
+    if (!actions || !pick || !focus) return;
+
+    open = Boolean(open && tempImg);
+
+    // 메뉴 닫기
+    if (!open) {
+        const wasOpen = !actions.hidden;
+
+        actions.hidden = true;
+
+        focus.removeAttribute('src');
+
+        if (tempImg) {
+            pick.setAttribute('aria-expanded', 'false');
+        } else {
+            pick.removeAttribute('aria-expanded');
+        }
+
+        if (wasOpen && restoreFocus) {
+            pick.focus({ preventScroll: true });
+        }
+
+        return;
+    }
+
+    // 표지의 화면상 위치
+    const rect = pick.getBoundingClientRect();
+
+    if (!rect.width || !rect.height) return;
+
+    const size = 48;
+    const gap = 10;
+    const safe = 8;
+
+    const viewport = window.visualViewport;
+
+    const left = (viewport?.offsetLeft || 0) + safe;
+    const top = (viewport?.offsetTop || 0) + safe;
+
+    const right =
+        (viewport?.offsetLeft || 0) +
+        (viewport?.width || window.innerWidth) - safe;
+
+    const bottom =
+        (viewport?.offsetTop || 0) +
+        (viewport?.height || window.innerHeight) - safe;
+
+    const clamp = (value, min, max) =>
+        Math.max(min, Math.min(value, max));
+
+    // 삭제 아이콘 - 표지 위쪽 중앙
+    const deleteX = clamp(
+        rect.left + rect.width / 2 - size / 2,
+        left,
+        right - size
+    );
+
+    const deleteY = clamp(
+        rect.top - size - gap >= top
+            ? rect.top - size - gap
+            : rect.bottom + gap,
+        top,
+        bottom - size
+    );
+
+    // 변경 아이콘 - 표지 오른쪽 중앙
+    const changeX = clamp(
+        rect.right + gap,
+        left,
+        right - size
+    );
+
+    const changeY = clamp(
+        rect.top + rect.height / 2 - size / 2,
+        top,
+        bottom - size
+    );
+
+    // 모달 스크롤 영역의 잘림 방지
+    document.body.appendChild(actions);
+
+    // 표지를 밝게 강조
+    focus.src = tempImg;
+
+    focus.style.left = `${rect.left}px`;
+    focus.style.top = `${rect.top}px`;
+    focus.style.width = `${rect.width}px`;
+    focus.style.height = `${rect.height}px`;
+
+    // 플로팅 아이콘 위치 지정
+    actions.style.setProperty(
+        '--delete-x', `${deleteX}px`
+    );
+
+    actions.style.setProperty(
+        '--delete-y', `${deleteY}px`
+    );
+
+    actions.style.setProperty(
+        '--change-x', `${changeX}px`
+    );
+
+    actions.style.setProperty(
+        '--change-y', `${changeY}px`
+    );
+
+    // 메뉴 표시
+    actions.hidden = false;
+
+    pick.setAttribute('aria-expanded', 'true');
+
+    document.getElementById('mobo-cover-change')
+        ?.focus({ preventScroll: true });
+}
+
+
+// 화면 크기 변경 시 메뉴 닫기
+window.addEventListener('resize', () => {
+    moboSetCoverMenu(false);
+});
+
+
+// 모달 스크롤 시 메뉴 닫기
+window.addEventListener('scroll', () => {
+    const actions =
+        document.getElementById('mobo-cover-actions');
+
+    if (actions && !actions.hidden) {
+        moboSetCoverMenu(false);
+    }
+}, true);
+
+
+// 모바일 화면 크기 변경 대응
+window.visualViewport?.addEventListener('resize', () => {
+    moboSetCoverMenu(false);
+});
+
+
+// 키보드로 표지 메뉴 조작
+document.addEventListener('keydown', function (e) {
+    const actions =
+        document.getElementById('mobo-cover-actions');
+
+    if (!actions || actions.hidden) return;
+
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        moboSetCoverMenu(false, true);
+    }
+
+    if (e.key === 'Tab') {
+        e.preventDefault();
+
+        const change =
+            document.getElementById('mobo-cover-change');
+
+        const remove =
+            document.getElementById('remove-img-btn');
+
+        if (document.activeElement === change) {
+            remove.focus({ preventScroll: true });
+        } else {
+            change.focus({ preventScroll: true });
+        }
+    }
+}, true);
 
 
 // 선택한 사진 삭제
@@ -8871,6 +9647,7 @@ function editFromAction() {
     if (typeof toggleCycleInputs === "function") toggleCycleInputs();
 
     document.getElementById('input-cycle-week').value = cWeek;
+    moboRefreshCyclePicker();
 
     updateBreakReturnDateMin();
 
@@ -8996,6 +9773,7 @@ function duplicateFromAction() {
 
     if (typeof toggleCycleInputs === "function") toggleCycleInputs();
     document.getElementById('input-cycle-week').value = cWeek;
+    moboRefreshCyclePicker();
 
     updateBreakReturnDateMin();
 
@@ -9112,7 +9890,8 @@ function openAddModal(platform) {
 
 
 function closeAddModal() {
-
+    moboSetCoverMenu(false);
+    moboCloseCycleMenu();
     moboHideBiweeklyGuide();
 
     document.getElementById('custom-modal')
@@ -9384,6 +10163,7 @@ document.addEventListener('keydown', event => {
 });
 
 function moboUpdateReturnTimeHint() {
+    moboRefreshMultiReturnButton();
     moboCloseReturnHelp();
     moboRefreshReturnSummary();
     const dateValue =
@@ -9986,10 +10766,12 @@ function moboValidateScheduleForm() {
     ) {
         if (!/^[1-5]$/.test(raw)) {
             alert(
-                '매월 휴재 주차는 1~5 사이로 입력해 주세요.'
+                '매월 휴재 주차를 선택해 주세요.'
             );
 
-            weekInput.focus();
+            document.getElementById('mobo-week-trigger')
+                ?.focus({ preventScroll: true });
+
             return false;
         }
 
@@ -10014,11 +10796,12 @@ function moboValidateScheduleForm() {
             week > maxWeek
         ) {
             alert(
-                `${cycleType}의 주차는 ` +
-                `1~${maxWeek} 사이의 정수로 입력해 주세요.`
+                `${cycleType}의 현재 주차를 선택해 주세요.`
             );
 
-            weekInput.focus();
+            document.getElementById('mobo-week-trigger')
+                ?.focus({ preventScroll: true });
+
             return false;
         }
     }
@@ -12859,8 +13642,29 @@ function openGlobalDrawerModal(activePlt) {
                     cycleBadge = `<span style="font-size: 11px; color: ${badgeColor}; background: ${badgeBg}; padding: 4px 6px; border-radius: 4px; margin-left: 6px; font-weight: bold; white-space: nowrap; display: inline-block; vertical-align: middle; border: 1px solid rgba(230,126,34,0.3);">${breakStr}</span>`;
                 }
                 else if (work.cycle && work.cycle.trim() !== '') {
-                    const badgeBg = isDark ? '#1a233a' : '#e8f0fe';
-                    const badgeColor = isDark ? '#8ab4f8' : '#1967d2';
+                    const cycleBadgeColors = {
+                        lezhin: {
+                            light: ['#F8E9E9', '#792F35'],
+                            dark: ['#493438', '#F0B5B9']
+                        },
+                        bomtoon: {
+                            light: ['#F8EAF1', '#B53C78'],
+                            dark: ['#493440', '#F5A0CB']
+                        },
+                        ridi: {
+                            light: ['#E9F1F8', '#246DB5'],
+                            dark: ['#303F4D', '#91C9FF']
+                        },
+                        mrblue: {
+                            light: ['#EBEEF7', '#405DA8'],
+                            dark: ['#343B50', '#A8BFFF']
+                        }
+                    };
+
+                    const [badgeBg, badgeColor] =
+                        cycleBadgeColors[activePlt][
+                        isDark ? 'dark' : 'light'
+                        ];
                     const displayCycle = compactTenDayBadge
                         ? work.cycle.replace(
                             /10일\s*연재\s*\(([^)]+)\)/g,
@@ -14458,7 +15262,82 @@ function updateBiweeklyBreakSummary() {
     }
 }
 
+// 현재 작품 상태에 맞게 탭 표시 갱신
+function moboRefreshStatusTabs() {
 
+    const status =
+        document.getElementById('input-status')?.value;
+
+    const cycleType =
+        document.getElementById('input-cycle-type')?.value || '';
+
+    const rawWeek =
+        document.getElementById('input-cycle-week')?.value || '';
+
+    const runMatch = cycleType.match(
+        /^(\d+)연\s*(\d+)휴$/
+    );
+
+    const week = Number(rawWeek);
+
+    const isAutoBreakWeek =
+        status === '연재중' &&
+        !!runMatch &&
+        /^\d+$/.test(rawWeek) &&
+        week > Number(runMatch[1]) &&
+        week <= Number(runMatch[1]) + Number(runMatch[2]);
+
+    const buttons = document.querySelectorAll(
+        '#mobo-status-tabs button[data-status]'
+    );
+
+    buttons.forEach(button => {
+
+        const selected =
+            button.dataset.status === status;
+
+        button.classList.toggle('active', selected);
+
+        button.setAttribute(
+            'aria-pressed',
+            String(selected)
+        );
+
+        // 자동휴재일 때 첫 번째 탭 문구만 변경
+        if (button.dataset.status === '연재중') {
+            button.textContent =
+                isAutoBreakWeek ? '자동휴재' : '연재 중';
+        }
+    });
+}
+
+
+// 작품 연재 상태 변경
+function moboSelectWorkStatus(status) {
+
+    const select =
+        document.getElementById('input-status');
+
+    if (!select) return;
+
+    if (
+        !['연재중', '휴재', '완결'].includes(status)
+    ) {
+        return;
+    }
+
+    // 이미 선택된 상태를 다시 누르면 아무것도 하지 않음
+    if (select.value === status) return;
+
+    // 기존 드롭다운의 내부 상태값 변경
+    select.value = status;
+
+    // 기존 휴재 및 복귀 설정 기능 실행
+    toggleBreakSettingRow(select, true);
+
+    // 실제 적용된 상태에 맞춰 버튼 갱신
+    moboRefreshStatusTabs();
+}
 
 // 🌟 '연재 중 / 휴재' 상태 바뀔 때 달력 나타나게 하는 함수
 function toggleBreakSettingRow(selectElement, fromUser = false) {
@@ -14489,6 +15368,9 @@ function toggleBreakSettingRow(selectElement, fromUser = false) {
         }
     }
 
+    moboRefreshStatusTabs();
+    moboRefreshCyclePicker();
+    moboCloseCycleMenu();
     const cycleRow = document.getElementById('cycle-row');
     const breakRow = document.getElementById('break-setting-row');
 
@@ -14536,7 +15418,8 @@ function toggleBreakSettingRow(selectElement, fromUser = false) {
         breakRow.style.display = 'flex';
     } else {
         cycleRow.style.display =
-            cycleSelect?.value === '격주 연재'
+            statusValue === '완결' ||
+                cycleSelect?.value === '격주 연재'
                 ? 'none'
                 : 'flex';
 
@@ -14767,6 +15650,166 @@ function setBreakTenDay(mode, btnElement) {
     dateInput.classList.add('flash-effect');
 }
 
+// 복수 요일 연재의 다음 회차 계산
+function moboGetNextMultiRelease() {
+
+    const isTenDay =
+        document.getElementById('chk-10day')?.checked;
+
+    const isBiweekly =
+        document.getElementById('input-cycle-type')?.value
+        === '격주 연재';
+
+    if (isTenDay || isBiweekly) return null;
+
+    const weekdays = [
+        '일요일', '월요일', '화요일',
+        '수요일', '목요일', '금요일', '토요일'
+    ];
+
+    const selectedDays = Array.from(
+        document.querySelectorAll(
+            'input[name="day-chk"]:checked'
+        )
+    )
+        .map(input => input.value)
+        .filter(day => weekdays.includes(day));
+
+    // 일반 복수 요일 연재만 허용
+    if (selectedDays.length < 2) return null;
+
+    // 모보의 밤 10시 기준 날짜 사용
+    let base = getWebtoonDate();
+
+    base.setHours(0, 0, 0, 0);
+
+    // 미래 연재일의 카드를 수정하는 경우
+    if (editMode && selectedDays.includes(actionOrigDay)) {
+
+        const cardDate =
+            getTargetDateForViewDay(actionOrigDay);
+
+        cardDate.setHours(0, 0, 0, 0);
+
+        if (cardDate > base) {
+            base = cardDate;
+        }
+    }
+
+    // 기준일 이후 가장 빠른 연재일 탐색
+    for (let i = 0; i < 7; i++) {
+
+        base.setDate(base.getDate() + 1);
+
+        if (
+            selectedDays.includes(
+                weekdays[base.getDay()]
+            )
+        ) {
+            return base;
+        }
+    }
+
+    return null;
+}
+
+
+// 다음 회차 복귀 버튼 표시 및 날짜 갱신
+function moboRefreshMultiReturnButton() {
+
+    const button =
+        document.getElementById('mobo-multi-return-btn');
+
+    const label =
+        document.getElementById('mobo-multi-return-date');
+
+    if (!button || !label) return;
+
+    const status =
+        document.getElementById('input-status')?.value;
+
+    const nextDate = moboGetNextMultiRelease();
+
+    button.hidden =
+        status !== '휴재' || !nextDate;
+
+    if (button.hidden) {
+
+        button.classList.remove('active-btn');
+        label.textContent = '';
+
+        return;
+    }
+
+    const input =
+        document.getElementById('break-return-date');
+
+    const is2200 =
+        !!input?.value &&
+        document.getElementById('mobo-return-2200')
+            ?.checked === true;
+
+    // 밤 10시 복귀라면 공지 날짜로 변환
+    if (is2200) {
+        nextDate.setDate(nextDate.getDate() - 1);
+    }
+
+    const weekdays = [
+        '일', '월', '화', '수',
+        '목', '금', '토'
+    ];
+
+    label.textContent =
+        `${nextDate.getMonth() + 1}/` +
+        `${nextDate.getDate()} ` +
+        `${weekdays[nextDate.getDay()]}` +
+        (is2200 ? ' · 22시' : '');
+}
+
+
+// 다음 회차 복귀 버튼 클릭
+function moboSetNextMultiReturn(button) {
+
+    const input =
+        document.getElementById('break-return-date');
+
+    const nextDate = moboGetNextMultiRelease();
+
+    if (!input || !nextDate) return;
+
+    const is2200 =
+        !!input.value &&
+        document.getElementById('mobo-return-2200')
+            ?.checked === true;
+
+    if (is2200) {
+        nextDate.setDate(nextDate.getDate() - 1);
+    }
+
+    const targetDate = formatDate(nextDate);
+    const alreadySelected = input.value === targetDate;
+
+    input.value = targetDate;
+
+    input.dataset.moboReturnSource = 'schedule';
+
+    clearActiveBreakBtns();
+
+    button?.classList.add('active-btn');
+
+    moboUpdateReturnTimeHint();
+
+    if (alreadySelected) {
+        showToast(
+            '이미 다음 회차 복귀일로 설정되어 있어요.'
+        );
+    }
+
+    input.classList.remove('flash-effect');
+    void input.offsetWidth;
+    input.classList.add('flash-effect');
+}
+
 // 휴재 버튼에서 사용할 작품의 원래 연재 요일
 function getBreakWorkday() {
     const weekdays = [
@@ -14780,6 +15823,43 @@ function getBreakWorkday() {
         .map(input => input.value)
         .filter(day => weekdays.includes(day));
 
+    // 복수 요일 작품은 현재 지정된 복귀일의
+    // 연재 요일을 우선 사용
+    if (checkedDays.length >= 2) {
+
+        const input =
+            document.getElementById('break-return-date');
+
+        let dateValue = input?.value || '';
+
+        const is2200 =
+            document.getElementById('mobo-return-2200')
+                ?.checked === true;
+
+        if (dateValue && is2200) {
+            dateValue =
+                moboNextReturnDateAfter2200(dateValue);
+        }
+
+        if (dateValue) {
+
+            const date = new Date(
+                dateValue + 'T00:00:00Z'
+            );
+
+            const dayNames = [
+                '일요일', '월요일', '화요일',
+                '수요일', '목요일', '금요일', '토요일'
+            ];
+
+            const selectedWeekday =
+                dayNames[date.getUTCDay()];
+
+            if (checkedDays.includes(selectedWeekday)) {
+                return selectedWeekday;
+            }
+        }
+    }
     // 여러 요일 작품이라면 지금 수정 중인 카드의 요일 우선
     if (editMode && checkedDays.includes(actionOrigDay)) {
         return actionOrigDay;
