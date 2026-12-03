@@ -9074,6 +9074,58 @@ body.dark-mode #mobo-cover-actions #remove-img-btn {
 
 }
 
+/* =========================================
+   작품 모달 - Inside 포커스 스타일 통일
+========================================= */
+
+#custom-modal {
+    --work-focus-color: #333333;
+}
+
+/* 다크모드 포커스 색상 */
+body.dark-mode #custom-modal {
+    --work-focus-color: #D5D5DB;
+}
+
+/* 일반 입력창 포커스 */
+#custom-modal input:not([type="checkbox"]):not([type="radio"]):focus,
+#custom-modal textarea:focus,
+#custom-modal select:focus {
+    outline: 2px solid var(--work-focus-color) !important;
+    outline-offset: -2px !important;
+    box-shadow: none !important;
+}
+
+/* 버튼 및 요일 선택 포커스 */
+#custom-modal button:focus-visible,
+#custom-modal .chk-label:has(input:focus-visible) {
+    outline: 2px solid var(--work-focus-color) !important;
+    outline-offset: -2px !important;
+}
+
+/* 업로드 시간 내부 입력창 포커스 제거 */
+#custom-modal #input-time:focus,
+#custom-modal #input-time:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+/* 업로드 시간 카드 전체에 Inside 포커스 */
+#custom-modal #mobo-upload-time-card:focus-within {
+    outline: 2px solid var(--work-focus-color) !important;
+    outline-offset: -2px !important;
+    border-color: var(--work-border, #ccc);
+}
+
+/* 표지 플로팅 메뉴 포커스 */
+#mobo-cover-actions button:focus-visible {
+    outline: 2px solid #333 !important;
+    outline-offset: -2px !important;
+}
+
+body.dark-mode #mobo-cover-actions button:focus-visible {
+    outline-color: #D5D5DB !important;
+}
 
 
 /* 애플(iOS/iPadOS) 강제 파란색 링크(데이터 탐지) 영구 박멸! */

@@ -6635,7 +6635,121 @@ function isWorkOnBreakForViewedDay(work, dayStr) {
 }
 
 
+// 새로 저장한 작품 표지 임시 캐시
+const moboCoverPreviewCache = new Map();
 
+// 새로고침 후에도 유지되는 이미지 전용 캐시
+const moboCoverCacheReady = new Promise(resolve => {
+
+    if (!window.indexedDB) {
+        resolve(null);
+        return;
+    }
+
+    const request = indexedDB.open(
+        'mobo-cover-cache', 1
+    );
+
+    request.onupgradeneeded = () => {
+        const db = request.result;
+
+        if (!db.objectStoreNames.contains('covers')) {
+            db.createObjectStore('covers');
+        }
+    };
+
+    request.onerror = () => resolve(null);
+
+    request.onsuccess = () => {
+        const db = request.result;
+
+        const tx = db.transaction('covers', 'readonly');
+        const store = tx.objectStore('covers');
+        const read = store.get('recent');
+
+        read.onsuccess = () => {
+
+            const saved = read.result;
+            const recent = [...moboCoverPreviewCache];
+
+            if (Array.isArray(saved)) {
+                saved.forEach(([url, preview]) => {
+                    moboCoverPreviewCache.set(url, preview);
+                });
+            }
+
+            recent.forEach(([url, preview]) => {
+                moboCoverPreviewCache.delete(url);
+                moboCoverPreviewCache.set(url, preview);
+            });
+
+            while (moboCoverPreviewCache.size > 8) {
+                moboCoverPreviewCache.delete(
+                    moboCoverPreviewCache.keys().next().value
+                );
+            }
+
+            // 이미 그려진 카드에도 즉시 적용
+            document.querySelectorAll(
+                '.card-thumbnail[data-bg]'
+            ).forEach(thumb => {
+
+                const url = thumb.dataset.bg;
+                const preview =
+                    moboCoverPreviewCache.get(url);
+
+                if (!preview) return;
+
+                thumb.style.backgroundImage =
+                    `url('${url}'), url('${preview}')`;
+
+                thumb.classList.remove('lazy-bg');
+            });
+
+            resolve(db);
+        };
+
+        read.onerror = () => resolve(null);
+    };
+}).catch(() => null);
+
+function moboCacheNewCover(url, localPreview) {
+
+    if (
+        !url ||
+        !localPreview ||
+        !localPreview.startsWith('data:image') ||
+        url === localPreview
+    ) return;
+
+    moboCoverPreviewCache.delete(url);
+    moboCoverPreviewCache.set(url, localPreview);
+
+    // 최근 사진 최대 8개 유지
+    while (moboCoverPreviewCache.size > 8) {
+        moboCoverPreviewCache.delete(
+            moboCoverPreviewCache.keys().next().value
+        );
+    }
+
+    // 기기 내부에 이미지 캐시 보관
+    moboCoverCacheReady.then(db => {
+
+        if (!db) return;
+
+        const tx = db.transaction(
+            'covers', 'readwrite'
+        );
+
+        tx.objectStore('covers').put(
+            [...moboCoverPreviewCache],
+            'recent'
+        );
+
+    }).catch(error => {
+        console.warn('표지 캐시 저장 실패:', error);
+    });
+}
 
 function renderList(platform) {
     const listEl = document.getElementById(`${platform}-list`);
@@ -7266,10 +7380,25 @@ function renderList(platform) {
     </div>`;
         // 이전에 로딩된 이미지는 즉시 복원
         const thumbnail = card.querySelector('.card-thumbnail');
-        const loadedBackground = loadedThumbs.get(work.img);
 
-        if (thumbnail && loadedBackground) {
-            thumbnail.style.backgroundImage = loadedBackground;
+        const localPreview =
+            moboCoverPreviewCache.get(work.img);
+
+        const loadedBackground =
+            loadedThumbs.get(work.img);
+
+        if (thumbnail && localPreview) {
+
+            thumbnail.style.backgroundImage =
+                `url('${work.img}'), url('${localPreview}')`;
+
+            thumbnail.classList.remove('lazy-bg');
+
+        } else if (thumbnail && loadedBackground) {
+
+            thumbnail.style.backgroundImage =
+                loadedBackground;
+
             thumbnail.classList.remove('lazy-bg');
         }
 
@@ -11182,6 +11311,8 @@ async function saveWorkFinal(buyCount = null) {
             return false;
         }
 
+
+
         autoUpdatePastBiweeklyDates();
         renderAll();
 
@@ -11497,6 +11628,7 @@ async function saveWorkFinal(buyCount = null) {
     }
 
     // 🚨 여기서부터 ImgBB 업로드 로직 추가! 🚨
+    const localCoverPreview = tempImg;
     let finalImgUrl = tempImg;
 
     if (tempImg && tempImg.startsWith('data:image')) {
@@ -11511,7 +11643,7 @@ async function saveWorkFinal(buyCount = null) {
         saveButton.textContent = '저장 중...';
 
         try {
-            finalImgUrl = await uploadImageToImgBB(tempImg);
+            finalImgUrl = await uploadImageToImgBB(localCoverPreview);
 
         } catch (e) {
             console.error("사진 업로드 에러:", e);
@@ -11581,6 +11713,9 @@ async function saveWorkFinal(buyCount = null) {
             state[currentPlatform][day].push({ ...workData });
         });
     }
+
+    // 새로 업로드한 사진을 메인 카드에 즉시 표시
+    moboCacheNewCover(finalImgUrl, localCoverPreview);
 
     if (saveData() !== true) {
         // 저장에 실패했다면 작품 목록을 이전 상태로 복구
@@ -16320,7 +16455,12 @@ function applyLazyLoading() {
                     let lazyBg = entry.target;
                     if (lazyBg.dataset.bg) {
                         // 숨겨놨던 주소를 꺼내서 진짜 배경 이미지로 넣어줍니다.
-                        lazyBg.style.backgroundImage = `url('${lazyBg.dataset.bg}')`;
+                        const url = lazyBg.dataset.bg;
+                        const preview = moboCoverPreviewCache.get(url);
+
+                        lazyBg.style.backgroundImage = preview
+                            ? `url('${url}'), url('${preview}')`
+                            : `url('${url}')`;
                     }
                     lazyBg.classList.remove('lazy-bg');
                     lazyBgObserver.unobserve(lazyBg); // 일 다 했으니 감시 종료
