@@ -459,15 +459,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // 🎛️ 모달창 단일/일괄 스위치 변신 함수!
 function setAddMode(mode) {
+    moboSetScheduleOpen(false, false);
+    moboSetReturnOpen(false, false);
+
+    moboHideBiweeklyGuide();
+    moboBiweeklyGuideShown = false;
+    const customModal = document.getElementById('custom-modal');
+
+    if (customModal) {
+        customModal.dataset.platform = currentPlatform;
+    }
     const btnSingle = document.getElementById('btn-mode-single');
     const btnBatch = document.getElementById('btn-mode-batch');
+    btnSingle.setAttribute(
+        'aria-pressed',
+        String(mode === 'single')
+    );
+
+    btnBatch.setAttribute(
+        'aria-pressed',
+        String(mode !== 'single')
+    );
     const sectionSingle1 = document.getElementById('single-add-section-1');
     const sectionSingle2 = document.getElementById('single-add-section-2');
     const sectionBatch = document.getElementById('batch-add-section');
     const templateArea = document.getElementById('template-recommend-area');
 
     // 🌟 요일/상태 공통 부모 박스와 모달창 제목 찾기!
-    const commonArea = document.getElementById('day-selection-area').parentElement;
+    const commonArea =
+        document.getElementById('mobo-schedule-card').parentElement;
     const modalTitle = document.getElementById('modal-title-label'); // 👈 제목 요소 가져오기
 
     // 🌟 현재 선택된 플랫폼의 한글 이름 변환기
@@ -7770,6 +7790,585 @@ function moboCompleteTenDayDates(input) {
     if (ghost) {
         ghost.style.display = 'none';
     }
+
+    moboRefreshScheduleUI();
+}
+
+/* 현재 선택된 연재 유형 */
+function moboGetScheduleType() {
+    if (
+        document.getElementById('input-cycle-type')
+            ?.value === '격주 연재'
+    ) {
+        return 'biweekly';
+    }
+
+    if (document.getElementById('chk-10day')?.checked) {
+        return 'ten';
+    }
+
+    return 'weekly';
+}
+
+// 연재 일정 입력 완료 여부
+function moboIsScheduleReady() {
+    const mode = moboGetScheduleType();
+
+    if (mode === 'weekly') {
+        return !!document.querySelector(
+            'input[name="day-chk"]:checked:not(#chk-10day)'
+        );
+    }
+
+    if (mode === 'ten') {
+        const raw = document
+            .getElementById('input-10day-dates')
+            .value.trim();
+
+        const value =
+            moboGetTenDaySuggestion(raw) || raw;
+
+        const match = value.match(
+            /^(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})$/
+        );
+
+        if (!match) return false;
+
+        const dates = match.slice(1).map(Number);
+
+        return dates.every(d => d >= 1 && d <= 31) &&
+            dates[0] < dates[1] &&
+            dates[1] < dates[2];
+    }
+
+    const input =
+        document.getElementById('input-cycle-week');
+
+    const raw = input.value;
+
+    if (
+        input.type !== 'date' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(raw) ||
+        !input.validity.valid
+    ) return false;
+
+    const [y, m, d] = raw.split('-').map(Number);
+
+    return formatDate(new Date(y, m - 1, d)) === raw;
+}
+
+
+// 연재 일정 선택 완료
+function moboFinishScheduleSelection() {
+    if (moboGetScheduleType() === 'ten') {
+        moboCompleteTenDayDates(
+            document.getElementById('input-10day-dates')
+        );
+    }
+
+    if (!moboIsScheduleReady()) return;
+
+    moboSetScheduleOpen(false);
+}
+
+/* 연재 일정 표시 갱신 */
+function moboRefreshScheduleUI() {
+    const summary =
+        document.getElementById('mobo-schedule-summary');
+
+    const grid =
+        document.getElementById('mobo-weekday-grid');
+
+    if (!summary || !grid) return;
+
+    const mode = moboGetScheduleType();
+
+    grid.hidden = mode !== 'weekly';
+
+    // 연재 유형에 따른 완료 버튼 위치
+    const doneButton =
+        document.getElementById('mobo-schedule-done');
+
+    const scheduleArea =
+        document.getElementById('day-selection-area');
+
+    if (doneButton && scheduleArea) {
+
+        scheduleArea.dataset.schedule = mode;
+
+        const targetParent =
+            mode === 'ten'
+                ? document.getElementById('mobo-ten-day-wrap')
+                : mode === 'biweekly'
+                    ? document.getElementById('mobo-biweekly-wrap')
+                    : scheduleArea;
+
+        if (
+            targetParent &&
+            doneButton.parentElement !== targetParent
+        ) {
+            targetParent.appendChild(doneButton);
+        }
+
+        doneButton.querySelector('span').textContent =
+            mode === 'weekly' ? '요일 선택 완료' : '완료';
+
+        doneButton.disabled = !moboIsScheduleReady();
+    }
+
+    document.querySelectorAll(
+        '#mobo-schedule-types button'
+    ).forEach(btn => {
+        const selected =
+            btn.dataset.schedule === mode;
+
+        btn.classList.toggle('active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
+    });
+
+    if (mode === 'ten') {
+        const raw =
+            document.getElementById('input-10day-dates')
+                ?.value.trim();
+
+        summary.textContent = raw
+            ? `10일 연재 · ${raw}`
+            : '10일 연재 · 날짜 선택 필요';
+
+    } else if (mode === 'biweekly') {
+
+        const raw =
+            document.getElementById('input-cycle-week')
+                ?.value;
+
+        const dateText = raw
+            ? raw.slice(5).split('-').map(Number).join('/')
+            : '날짜 선택 필요';
+
+        summary.textContent =
+            `격주 연재 · ${dateText}`;
+
+    } else {
+
+        const selectedDays = [
+            ...document.querySelectorAll(
+                'input[name="day-chk"]:checked'
+            )
+        ].map(input => input.value.replace('요일', ''));
+
+        summary.textContent = selectedDays.length
+            ? `${selectedDays.join(' · ')}요일 연재`
+            : '연재 요일을 선택해 주세요.';
+    }
+}
+
+// 복귀 일정 요약 갱신
+function moboRefreshReturnSummary() {
+
+    const summary =
+        document.getElementById('mobo-return-summary');
+
+    const date =
+        document.getElementById('break-return-date')?.value;
+
+    const is2200 =
+        document.getElementById('mobo-return-2200')
+            ?.checked === true;
+
+    if (!summary) return;
+
+    if (!date) {
+        summary.textContent = '복귀일 미정';
+        return;
+    }
+
+    const [, month, day] = date.split('-').map(Number);
+
+    summary.textContent =
+        `${month}월 ${day}일 복귀` +
+        (is2200 ? ' · 22:00' : '');
+}
+
+
+// 복귀 일정 접기 / 펼치기
+function moboSetReturnOpen(open, animate = true) {
+
+    if (!open) {
+        moboCloseReturnHelp();
+    }
+
+    const motion =
+        document.getElementById('mobo-return-motion');
+
+    const button =
+        document.getElementById('mobo-return-toggle');
+
+    const clip =
+        motion?.querySelector('.mobo-fold-clip');
+
+    if (!motion || !button || !clip) return;
+
+    const status =
+        document.getElementById('input-status')?.value;
+
+    if (open && status !== '휴재') return;
+
+    // 연재 일정과 복귀 일정은 동시에 열지 않음
+    if (open) {
+        moboSetScheduleOpen(false, animate);
+    }
+
+    if (!open && animate &&
+        clip.contains(document.activeElement)) {
+
+        button.focus({ preventScroll: true });
+    }
+
+    if (!animate) {
+        motion.style.transition = 'none';
+    }
+
+    motion.classList.toggle('is-open', open);
+
+    motion.setAttribute(
+        'aria-hidden',
+        String(!open)
+    );
+
+    button.setAttribute(
+        'aria-expanded',
+        String(open)
+    );
+
+    clip.inert = !open;
+
+    moboRefreshReturnSummary();
+
+    if (!animate) {
+        void motion.offsetHeight;
+        motion.style.removeProperty('transition');
+    }
+}
+
+/* 연재 일정 펼치기 / 접기 */
+function moboSetScheduleOpen(open, animate = true) {
+
+    const motion =
+        document.getElementById('mobo-schedule-motion');
+
+    const button =
+        document.getElementById('mobo-schedule-toggle');
+
+    const clip =
+        motion?.querySelector('.mobo-fold-clip');
+
+    if (!motion || !button || !clip) return;
+    if (open) {
+        moboSetReturnOpen(false, animate);
+    }
+
+    // 접힐 때 내부 버튼에 포커스가 남지 않도록 처리
+    if (!open && animate &&
+        clip.contains(document.activeElement)) {
+        button.focus({ preventScroll: true });
+    }
+
+    // 모달 초기화 시 애니메이션 생략
+    if (!animate) {
+        motion.style.transition = 'none';
+    }
+
+    motion.classList.toggle('is-open', open);
+
+    motion.setAttribute(
+        'aria-hidden',
+        String(!open)
+    );
+
+    button.setAttribute(
+        'aria-expanded',
+        String(open)
+    );
+
+    clip.inert = !open;
+
+    moboRefreshScheduleUI();
+
+    if (open) {
+        moboShowBiweeklyGuide();
+    } else {
+        moboHideBiweeklyGuide();
+    }
+
+    if (!animate) {
+        void motion.offsetHeight;
+        motion.style.removeProperty('transition');
+    }
+}
+
+// 달력을 누르거나 입력할 때 미니 안내 제거
+document.addEventListener('pointerdown', event => {
+    if (event.target.closest('#input-cycle-week')) {
+        moboHideBiweeklyGuide();
+    }
+});
+
+document.addEventListener('focusin', event => {
+    if (event.target.id === 'input-cycle-week') {
+        moboHideBiweeklyGuide();
+    }
+});
+
+// 날짜 선택 완료 시에도 제거
+document.addEventListener('change', event => {
+    if (event.target.id === 'input-cycle-week') {
+        moboHideBiweeklyGuide();
+    }
+});
+
+// 화면 이동 시 안내가 엉뚱한 위치에 남지 않도록
+document.addEventListener('scroll', () => {
+
+    const guide =
+        document.getElementById('mobo-biweekly-guide');
+
+    if (guide && !guide.hidden) {
+        moboHideBiweeklyGuide();
+    }
+
+}, true);
+
+window.addEventListener(
+    'resize',
+    moboHideBiweeklyGuide
+);
+
+window.visualViewport?.addEventListener(
+    'resize',
+    moboHideBiweeklyGuide
+);
+
+// 격주 연재 일회성 안내
+let moboBiweeklyGuideShown = false;
+let moboBiweeklyGuideTimer = null;
+let moboBiweeklyGuideDelay = null;
+
+
+// 안내 숨기기
+function moboHideBiweeklyGuide() {
+    clearTimeout(moboBiweeklyGuideTimer);
+    clearTimeout(moboBiweeklyGuideDelay);
+
+    moboBiweeklyGuideTimer = null;
+    moboBiweeklyGuideDelay = null;
+
+    const guide =
+        document.getElementById('mobo-biweekly-guide');
+
+    if (guide) guide.hidden = true;
+}
+
+
+// 새 모달에서 안내 초기화
+function moboResetBiweeklyGuide() {
+    moboHideBiweeklyGuide();
+    moboBiweeklyGuideShown = false;
+}
+
+
+// 안내 표시
+function moboShowBiweeklyGuide() {
+
+    if (
+        moboBiweeklyGuideShown ||
+        moboGetScheduleType() !== 'biweekly'
+    ) return;
+
+    const modal =
+        document.getElementById('custom-modal');
+
+    const input =
+        document.getElementById('input-cycle-week');
+
+    const toggle =
+        document.getElementById('mobo-schedule-toggle');
+
+    if (
+        !modal ||
+        !input ||
+        input.value ||
+        toggle?.getAttribute('aria-expanded') !== 'true'
+    ) return;
+
+    moboHideBiweeklyGuide();
+
+    moboBiweeklyGuideDelay = setTimeout(() => {
+
+        if (
+            modal.style.display !== 'flex' ||
+            moboGetScheduleType() !== 'biweekly' ||
+            input.value ||
+            toggle.getAttribute('aria-expanded') !== 'true' ||
+            document.activeElement === input
+        ) return;
+
+        let guide =
+            document.getElementById('mobo-biweekly-guide');
+
+        if (!guide) {
+            guide = document.createElement('div');
+            guide.id = 'mobo-biweekly-guide';
+
+            guide.setAttribute('role', 'status');
+
+            guide.textContent =
+                '최근에 연재했던 날을 선택해 주세요!';
+
+            modal.appendChild(guide);
+        }
+
+        guide.hidden = false;
+
+        const rect = input.getBoundingClientRect();
+        const viewport = window.visualViewport;
+
+        const visibleLeft = viewport?.offsetLeft || 0;
+        const visibleTop = viewport?.offsetTop || 0;
+
+        const visibleWidth =
+            viewport?.width || window.innerWidth;
+
+        const visibleHeight =
+            viewport?.height || window.innerHeight;
+
+        const visibleRight = visibleLeft + visibleWidth;
+        const visibleBottom = visibleTop + visibleHeight;
+
+        guide.style.maxWidth = `${visibleWidth - 24}px`;
+
+        const guideWidth = guide.offsetWidth;
+        const guideHeight = guide.offsetHeight;
+
+        const center = rect.left + rect.width / 2;
+        const top = rect.bottom + 10;
+
+        // 화면 밖으로 벗어나는 경우 안내하지 않음
+        if (
+            rect.top < visibleTop ||
+            top + guideHeight > visibleBottom - 10
+        ) {
+            guide.hidden = true;
+            return;
+        }
+
+        const left = Math.max(
+            visibleLeft + 12,
+            Math.min(
+                visibleRight - guideWidth - 12,
+                center - guideWidth / 2
+            )
+        );
+
+        guide.style.left = `${left}px`;
+        guide.style.top = `${top}px`;
+
+        guide.style.setProperty(
+            '--guide-arrow-left',
+            `${Math.max(12, Math.min(
+                guideWidth - 12,
+                center - left
+            ))}px`
+        );
+
+        moboBiweeklyGuideShown = true;
+
+        moboBiweeklyGuideTimer = setTimeout(
+            moboHideBiweeklyGuide,
+            4000
+        );
+
+    }, 320);
+}
+
+/* 연재 유형 변경 */
+function moboSelectScheduleType(mode) {
+    if (moboGetScheduleType() === mode) return;
+    moboHideBiweeklyGuide();
+
+    moboResetReturnDraft();
+
+    const chk10 =
+        document.getElementById('chk-10day');
+
+    const chkBiweekly =
+        document.getElementById('chk-biweekly');
+
+    if (mode === 'ten') {
+        chk10.checked = true;
+        toggleCycleInputs(chk10);
+
+    } else if (mode === 'biweekly') {
+        chkBiweekly.checked = true;
+        moboToggleBiweekly(chkBiweekly);
+
+    } else {
+
+        const defaultDay = days.includes(viewDay)
+            ? viewDay
+            : days[getWebtoonDate().getDay()];
+
+        const dayInput = [
+            ...document.querySelectorAll(
+                'input[name="day-chk"]'
+            )
+        ].find(input => input.value === defaultDay);
+
+        if (dayInput) {
+            dayInput.checked = true;
+            toggleCycleInputs(dayInput);
+        }
+    }
+
+    moboRefreshScheduleUI();
+    if (mode === 'biweekly') {
+        moboShowBiweeklyGuide();
+    }
+}
+
+document.addEventListener('input', event => {
+    if (
+        event.target.id === 'input-10day-dates' ||
+        event.target.id === 'input-cycle-week'
+    ) {
+        moboRefreshScheduleUI();
+    }
+});
+
+document.addEventListener('change', event => {
+    if (
+        event.target.name === 'day-chk' ||
+        event.target.id === 'input-cycle-week'
+    ) {
+        moboRefreshScheduleUI();
+    }
+});
+
+function moboToggleBiweekly(checkbox) {
+    const typeSelect =
+        document.getElementById('input-cycle-type');
+
+    const weekInput =
+        document.getElementById('input-cycle-week');
+
+    if (!typeSelect || !weekInput) return;
+
+    typeSelect.value =
+        checkbox.checked ? '격주 연재' : '';
+
+    // 다른 연재 방식의 입력값이 남지 않도록 초기화
+    weekInput.value = '';
+
+    toggleCycleInputs(typeSelect);
 }
 
 function toggleCycleInputs(changedEl) {
@@ -7856,6 +8455,35 @@ function toggleCycleInputs(changedEl) {
             }
         }
     }
+
+    // 격주 연재 버튼 및 날짜 입력 위치 동기화
+    const isBiweekly =
+        typeSelect.value === '격주 연재';
+
+    const chkBiweekly =
+        document.getElementById('chk-biweekly');
+
+    const biweeklyWrap =
+        document.getElementById('mobo-biweekly-wrap');
+
+    const cycleRow =
+        document.getElementById('cycle-row');
+
+    if (chkBiweekly) {
+        chkBiweekly.checked = isBiweekly;
+    }
+
+    if (biweeklyWrap && weekInput && cycleRow) {
+        biweeklyWrap.style.display =
+            isBiweekly ? 'block' : 'none';
+
+        const targetParent =
+            isBiweekly ? biweeklyWrap : cycleRow;
+
+        if (weekInput.parentElement !== targetParent) {
+            targetParent.appendChild(weekInput);
+        }
+    }
     updateBreakReturnDateMin();
 
     if (document.getElementById('input-status')?.value === '휴재') {
@@ -7869,7 +8497,35 @@ function toggleCycleInputs(changedEl) {
     toggleBreakSettingRow(document.getElementById('input-status'));
 }
 
-function removeSelectedImage() { tempImg = ""; document.getElementById('image-input').value = ""; document.getElementById('image-status-text').textContent = "사진이 삭제되었습니다."; document.getElementById('image-status-text').style.color = "#e60012"; document.getElementById('remove-img-btn').style.display = 'none'; }
+// 사진 등록 상태에 따라 버튼 변경
+function moboRefreshPhotoUI() {
+    const pickButton =
+        document.getElementById('mobo-photo-pick');
+
+    const removeButton =
+        document.getElementById('remove-img-btn');
+
+    if (!pickButton || !removeButton) return;
+
+    pickButton.querySelector('span').textContent =
+        tempImg ? '사진 변경하기' : '사진 선택하기';
+
+    removeButton.style.display =
+        tempImg ? 'flex' : 'none';
+}
+
+
+// 선택한 사진 삭제
+function removeSelectedImage() {
+    tempImg = '';
+
+    document.getElementById('image-input').value = '';
+
+    document.getElementById('image-status-text')
+        .textContent = '사진이 삭제되었습니다.';
+
+    moboRefreshPhotoUI();
+}
 
 // 작품 추가·수정: 구매 화수 입력 팝업
 let addDeductSaving = false;
@@ -8023,15 +8679,18 @@ async function applyAddDeductAndSave() {
 }
 
 function editFromAction() {
+    moboResetBiweeklyGuide();
     closeActionModal();
     editMode = true;
     currentPlatform = actionPlt;
     const work = state[actionPlt][actionOrigDay][actionIdx];
 
-    document.getElementById('modal-title-label').textContent = "작품 수정";
-    // 🌟 [추가] 수정할 땐 스위치 감추고 단일 모드 고정!
+    // 수정할 땐 스위치 감추고 단일 모드 고정
     document.getElementById('add-mode-toggle-container').style.display = 'none';
+
     setAddMode('single');
+
+    document.getElementById('modal-title-label').textContent = "작품 수정";
     document.getElementById('input-title').value = work.title;
     document.getElementById('input-url').value = work.url || '';
 
@@ -8089,8 +8748,8 @@ function editFromAction() {
         typeSelect.value = typeExists ? cType : "";
     }
 
-    const weekInput = document.getElementById('input-cycle-week');
-    if (weekInput) weekInput.value = cWeek;
+    // 이전 작품의 입력값 초기화
+    document.getElementById('input-cycle-week').value = '';
 
     // 동기화 체크박스 처리
     let activeDays = [];
@@ -8165,6 +8824,7 @@ function editFromAction() {
         breakDateInput.value = saved2200
             ? officialDate
             : (work.breakDate || '');
+        breakDateInput.dataset.moboReturnSource = 'schedule';
 
         // 저장된 공지 날짜
         breakDateInput.dataset.moboSavedOfficial =
@@ -8205,13 +8865,14 @@ function editFromAction() {
     document.getElementById('image-input').value = "";
     document.getElementById('image-status-text').textContent = tempImg ? "기존 사진 유지" : "";
     document.getElementById('image-status-text').style.color = tempImg ? "#2ecc71" : "#888";
-    document.getElementById('remove-img-btn').style.display = tempImg ? 'block' : 'none';
+    moboRefreshPhotoUI();
 
     // 🌟 [수정] 칸의 종류(date 등)를 먼저 결정한 뒤에!
     if (typeof toggleCycleInputs === "function") toggleCycleInputs();
 
-    // 🌟 [수정] 그 다음에 값을 넣어줘야 달력에 날짜가 제대로 표시됩니다.
-    if (cWeek) document.getElementById('input-cycle-week').value = cWeek;
+    document.getElementById('input-cycle-week').value = cWeek;
+
+    updateBreakReturnDateMin();
 
     updateBiweeklyBreakSummary();
 
@@ -8221,6 +8882,7 @@ function editFromAction() {
 
 // 🌟 [신규 추가] 작품 복제 (껍데기 템플릿) 함수!
 function duplicateFromAction() {
+    moboResetBiweeklyGuide();
     closeActionModal();
 
     // 🚨 핵심 1: 수정 모드가 아니라 '새 작품 추가' 모드라고 브라우저를 속입니다!
@@ -8228,11 +8890,11 @@ function duplicateFromAction() {
     currentPlatform = actionPlt;
     const work = state[actionPlt][actionOrigDay][actionIdx];
 
-    document.getElementById('modal-title-label').textContent = "작품 복제 (새로 추가)";
-
-    // 🌟 [추가] 수정할 땐 스위치 감추고 단일 모드 고정!
     document.getElementById('add-mode-toggle-container').style.display = 'none';
+
     setAddMode('single');
+
+    document.getElementById('modal-title-label').textContent = "작품 복제 (새로 추가)";
 
     // 🚨 핵심 2: 우니님 기획대로 4가지는 완벽하게 '백지화' 합니다!
     document.getElementById('input-title').value = ''; // 제목 비우기
@@ -8245,7 +8907,7 @@ function duplicateFromAction() {
     document.getElementById('image-input').value = "";
     document.getElementById('image-status-text').textContent = "";
     document.getElementById('image-status-text').style.color = "#888";
-    document.getElementById('remove-img-btn').style.display = 'none';
+    moboRefreshPhotoUI();
 
     // 🌟 3. 나머지 유용한 설정(주기, 코인, 시간, 상태)은 알뜰하게 훔쳐옵니다!
     let savedCyc = work.cycle || "";
@@ -8298,8 +8960,8 @@ function duplicateFromAction() {
         typeSelect.value = typeExists ? cType : "";
     }
 
-    const weekInput = document.getElementById('input-cycle-week');
-    if (weekInput) weekInput.value = cWeek;
+    // 이전 작품의 입력값 초기화
+    document.getElementById('input-cycle-week').value = '';
 
     // 요일 체크박스 동기화 복사
     let activeDays = [];
@@ -8323,6 +8985,7 @@ function duplicateFromAction() {
     document.getElementById('input-coin').value = work.coin;
     document.getElementById('input-time').value = work.time || '';
     document.getElementById('input-status').value = work.status || '연재중';
+    moboResetReturnDraft();
 
     const deductLabel = document.getElementById('add-deduct-label');
     if (deductLabel) {
@@ -8332,7 +8995,9 @@ function duplicateFromAction() {
     }
 
     if (typeof toggleCycleInputs === "function") toggleCycleInputs();
-    if (cWeek) document.getElementById('input-cycle-week').value = cWeek;
+    document.getElementById('input-cycle-week').value = cWeek;
+
+    updateBreakReturnDateMin();
 
     updateBiweeklyBreakSummary();
 
@@ -8342,6 +9007,7 @@ function duplicateFromAction() {
 
 // 새 작품 추가 창 열기 (단위 자동 변경 적용! + 알람 뱃지 + 요일 다중 선택)
 function openAddModal(platform) {
+    moboResetBiweeklyGuide();
     editMode = false; currentPlatform = platform; tempImg = "";
     document.getElementById('modal-title-label').textContent = "작품 추가";
     document.getElementById('input-title').value = '';
@@ -8369,7 +9035,9 @@ function openAddModal(platform) {
     const returnInput =
         document.getElementById('break-return-date');
 
+
     if (returnInput) {
+        delete returnInput.dataset.moboReturnSource;
         returnInput.dataset.before2200 = '';
         returnInput.dataset.officialOnEnable = '';
         returnInput.dataset.moboSavedOfficial = '';
@@ -8429,7 +9097,7 @@ function openAddModal(platform) {
     document.getElementById('image-input').value = "";
     document.getElementById('image-status-text').textContent = "";
     document.getElementById('image-status-text').style.color = "#888";
-    document.getElementById('remove-img-btn').style.display = 'none';
+    moboRefreshPhotoUI();
 
     // 🌟 창 띄우기!
     document.getElementById('custom-modal').style.display = 'flex';
@@ -8443,11 +9111,281 @@ function openAddModal(platform) {
 
 
 
-function closeAddModal() { document.getElementById('custom-modal').style.display = 'none'; }
+function closeAddModal() {
+
+    moboHideBiweeklyGuide();
+
+    document.getElementById('custom-modal')
+        .style.display = 'none';
+}
+
+// 복귀 일정 입력값 초기화
+function moboResetReturnDraft() {
+
+    const input =
+        document.getElementById('break-return-date');
+
+    const checkbox =
+        document.getElementById('mobo-return-2200');
+
+    if (input) {
+        input.value = '';
+        delete input.dataset.moboReturnSource;
+
+        input.dataset.before2200 = '';
+        input.dataset.officialOnEnable = '';
+        input.dataset.moboSavedOfficial = '';
+        input.dataset.moboSavedApplied = '';
+    }
+
+    if (checkbox) {
+        checkbox.checked = false;
+    }
+
+    clearActiveBreakBtns();
+
+    moboUpdateReturnTimeHint();
+    moboRefreshReturnSummary();
+}
+
+// 사용자가 연재 일정을 변경하면 기존 복귀일 초기화
+document.addEventListener('change', event => {
+
+    const target = event.target;
+
+    // 사용자가 직접 변경한 경우만 처리
+    if (!event.isTrusted) return;
+
+    const modal =
+        document.getElementById('custom-modal');
+
+    if (!modal?.contains(target)) return;
+
+    const status =
+        document.getElementById('input-status')?.value;
+
+    if (status !== '휴재') return;
+
+    const isScheduleChanged =
+        target.name === 'day-chk' ||
+        target.id === 'input-10day-dates' ||
+        (
+            target.id === 'input-cycle-week' &&
+            target.type === 'date'
+        );
+
+    if (!isScheduleChanged) return;
+
+    const returnInput =
+        document.getElementById('break-return-date');
+
+    // 초기화할 복귀 날짜가 없으면 종료
+    if (!returnInput?.value) return;
+
+    moboResetReturnDraft();
+
+    updateBreakReturnDateMin();
+    updateBiweeklyBreakSummary();
+
+    showToast(
+        '연재 일정이 변경되어 복귀일을 초기화했어요.'
+    );
+});
+
+// 밤 10시 복귀 도움말 닫기
+function moboCloseReturnHelp() {
+
+    const bubble =
+        document.getElementById('mobo-return-help-bubble');
+
+    const button =
+        document.getElementById('mobo-return-help-btn');
+
+    if (bubble) bubble.hidden = true;
+
+    if (button) {
+        button.setAttribute('aria-expanded', 'false');
+    }
+}
 
 
+// 밤 10시 복귀 도움말 표시
+function moboToggleReturnHelp() {
+
+    const modal =
+        document.getElementById('custom-modal');
+
+    const button =
+        document.getElementById('mobo-return-help-btn');
+
+    if (!modal || !button) return;
+
+    let bubble =
+        document.getElementById('mobo-return-help-bubble');
+
+    // 이미 열려 있다면 닫기
+    if (bubble && !bubble.hidden) {
+        moboCloseReturnHelp();
+        return;
+    }
+
+    // 처음 사용할 때만 말풍선 생성
+    if (!bubble) {
+
+        bubble = document.createElement('div');
+        bubble.id = 'mobo-return-help-bubble';
+        bubble.setAttribute('role', 'note');
+
+        bubble.innerHTML = `
+            <strong>언제 체크하나요?</strong>
+
+            <p>
+                작가 또는 플랫폼에서 구체적인 복귀를
+                공지했을 때만 선택해 주세요.
+            </p>
+
+            <p class="return-help-example"></p>
+        `;
+
+        bubble.hidden = true;
+
+        // 아코디언의 잘림 현상을 방지하기 위해
+        // 스크롤 영역 바깥에 말풍선 배치
+        modal.appendChild(bubble);
+
+        button.setAttribute(
+            'aria-controls',
+            bubble.id
+        );
+    }
+
+    const dateValue =
+        document.getElementById('break-return-date')?.value;
+
+    const checked =
+        document.getElementById('mobo-return-2200')?.checked;
+
+    const example =
+        bubble.querySelector('.return-help-example');
+
+    example.textContent =
+        '구체적인 복귀 공지 예: "4월 17일 22시에 복귀합니다!"';
+
+    // 체크 상태에서는 현재 설정된 날짜 안내
+    if (checked && dateValue) {
+
+        const appliedDate =
+            moboNextReturnDateAfter2200(dateValue);
+
+        if (appliedDate) {
+
+            const [, month, day] =
+                appliedDate.split('-').map(Number);
+
+            example.textContent =
+                `현재 설정은 모보 기준 ${month}월 ${day}일 연재로 반영돼요.`;
+        }
+    }
+
+    bubble.hidden = false;
+
+    const rect = button.getBoundingClientRect();
+    const viewport = window.visualViewport;
+
+    const visibleLeft = viewport?.offsetLeft || 0;
+    const visibleTop = viewport?.offsetTop || 0;
+    const visibleWidth = viewport?.width || window.innerWidth;
+    const visibleHeight = viewport?.height || window.innerHeight;
+
+    const visibleRight = visibleLeft + visibleWidth;
+    const visibleBottom = visibleTop + visibleHeight;
+
+    bubble.style.maxWidth = `${visibleWidth - 24}px`;
+
+    const width = bubble.offsetWidth;
+    const height = bubble.offsetHeight;
+
+    const center = rect.left + rect.width / 2;
+
+    const left = Math.max(
+        visibleLeft + 12,
+        Math.min(
+            visibleRight - width - 12,
+            center - width / 2
+        )
+    );
+
+    // 기본 위치는 물음표 바로 위
+    let top = rect.top - height - 10;
+    let below = false;
+
+    // 위쪽 공간이 부족한 경우에만 아래에 표시
+    if (top < visibleTop + 10) {
+        top = rect.bottom + 10;
+        below = true;
+    }
+
+    // 화면 밖으로 벗어나지 않도록 방어
+    if (top + height > visibleBottom - 10) {
+        moboCloseReturnHelp();
+        return;
+    }
+
+    bubble.classList.toggle('is-below', below);
+
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${top}px`;
+
+    bubble.style.setProperty(
+        '--help-arrow-left',
+        `${Math.max(12, Math.min(
+            width - 12,
+            center - left
+        ))}px`
+    );
+
+    button.setAttribute('aria-expanded', 'true');
+}
+
+// 물음표와 말풍선 외의 영역을 누르면 닫기
+document.addEventListener('pointerdown', event => {
+
+    if (
+        !event.target.closest(
+            '#mobo-return-help-btn, #mobo-return-help-bubble'
+        )
+    ) {
+        moboCloseReturnHelp();
+    }
+});
+
+// 스크롤 및 화면 크기 변경 시 닫기
+document.addEventListener(
+    'scroll',
+    moboCloseReturnHelp,
+    true
+);
+
+window.addEventListener(
+    'resize',
+    moboCloseReturnHelp
+);
+
+window.visualViewport?.addEventListener(
+    'resize',
+    moboCloseReturnHelp
+);
+
+// ESC 키로 닫기
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+        moboCloseReturnHelp();
+    }
+});
 
 function moboUpdateReturnTimeHint() {
+    moboCloseReturnHelp();
+    moboRefreshReturnSummary();
     const dateValue =
         document.getElementById('break-return-date')?.value || '';
 
@@ -8515,39 +9453,103 @@ function moboNextReturnDateAfter2200(dateStr) {
     return date.toISOString().slice(0, 10);
 }
 
+// 복귀 날짜를 달력에서 직접 변경한 경우
+function moboHandleManualReturnDate(input) {
 
-function moboHandleReturnTimeToggle(checkbox) {
-    const input = document.getElementById('break-return-date');
-    if (!input) return;
+    const checkbox =
+        document.getElementById('mobo-return-2200');
 
-    // 작품에 마지막으로 저장된 날짜 기억
-    const savedOfficial =
-        input.dataset.moboSavedOfficial || '';
-
-    const savedApplied =
-        input.dataset.moboSavedApplied || '';
-
-    // 기존에 밤 10시 복귀로 저장된 작품만
-    // 두 날짜 사이에서 안전하게 전환
-    if (savedOfficial && savedApplied) {
-
-        if (checkbox.checked) {
-            // 일반 날짜에서 다시 밤 10시로 변경
-            if (input.value === savedApplied) {
-                input.value = savedOfficial;
-            }
-
-        } else {
-            // 밤 10시 설정 해제 시
-            // 기존 내부 복귀일 유지
-            if (input.value === savedOfficial) {
-                input.value = savedApplied;
-            }
-        }
+    // 기존 복귀 시간 설정 해제
+    if (checkbox) {
+        checkbox.checked = false;
     }
 
-    // 새 작품이나 직접 변경한 날짜는
-    // 체크만으로 날짜를 수정하지 않음
+    // 이전 복귀 날짜 관련 정보 초기화
+    delete input.dataset.before2200;
+    delete input.dataset.officialOnEnable;
+    delete input.dataset.moboSavedOfficial;
+    delete input.dataset.moboSavedApplied;
+
+    // 사용자가 직접 선택한 날짜로 구분
+    input.dataset.moboReturnSource = 'manual';
+
+    clearActiveBreakBtns();
+    moboUpdateReturnTimeHint();
+}
+
+
+function moboHandleReturnTimeToggle(checkbox) {
+
+    const input =
+        document.getElementById('break-return-date');
+
+    if (!input) return;
+
+    const selectedDate = input.value;
+
+    if (!selectedDate) {
+        moboUpdateReturnTimeHint();
+        return;
+    }
+
+    const isTenDay =
+        document.getElementById('chk-10day')
+            ?.checked === true;
+
+    const isBomtoonTenDay =
+        currentPlatform === 'bomtoon' && isTenDay;
+
+    // 봄툰 10일 연재는 기존 날짜 유지
+    if (isBomtoonTenDay) {
+        moboUpdateReturnTimeHint();
+        return;
+    }
+
+    const nextDate =
+        moboNextReturnDateAfter2200(selectedDate);
+
+    if (!nextDate) {
+        moboUpdateReturnTimeHint();
+        return;
+    }
+
+    if (checkbox.checked) {
+
+        const isReleaseDay =
+            moboIsReturnScheduleDate(selectedDate);
+
+        const isBeforeReleaseDay =
+            moboIsReturnScheduleDate(nextDate);
+
+        const isManual =
+            input.dataset.moboReturnSource === 'manual';
+
+        // 직접 입력한 날짜가 이미 연재 전날이면 유지
+        if (isManual && isBeforeReleaseDay) {
+
+            // 날짜 변경 없음
+
+        } else if (isReleaseDay) {
+
+            // 실제 연재일이면 하루 전날로 이동
+            const date = new Date(
+                selectedDate + 'T00:00:00Z'
+            );
+
+            date.setUTCDate(date.getUTCDate() - 1);
+
+            input.value =
+                date.toISOString().slice(0, 10);
+        }
+
+    } else {
+
+        // 체크 해제 시 모보 내부 연재일로 복원
+        input.value = nextDate;
+
+        input.dataset.moboReturnSource = 'schedule';
+    }
+
     moboUpdateReturnTimeHint();
 }
 
@@ -8634,14 +9636,71 @@ function getMinimumBreakReturnDate() {
 }
 
 
-// 달력에서 선택 가능한 최소 날짜 갱신
 function updateBreakReturnDateMin() {
-    const input = document.getElementById('break-return-date');
+    const input =
+        document.getElementById('break-return-date');
+
     if (!input) return;
 
-    input.min = getMinimumBreakReturnDate();
+    const minimumDate = getMinimumBreakReturnDate();
+
+    if (!minimumDate) {
+        input.min = '';
+        return;
+    }
+
+    // 밤 10시 복귀를 선택할 수 있도록
+    // 기존 최소 복귀일의 전날까지 선택 허용
+    const date = new Date(minimumDate + 'T00:00:00Z');
+
+    date.setUTCDate(date.getUTCDate() - 1);
+
+    input.min = date.toISOString().slice(0, 10);
 }
 
+// 일반·복수 요일·격주·10일 연재일 확인
+function moboIsReturnScheduleDate(dateStr) {
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) {
+        return false;
+    }
+
+    const date = new Date(dateStr + 'T00:00:00Z');
+
+    if (
+        !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== dateStr
+    ) {
+        return false;
+    }
+
+    const isTenDay =
+        document.getElementById('chk-10day')?.checked;
+
+    const isBiweekly =
+        document.getElementById('input-cycle-type')?.value
+        === '격주 연재';
+
+    // 특수 연재 방식은 기존 검사 함수 재사용
+    if (isTenDay || isBiweekly) {
+        return isScheduledBreakReturnDate(dateStr);
+    }
+
+    const weekdays = [
+        '일요일', '월요일', '화요일',
+        '수요일', '목요일', '금요일', '토요일'
+    ];
+
+    const selectedDays = Array.from(
+        document.querySelectorAll(
+            'input[name="day-chk"]:checked'
+        )
+    ).map(el => el.value);
+
+    return selectedDays.includes(
+        weekdays[date.getUTCDay()]
+    );
+}
 
 // 10일·격주 연재의 실제 연재일인지 검사
 function isScheduledBreakReturnDate(dateStr) {
@@ -8722,10 +9781,10 @@ function validateBreakReturnDate(fromPicker = false) {
     const reject = message => {
         alert(message);
 
-        // 경고창에서 확인을 누른 후 잘못된 날짜 삭제
         if (input) {
             input.value = '';
-            input.min = getMinimumBreakReturnDate();
+            moboUpdateReturnTimeHint();
+            updateBreakReturnDateMin();
         }
 
         input?.focus();
@@ -8736,8 +9795,31 @@ function validateBreakReturnDate(fromPicker = false) {
         return reject('연재 요일을 1개 이상 선택해 주세요.');
     }
 
-    // 미정은 장기휴재로 허용
+    // 미정은 기존처럼 장기휴재로 허용
     if (!input?.value) return true;
+
+    // 밤 10시 복귀 여부
+    const is2200Return =
+        document.getElementById('mobo-return-2200')
+            ?.checked === true;
+
+    // 모보 내부에서 사용하는 실제 복귀일
+    const appliedDate = is2200Return
+        ? moboNextReturnDateAfter2200(input.value)
+        : input.value;
+
+    if (!appliedDate) {
+        return reject('올바른 복귀 날짜를 선택해 주세요.');
+    }
+
+    // 봄툰 10일 연재는 공지 날짜 기준으로 검증
+    const isBomtoonTenDay =
+        currentPlatform === 'bomtoon' &&
+        document.getElementById('chk-10day')?.checked === true;
+
+    const validationDate = isBomtoonTenDay
+        ? input.value
+        : appliedDate;
 
     const minimumDate = getMinimumBreakReturnDate();
 
@@ -8747,14 +9829,36 @@ function validateBreakReturnDate(fromPicker = false) {
         );
     }
 
-    if (input.value < minimumDate) {
+    // 기존 최소 복귀일 검사
+    if (validationDate < minimumDate) {
         return reject(
-            `복귀 날짜가 너무 빨라요!\n` +
-            `${minimumDate} 이후 날짜로 설정해 주세요.`
+            '복귀 날짜가 너무 빨라요!\n' +
+            '연재 예정일을 다시 확인해 주세요.'
         );
     }
 
-    if (!isScheduledBreakReturnDate(input.value)) {
+    // 일반 및 복수 요일 연재의 22시 복귀 검증
+    if (
+        is2200Return &&
+        !isBiweekly &&
+        !document.getElementById('chk-10day')?.checked &&
+        !moboIsReturnScheduleDate(validationDate)
+    ) {
+
+        moboSetReturnOpen(true, false);
+
+        alert(
+            '선택한 복귀 날짜와 연재 요일이 맞지 않아요!\n' +
+            '공지된 복귀 날짜와 시간을 확인해 주세요.'
+        );
+
+        input.focus();
+
+        return false;
+    }
+
+    // 기존 연재주기 검사
+    if (!isScheduledBreakReturnDate(validationDate)) {
         return reject(
             '선택한 날짜가 실제 연재주기와 맞지 않아요!\n' +
             '연재 예정일을 다시 선택해 주세요.'
@@ -8796,6 +9900,8 @@ function moboValidateScheduleForm() {
         const input =
             document.getElementById('input-10day-dates');
 
+        moboCompleteTenDayDates(input);
+
         const raw = input.value.trim();
 
         const match = raw.match(
@@ -8818,6 +9924,8 @@ function moboValidateScheduleForm() {
                 '예: 10/20/30\n' +
                 '1~31 사이의 서로 다른 날짜 3개를 순서대로 입력해 주세요.'
             );
+
+            moboSetScheduleOpen(true, false);
 
             input.focus();
             return false;
@@ -8861,6 +9969,8 @@ function moboValidateScheduleForm() {
             alert(
                 '격주 연재의 기준 날짜를 선택해 주세요.'
             );
+
+            moboSetScheduleOpen(true, false);
 
             weekInput.focus();
             return false;
@@ -9606,19 +10716,30 @@ async function saveWorkFinal(buyCount = null) {
     // 🚨 여기서부터 ImgBB 업로드 로직 추가! 🚨
     let finalImgUrl = tempImg;
 
-    // 🌟 똑똑한 필터링: 사진 보관함이 비어있지 않고, '뚱뚱한 원본(data:image)'일 때만 창고로 보냅니다!
     if (tempImg && tempImg.startsWith('data:image')) {
+
+        const saveButton = document.querySelector(
+            '#custom-modal .modal-btns .save-btn'
+        );
+
+        const originalText = saveButton.textContent;
+
+        saveButton.disabled = true;
+        saveButton.textContent = '저장 중...';
+
         try {
-            const statusText = document.getElementById('image-status-text');
-            if (statusText) {
-                statusText.textContent = "사진 업로드 중...";
-                statusText.style.color = "#1967d2";
-            }
             finalImgUrl = await uploadImageToImgBB(tempImg);
+
         } catch (e) {
             console.error("사진 업로드 에러:", e);
-            alert("사진 용량이 너무 큽니다! (다른 사진으로 교체해주세요)");
-            return; // 👈 에러 나면 저장을 멈추기
+
+            alert("사진을 업로드하지 못했어요. 다시 시도해 주세요.");
+
+            return;
+
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = originalText;
         }
     }
 
@@ -9781,7 +10902,7 @@ document.getElementById('image-input').addEventListener('change', function (e) {
                 document.getElementById('image-status-text').textContent = "사진 선택 완료!";
                 document.getElementById('image-status-text').style.color = "";
                 document.getElementById('image-status-text').className = "img-status-success"; // 🌟 완벽 해결!
-                document.getElementById('remove-img-btn').style.display = 'block';
+                moboRefreshPhotoUI();
             } catch (err) {
                 alert("사진 용량이 너무 크거나 처리할 수 없는 형식입니다.");
                 document.getElementById('image-status-text').textContent = "사진 처리에 실패했습니다.";
@@ -13234,6 +14355,7 @@ async function uploadImageToImgBB(base64Data) {
 
 
 function updateBiweeklyBreakSummary() {
+    moboRefreshScheduleUI();
     const summary = document.getElementById(
         'biweekly-break-summary'
     );
@@ -13403,12 +14525,21 @@ function toggleBreakSettingRow(selectElement, fromUser = false) {
         }
     }
 
+    // 사용자가 직접 연재 상태를 변경한 경우
+    if (fromUser) {
+        moboResetReturnDraft();
+    }
+
     // 휴재일 때만 달력 보이기
     if (statusValue === '휴재') {
         cycleRow.style.display = 'none';
         breakRow.style.display = 'flex';
     } else {
-        cycleRow.style.display = 'flex';
+        cycleRow.style.display =
+            cycleSelect?.value === '격주 연재'
+                ? 'none'
+                : 'flex';
+
         breakRow.style.display = 'none';
     }
 
@@ -13426,6 +14557,23 @@ function toggleBreakSettingRow(selectElement, fromUser = false) {
 
     moboUpdateReturnTimeHint();
 
+    const returnCard =
+        document.getElementById('mobo-return-card');
+
+    if (returnCard) {
+
+        const isBreak = statusValue === '휴재';
+
+        returnCard.hidden = !isBreak;
+
+        if (!isBreak) {
+            moboSetReturnOpen(false, false);
+        } else if (fromUser) {
+            moboSetReturnOpen(true);
+        }
+
+        moboRefreshReturnSummary();
+    }
 
 }
 
@@ -13539,9 +14687,21 @@ function setBreakTenDay(mode, btnElement) {
 
     const wasEmpty = !dateInput.value;
 
+    // 밤 10시 복귀 설정 확인
+    const is2200Return =
+        !wasEmpty &&
+        currentPlatform !== 'bomtoon' &&
+        document.getElementById('mobo-return-2200')
+            ?.checked === true;
+
     const base = wasEmpty
         ? getNextTenDayBreakDate(getKSTDate(), true)
         : getBreakStartDate(dateInput, '');
+
+    // 표시 날짜를 모보 내부 날짜로 변환
+    if (base && is2200Return) {
+        base.setDate(base.getDate() + 1);
+    }
 
     if (!base) {
         showToast('10일 연재 날짜를 확인해 주세요.');
@@ -13579,7 +14739,18 @@ function setBreakTenDay(mode, btnElement) {
 
     if (!target) return;
 
-    dateInput.value = formatDate(target);
+    // 계산된 내부 복귀일을 표시용 날짜로 변환
+    const displayDate = new Date(target);
+
+    if (is2200Return) {
+        displayDate.setDate(displayDate.getDate() - 1);
+    }
+
+    dateInput.value = formatDate(displayDate);
+    dateInput.dataset.moboReturnSource = 'schedule';
+
+    // 복귀 시간 안내 문구 갱신
+    moboUpdateReturnTimeHint();
 
     if (wasEmpty) {
         showToast('다음 10일 연재 예정일을 기준으로 설정됩니다.');
@@ -13676,6 +14847,8 @@ function setBreakBiweeklyReturn(mode, btnElement) {
     const dateInput = document.getElementById('break-return-date');
     if (!dateInput) return;
 
+    const previousDate = dateInput.value;
+
     // 저장된 격주 기준일을 토대로 다음 연재일 계산
     const nextDate = getNextBiweeklyReleaseDate();
 
@@ -13692,7 +14865,25 @@ function setBreakBiweeklyReturn(mode, btnElement) {
     }
 
     // 기존 입력 날짜와 관계없이 항상 다음 예정일 기준
+    if (
+        document.getElementById('mobo-return-2200')
+            ?.checked === true
+    ) {
+        nextDate.setDate(nextDate.getDate() - 1);
+    }
+
     dateInput.value = formatDate(nextDate);
+    dateInput.dataset.moboReturnSource = 'schedule';
+    // 이미 같은 복귀 날짜로 설정된 경우 안내
+    if (previousDate === dateInput.value) {
+        showToast(
+            mode === 'next'
+                ? '이미 다음 회차 복귀일로 설정되어 있어요.'
+                : '이미 한 회차 더 쉬기로 설정되어 있어요.'
+        );
+    }
+
+    moboUpdateReturnTimeHint();
 
     clearActiveBreakBtns();
 
@@ -13731,13 +14922,31 @@ function setBreakWeeks(arg1, arg2) {
         return;
     }
 
+    const is2200Return =
+        !wasEmpty &&
+        document.getElementById('mobo-return-2200')
+            ?.checked === true;
+
+    // 밤 10시 표시 날짜를 내부 연재일로 변환
+    if (is2200Return) {
+        d.setDate(d.getDate() + 1);
+    }
+
     // 해당 연재일을 기준으로 주차 추가
     d.setDate(d.getDate() + weeks * 7);
 
     // 원래 연재 요일 유지
     alignBreakWeekday(d, weekday);
 
+    // 내부 연재일을 밤 10시 표시 날짜로 변환
+    if (is2200Return) {
+        d.setDate(d.getDate() - 1);
+    }
+
     dateInput.value = formatDate(d);
+    dateInput.dataset.moboReturnSource = 'schedule';
+
+    moboUpdateReturnTimeHint();
 
     if (wasEmpty && typeof showToast === 'function') {
         showToast(
@@ -13777,6 +14986,14 @@ function setBreakMonths(arg1, arg2) {
     const wasEmpty = !dateInput.value;
     const d = getBreakStartDate(dateInput, weekday);
 
+    const is2200Return =
+        !wasEmpty &&
+        document.getElementById('mobo-return-2200')
+            ?.checked === true;
+
+    if (is2200Return) {
+        d.setDate(d.getDate() + 1);
+    }
     // 달력상 한 달 뒤 날짜 계산
     const originalDay = d.getDate();
 
@@ -13793,7 +15010,14 @@ function setBreakMonths(arg1, arg2) {
     // 한 달 뒤부터 처음 맞는 원래 연재 요일 찾기
     alignBreakWeekday(d, weekday);
 
+    if (is2200Return) {
+        d.setDate(d.getDate() - 1);
+    }
+
     dateInput.value = formatDate(d);
+    dateInput.dataset.moboReturnSource = 'schedule';
+
+    moboUpdateReturnTimeHint();
 
     if (wasEmpty && typeof showToast === 'function') {
         showToast(

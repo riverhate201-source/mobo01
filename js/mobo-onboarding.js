@@ -709,7 +709,9 @@
             return [...document.querySelectorAll('.webtoon-container .add-work-btn')].find(visible);
         }
         if (current === 'title') return document.getElementById('input-title');
-        if (current === 'weekday') return document.querySelector('#day-selection-area > div');
+        if (current === 'weekday') {
+            return document.getElementById('day-selection-area');
+        }
 
         if (current === 'coin') {
             return document.getElementById('input-coin');
@@ -3053,7 +3055,7 @@
 
     function lockTutorialDays() {
         document
-            .querySelectorAll('#day-selection-area input[name="day-chk"]')
+            .querySelectorAll('#day-selection-area input[type="checkbox"]')
             .forEach(input => {
                 if (!tutorialDayLocks.has(input)) {
                     tutorialDayLocks.set(input, input.disabled);
@@ -3235,11 +3237,12 @@
 
 
         if (phase === 'weekday') {
+            moboSetScheduleOpen(true);
             lockTutorialDays();
         } else {
+            moboSetScheduleOpen(false);
             unlockTutorialDays();
         }
-
 
         document.body.classList.toggle(
             'mobo-tour-overview',

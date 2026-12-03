@@ -89,7 +89,7 @@
                 <!-- 내 모보 설정 -->
                 <div class="nav-section">
 
-                    <h4>내 모보 설정</h4>
+                    <h4>모보 설정</h4>
 
                     <button onclick="openPlatformSettingModal()" class="menu-item">
                         플랫폼 설정
@@ -550,7 +550,7 @@
         <!-- 🎛️ 작품 추가/수정 모달창 (최종 진화형) -->
         <div id="custom-modal" class="modal-overlay" style="display: none; z-index: 6000;">
             <div class="modal-content">
-                <h3 id="modal-title-label" style="margin-bottom: 16px;">작품 추가</h3>
+                <h3 id="modal-title-label" style="margin-bottom: 16px; text-align: center;">작품 추가</h3>
 
                 <!-- 🌟 단일/일괄 스위치 버튼 -->
                 <div id="add-mode-toggle-container"
@@ -663,35 +663,83 @@
 
                 <!-- 2️⃣ 공통 영역 (요일 체크박스 + 상태) -->
                 <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 5px;">
-                    <div id="day-selection-area" style="width: 100%;">
-                        <div
-                            style="display: flex; flex-wrap: wrap; gap: 6px; background: #f8f9fa; padding: 10px; border-radius: 8px; border: 1px solid #eee;">
-                            <label class="chk-label"><input type="checkbox" name="day-chk" value="월요일"
-                                    onchange="toggleCycleInputs(this)">월</label>
-                            <label class="chk-label"><input type="checkbox" name="day-chk" value="화요일"
-                                    onchange="toggleCycleInputs(this)">화</label>
-                            <label class="chk-label"><input type="checkbox" name="day-chk" value="수요일"
-                                    onchange="toggleCycleInputs(this)">수</label>
-                            <label class="chk-label"><input type="checkbox" name="day-chk" value="목요일"
-                                    onchange="toggleCycleInputs(this)">목</label>
-                            <label class="chk-label"><input type="checkbox" name="day-chk" value="금요일"
-                                    onchange="toggleCycleInputs(this)">금</label>
-                            <label class="chk-label"><input type="checkbox" name="day-chk" value="토요일"
-                                    onchange="toggleCycleInputs(this)">토</label>
-                            <label class="chk-label"><input type="checkbox" name="day-chk" value="일요일"
-                                    onchange="toggleCycleInputs(this)">일</label>
-                            <label class="chk-label"><input type="checkbox" name="day-chk" value="10일 연재" id="chk-10day"
-                                    onchange="toggleCycleInputs(this)">10일 연재</label>
-                        </div>
-                        <!-- 10일 연재 자동완성 입력창 -->
-                        <div id="mobo-ten-day-wrap"
-                            style="display:none; position:relative; width:100%; margin-top:6px;">
+                    <div id="mobo-schedule-card">
+                        <!-- 연재 일정 요약 버튼 -->
+                        <button type="button" id="mobo-schedule-toggle" class="mobo-fold-toggle" aria-expanded="false"
+                            aria-controls="day-selection-area"
+                            onclick="moboSetScheduleOpen(this.getAttribute('aria-expanded') !== 'true')">
 
-                            <input type="text" id="input-10day-dates" inputmode="text" autocomplete="off" maxlength="8"
-                                placeholder="예: 3 또는 10/20/30" onfocus="moboUpdateTenDaySuggestion(this)"
-                                oninput="moboUpdateTenDaySuggestion(this, event)" onblur="moboCompleteTenDayDates(this)"
-                                onkeydown="if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); this.blur(); }"
-                                style="
+                            <span class="mobo-fold-text">
+                                <span class="mobo-fold-label">연재 일정</span>
+                                <span id="mobo-schedule-summary" class="mobo-fold-value">
+                                    연재 일정을 선택해 주세요.
+                                </span>
+                            </span>
+
+                            <i data-lucide="chevron-down" class="mobo-fold-arrow"></i>
+
+                        </button>
+                        <div id="mobo-schedule-motion" class="mobo-fold-motion" aria-hidden="true">
+
+                            <div class="mobo-fold-clip" inert>
+
+                                <div id="day-selection-area" style="width: 100%;">
+
+                                    <section id="mobo-schedule-types">
+                                        <button type="button" data-schedule="weekly"
+                                            onclick="moboSelectScheduleType('weekly')">
+                                            매주
+                                        </button>
+
+                                        <button type="button" data-schedule="ten"
+                                            onclick="moboSelectScheduleType('ten')">
+                                            10일 연재
+                                        </button>
+
+                                        <button type="button" data-schedule="biweekly"
+                                            onclick="moboSelectScheduleType('biweekly')">
+                                            격주 연재
+                                        </button>
+                                    </section>
+                                    <div id="mobo-weekday-grid"
+                                        style="display: flex; flex-wrap: wrap; gap: 6px; background: #f8f9fa; padding: 10px; border-radius: 8px; border: 1px solid #eee;">
+                                        <label class="chk-label"><input type="checkbox" name="day-chk" value="월요일"
+                                                onchange="toggleCycleInputs(this)">월</label>
+                                        <label class="chk-label"><input type="checkbox" name="day-chk" value="화요일"
+                                                onchange="toggleCycleInputs(this)">화</label>
+                                        <label class="chk-label"><input type="checkbox" name="day-chk" value="수요일"
+                                                onchange="toggleCycleInputs(this)">수</label>
+                                        <label class="chk-label"><input type="checkbox" name="day-chk" value="목요일"
+                                                onchange="toggleCycleInputs(this)">목</label>
+                                        <label class="chk-label"><input type="checkbox" name="day-chk" value="금요일"
+                                                onchange="toggleCycleInputs(this)">금</label>
+                                        <label class="chk-label"><input type="checkbox" name="day-chk" value="토요일"
+                                                onchange="toggleCycleInputs(this)">토</label>
+                                        <label class="chk-label"><input type="checkbox" name="day-chk" value="일요일"
+                                                onchange="toggleCycleInputs(this)">일</label>
+                                        <label class="chk-label"><input type="checkbox" name="day-chk" value="10일 연재"
+                                                id="chk-10day" onchange="toggleCycleInputs(this)">10일 연재</label>
+
+                                        <label class="chk-label">
+                                            <input type="checkbox" id="chk-biweekly"
+                                                onchange="moboToggleBiweekly(this)">
+                                            격주 연재
+                                        </label>
+                                    </div>
+
+                                    <!-- 격주 연재 기준일 입력 영역 -->
+                                    <div id="mobo-biweekly-wrap" style="display:none;"></div>
+                                    <!-- 10일 연재 자동완성 입력창 -->
+                                    <div id="mobo-ten-day-wrap"
+                                        style="display:none; position:relative; width:100%; margin-top:6px;">
+
+                                        <input type="text" id="input-10day-dates" inputmode="text" autocomplete="off"
+                                            maxlength="8" placeholder="예: 3 또는 10/20/30"
+                                            onfocus="moboUpdateTenDaySuggestion(this)"
+                                            oninput="moboUpdateTenDaySuggestion(this, event)"
+                                            onblur="moboCompleteTenDayDates(this)"
+                                            onkeydown="if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); this.blur(); }"
+                                            style="
             display:block;
             width:100%;
             padding:8px;
@@ -705,8 +753,8 @@
             text-align:left;
         ">
 
-                            <!-- 입력 중 회색으로 보이는 추천 부분 -->
-                            <div id="mobo-ten-day-ghost" aria-hidden="true" style="
+                                        <!-- 입력 중 회색으로 보이는 추천 부분 -->
+                                        <div id="mobo-ten-day-ghost" aria-hidden="true" style="
             display:none;
             position:absolute;
             z-index:2;
@@ -718,11 +766,18 @@
             overflow:hidden;
             max-width:calc(100% - 18px);
         "><span id="mobo-ten-day-typed" style="visibility:hidden;"></span><span id="mobo-ten-day-suffix"
-                                    style="color:#9ca3af;"></span></div>
+                                                style="color:#9ca3af;"></span></div>
 
-                        </div>
+                                    </div>
+                                    <button type="button" id="mobo-schedule-done" class="mobo-fold-done"
+                                        onclick="moboFinishScheduleSelection()" disabled>
+                                        <i data-lucide="check" aria-hidden="true"></i>
+                                        <span>선택 완료</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div> <!-- 추가 ① -->
                     </div>
-
                     <select id="input-status" class="modal-select"
                         style="width: 100%; margin-top: 4px; margin-bottom: 0;"
                         onchange="toggleBreakSettingRow(this, true)">
@@ -738,7 +793,7 @@
                     <div id="cycle-row" style="display: flex; gap: 10px; margin-top: 8px; margin-bottom: 12px;">
                         <select id="input-cycle-type" class="modal-select" style="flex: 2; margin-bottom: 0;"
                             onchange="toggleCycleInputs(this)">
-                            <option value="">특정 연재주기 선택 (없음)</option>
+                            <option value="">정기 휴재 설정 (없음)</option>
                             <option value="8연 1휴">8연 1휴</option>
                             <option value="7연 1휴">7연 1휴</option>
                             <option value="6연 1휴">6연 1휴</option>
@@ -747,65 +802,102 @@
                             <option value="3연 1휴">3연 1휴</option>
                             <option value="2연 1휴">2연 1휴</option>
                             <option value="매월 특정 주 휴재">매월 특정 주 휴재</option>
-                            <option value="격주 연재">격주 연재</option>
+                            <option value="격주 연재" hidden>격주 연재</option>
                         </select>
-                        <input type="text" id="input-cycle-week" placeholder="n주차 (숫자)"
-                            style="display: none; flex: 1; margin-bottom: 0; padding: 8px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box;">
+                        <input type="text" id="input-cycle-week" placeholder="n주차 (숫자)" onchange="if (this.type === 'date') {
+    moboResetReturnDraft();
+    updateBreakReturnDateMin();
+    updateBiweeklyBreakSummary();
+}" style="display: none; flex: 1; margin-bottom: 0; padding: 8px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box;">
                     </div>
 
+                    <div id="mobo-return-card" hidden>
 
-                    <!-- 격주 연재 휴재 시 기준일 요약 -->
-                    <div id="biweekly-break-summary" style="display:none; align-items:center; gap:8px;
+                        <button type="button" id="mobo-return-toggle" class="mobo-fold-toggle" aria-expanded="false"
+                            aria-controls="mobo-return-motion" onclick="moboSetReturnOpen(
+            this.getAttribute('aria-expanded') !== 'true'
+        )">
+
+                            <span class="mobo-fold-text">
+                                <span class="mobo-fold-label">복귀 일정</span>
+
+                                <span id="mobo-return-summary" class="mobo-fold-value">
+                                    복귀일 미정
+                                </span>
+                            </span>
+
+                            <i data-lucide="chevron-down" class="mobo-fold-arrow"></i>
+
+                        </button>
+
+                        <div id="mobo-return-motion" class="mobo-fold-motion" aria-hidden="true">
+
+                            <div class="mobo-fold-clip" inert>
+
+                                <div id="mobo-return-fields">
+                                    <!-- 격주 연재 휴재 시 기준일 요약 -->
+                                    <div id="biweekly-break-summary" style="display:none; align-items:center; gap:8px;
             padding:10px 12px; margin:8px 0;
             background:rgba(104,108,157,0.09);
             border-radius:8px; font-size:12px; color:#444;">
 
-                        <span style="color:#686C9D; font-size:15px;">↻</span>
+                                        <span style="color:#686C9D; font-size:15px;">↻</span>
 
-                        <span id="biweekly-break-summary-text">
-                            격주연재 · 기준일 미설정
-                        </span>
-                    </div>
-
-
-                    <div id="break-setting-row" class="break-setting-row" onclick="moboUpdateReturnTimeHint()">
-                        <input type="date" id="break-return-date" class="break-date-input"
-                            onchange="clearActiveBreakBtns(); moboUpdateReturnTimeHint()">
-
-                        <button type="button" id="btn-break-1" class="break-btn"
-                            onclick="setBreakWeeks(1, this)">+1주</button>
-
-                        <button type="button" id="btn-break-2" class="break-btn"
-                            onclick="setBreakMonths(1, this)">+1달</button>
-
-                        <button type="button" class="break-btn break-btn-clear"
-                            onclick="clearBreakDate(this)">미정</button>
-                    </div>
+                                        <span id="biweekly-break-summary-text">
+                                            격주연재 · 기준일 미설정
+                                        </span>
+                                    </div>
 
 
-                    <!-- 복귀 시간: 밤 10시 -->
-                    <div id="mobo-return-time-row" style="display:none; align-items:center;
-            justify-content:space-between;
-            gap:8px; margin-top:8px; margin-bottom:2px;">
+                                    <div id="break-setting-row" class="break-setting-row"
+                                        onclick="moboUpdateReturnTimeHint()">
+                                        <input type="date" id="break-return-date" class="break-date-input"
+                                            onchange="moboHandleManualReturnDate(this)">
 
-                        <label style="display:flex; align-items:center;
-                  gap:7px; font-size:13px;
-                  white-space:nowrap; cursor:pointer;
-                  flex-shrink:0;">
-                            <input type="checkbox" id="mobo-return-2200" onchange="moboHandleReturnTimeToggle(this)"
-                                style="width:16px; height:16px;
-                      margin:0; accent-color:#686C9D;">
-                            <span>복귀 시간: 밤 10시</span>
-                        </label>
+                                        <button type="button" id="btn-break-1" class="break-btn"
+                                            onclick="setBreakWeeks(1, this)">+1주</button>
 
-                        <span id="mobo-return-time-hint" style="font-size:11px; color:#888;
-                 text-align:right; line-height:1.4;
-                 white-space:nowrap; min-width:0;">
-                            복귀일을 선택해 주세요.
-                        </span>
-                    </div>
+                                        <button type="button" id="btn-break-2" class="break-btn"
+                                            onclick="setBreakMonths(1, this)">+1달</button>
+
+                                        <button type="button" class="break-btn break-btn-clear"
+                                            onclick="clearBreakDate(this)">미정</button>
+                                    </div>
 
 
+                                    <!-- 공지된 복귀 시간 설정 -->
+                                    <div id="mobo-return-time-row" style="display:none;">
+
+                                        <div class="mobo-return-time-main">
+
+                                            <label for="mobo-return-2200">
+
+                                                <input type="checkbox" id="mobo-return-2200"
+                                                    onchange="moboHandleReturnTimeToggle(this)">
+
+                                                <span>복귀시간: 22시</span>
+
+                                            </label>
+
+                                            <button type="button" id="mobo-return-help-btn" aria-label="밤 10시 복귀 설정 안내"
+                                                aria-expanded="false" onclick="moboToggleReturnHelp()">
+
+                                                <i data-lucide="circle-help" aria-hidden="true"></i>
+
+                                            </button>
+
+                                        </div>
+
+                                        <span id="mobo-return-time-hint">
+                                            복귀일을 선택해 주세요.
+                                        </span>
+
+                                    </div>
+
+                                </div> <!-- mobo-return-fields -->
+                            </div> <!-- mobo-fold-clip -->
+                        </div> <!-- mobo-return-motion -->
+                    </div> <!-- mobo-return-card -->
 
 
                     <div style="display: flex; gap: 10px; margin-top: 8px;">
@@ -820,17 +912,29 @@
                         style="display:flex; align-items:center; gap:8px; margin-bottom:10px; border: 1px solid #ddd; font-size:14px; color:#555; cursor:pointer; background: #f8f9fa; padding: 10px; border-radius: 8px;">
                         <input type="checkbox" id="add-deduct-chk" onchange="handleAddDeductChange(this)"
                             style="width:16px; height:16px; margin:0;">
-                        <span style="font-weight: normal; color: #333;">구매한 화수만큼 지갑에서 차감하기</span>
+                        <span style="font-weight: normal; color: #333;">구매한 화수만큼 차감</span>
                     </label>
 
-                    <p id="image-status-text" style="text-align: center; font-size: 12px; margin-bottom: 5px;"></p>
+                    <p id="image-status-text" role="status" aria-live="polite"></p>
 
-                    <div style="display: flex; gap: 10px; margin-bottom: 15px;">
-                        <button onclick="document.getElementById('image-input').click()" class="img-pick-btn"
-                            style="margin-bottom: 0; flex: 1;">사진 선택하기</button>
-                        <button id="remove-img-btn" onclick="removeSelectedImage()" class="cancel-btn"
-                            style="margin-bottom: 0; display: none; flex: 1; font-weight: normal; border: 1px dashed rgb(255, 204, 204); background: #FDFDFD; border-radius: 10px;">사진
-                            삭제</button>
+                    <div class="mobo-photo-actions">
+
+                        <button type="button" id="mobo-photo-pick"
+                            onclick="document.getElementById('image-input').click()" class="img-pick-btn">
+
+                            <i data-lucide="image" aria-hidden="true"></i>
+                            <span>사진 선택하기</span>
+
+                        </button>
+
+                        <button type="button" id="remove-img-btn" onclick="removeSelectedImage()" class="cancel-btn"
+                            style="display:none;">
+
+                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                            <span>삭제</span>
+
+                        </button>
+
                     </div>
                 </div>
 
@@ -888,10 +992,12 @@
 
         <div id="action-modal" class="modal-overlay" style="display: none;">
             <div class="modal-content action-modal-content">
-                <h3 id="action-title" style="text-align:center; margin-top:0; margin-bottom: 16px;">작품명</h3>
+                <h3 id="action-title" style="text-align:center; margin-top:0; margin-bottom: 16px;">작품명
+                </h3>
                 <div class="action-btns-container">
                     <button class="act-btn edit-btn" onclick="editFromAction()">작품 상세 수정</button>
-                    <button class="act-btn dup-btn" onclick="duplicateFromAction()">이 작품 템플릿으로 복제</button>
+                    <button class="act-btn dup-btn" onclick="duplicateFromAction()">이 작품 템플릿으로
+                        복제</button>
                     <button onclick="moveFromAction()" class="act-btn move-btn">다른 플랫폼으로 이동</button>
                     <button class="act-btn del-btn" onclick="deleteFromAction()">서랍에서 영구 삭제</button>
                 </div>
@@ -987,7 +1093,8 @@
                         </div>
 
                         <div style="margin-bottom: 15px;">
-                            <label id="calc-price-label" style="font-size: 13px; color: #666;">1화당 코인</label>
+                            <label id="calc-price-label" style="font-size: 13px; color: #666;">1화당
+                                코인</label>
                             <input type="text" id="calc-price" inputmode="numeric" maxlength="6" placeholder="예: 3"
                                 onfocus="this.dataset.lastValidCalc = this.value" oninput="moboLimitCalcInteger(this)"
                                 style="margin-bottom: 5px; margin-top: 2px; width: 100%; box-sizing: border-box; padding: 8px;">
@@ -1046,7 +1153,8 @@
 
                             <div id="calc-coinback-result" style="display: none;">
                                 <p class="calc-text-coinback">돌려받는 금액: <span id="calc-back-coin">0</span></p>
-                                <p class="calc-text-extra">👉 <span id="calc-extra-ep">0</span>화 더 볼 수 있어요!</p>
+                                <p class="calc-text-extra">👉 <span id="calc-extra-ep">0</span>화 더 볼 수
+                                    있어요!</p>
                             </div>
 
 
@@ -1357,7 +1465,8 @@
                 <h3 id="coin-modal-title" style="margin-top: 0;">지갑 잔액 수정</h3>
 
                 <div style="margin-bottom: 3px; text-align: left;">
-                    <label class="dynamic-label" style="font-size: 13px; font-weight: 500;">현재 잔액</label>
+                    <label class="dynamic-label" style="font-size: 13px; font-weight: 500;">현재
+                        잔액</label>
                     <input type="text" id="coin-input-val" inputmode="text" maxlength="17"
                         oninput="moboLimitWalletInteger(this, true)"
                         style="width: 100%; padding: 10px; box-sizing: border-box; margin-top: 4px; border: 1px solid #ccc; border-radius: 8px;">
@@ -1637,7 +1746,8 @@
 
 
                 <h3 id="reorder-title"
-                    style="margin-top: 0; margin-bottom: 16px; text-align: center; padding-bottom: 2px;">순서 편집</h3>
+                    style="margin-top: 0; margin-bottom: 16px; text-align: center; padding-bottom: 2px;">
+                    순서 편집</h3>
 
                 <!-- 🔠 가나다 자동 정렬 탭 메뉴 -->
                 <div style="display: flex; gap: 10px; margin-bottom: 15px;">
@@ -1649,7 +1759,9 @@
                 <!-- 📜 세로 리스트가 그려질 공간 -->
                 <div id="reorder-list"
                     style="overflow-y: auto; flex: 1; padding-right: 5px; border: 1px solid #eee; border-radius: 8px; padding: 10px; background: #fdfdfd;">
-                    <p style="text-align: center; color: #888; font-size: 13px; margin: 20px 0;">여기에 작품들이 뜰 거예요!</p>
+                    <p style="text-align: center; color: #888; font-size: 13px; margin: 20px 0;">여기에
+                        작품들이 뜰 거예요!
+                    </p>
                 </div>
             </div>
         </div>
@@ -1663,8 +1775,12 @@
                     <i data-lucide="x" aria-hidden="true"></i>
                 </button>
 
-                <h3 style="margin-top: 0; margin-bottom: 16px; text-align: center; padding-bottom: 2px;">플랫폼 설정</h3>
-                <p style="text-align: center; color: #888; font-size: 12px; margin-bottom: 15px;">순서를 꾹 눌러 바꾸거나 스위치를
+                <h3 style="margin-top: 0; margin-bottom: 16px; text-align: center; padding-bottom: 2px;">
+                    플랫폼 설정
+                </h3>
+                <p style="text-align: center; color: #888; font-size: 12px; margin-bottom: 15px;">순서를 꾹
+                    눌러 바꾸거나
+                    스위치를
                     끄고
                     켤 수
                     있어요!</p>
