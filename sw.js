@@ -167,8 +167,9 @@ moboFirebaseMessaging.onBackgroundMessage(payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v64';
-const DYNAMIC_CACHE = 'mobo-dynamic-v11'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
+const CACHE_NAME = 'mobo-qa-cache-v65';
+const DYNAMIC_CACHE = 'mobo-dynamic-v12'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
+const COVER_CACHE = 'mobo-cover-server-v1';
 
 const urlsToCache = [
     './',
@@ -202,7 +203,11 @@ self.addEventListener('activate', event => {
             return Promise.all(
                 cacheNames.map(cacheName => {
                     // 옛날 캐시 다 태워버리기 (보조 창고 빼고!)
-                    if (cacheName !== CACHE_NAME && cacheName !== DYNAMIC_CACHE) {
+                    if (
+                        cacheName !== CACHE_NAME &&
+                        cacheName !== DYNAMIC_CACHE &&
+                        cacheName !== COVER_CACHE
+                    ) {
                         return caches.delete(cacheName);
                     }
                 })
@@ -218,6 +223,39 @@ self.addEventListener('fetch', event => {
     // 업데이트 공지는 이전 캐시 대신 서버에서 직접 확인
     const requestUrl = new URL(event.request.url);
 
+    // 캐시에 저장된 표지를 실제 이미지로 검증
+    if (
+        requestUrl.origin === self.location.origin &&
+        requestUrl.pathname.endsWith('/__mobo-cover-verify__')
+    ) {
+        event.respondWith((async () => {
+            try {
+                const url = requestUrl.searchParams.get('url');
+                const parsed = new URL(url);
+
+                if (
+                    parsed.protocol !== 'https:' ||
+                    parsed.hostname !== 'i.ibb.co' ||
+                    event.request.mode !== 'no-cors' ||
+                    event.request.destination !== 'image'
+                ) {
+                    return Response.error();
+                }
+
+                return (
+                    await caches.match(url, {
+                        cacheName: COVER_CACHE
+                    })
+                ) || Response.error();
+
+            } catch {
+                return Response.error();
+            }
+        })());
+
+        return;
+    }
+
     if (
         requestUrl.origin === self.location.origin &&
         requestUrl.pathname.endsWith('/update.json')
@@ -226,9 +264,34 @@ self.addEventListener('fetch', event => {
     }
 
     event.respondWith(
-        caches.match(event.request).then(cachedResponse => {
-            // 1. 창고에 있으면 즉시 꺼내주기 (오프라인 쌩쌩!)
-            if (cachedResponse) return cachedResponse;
+        (async () => {
+
+            // ImgBB 표지 전용 캐시 우선 확인
+            if (
+                requestUrl.hostname === 'i.ibb.co' &&
+                event.request.mode === 'no-cors'
+            ) {
+                const cover = await caches.match(
+                    event.request,
+                    { cacheName: COVER_CACHE }
+                );
+
+                if (cover) return cover;
+            }
+
+            return caches.match(event.request);
+
+        })().then(cachedResponse => {
+
+            if (
+                cachedResponse &&
+                (
+                    cachedResponse.type !== 'opaque' ||
+                    event.request.mode === 'no-cors'
+                )
+            ) {
+                return cachedResponse;
+            }
 
             // 2. 창고에 없으면 인터넷에서 가져오기 (ImgBB 사진, 외부 폰트 등)
             return fetch(event.request).then(networkResponse => {

@@ -459,6 +459,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // 🎛️ 모달창 단일/일괄 스위치 변신 함수!
 function setAddMode(mode) {
+    moboCloseDeductHelp();
     moboSetCoverMenu(false);
     moboCloseCycleMenu();
     moboSetScheduleOpen(false, false);
@@ -470,6 +471,31 @@ function setAddMode(mode) {
 
     if (customModal) {
         customModal.dataset.platform = currentPlatform;
+    }
+
+    // 플랫폼별 재화 이름 및 단위
+    const workPriceUnits = {
+        lezhin: ['코인', 'C'],
+        bomtoon: ['코인', 'C'],
+        ridi: ['캐시', '캐시'],
+        mrblue: ['머니', '머니']
+    };
+
+    const [priceName, priceUnit] =
+        workPriceUnits[currentPlatform] || ['코인', 'C'];
+
+    const priceLabel =
+        document.getElementById('mobo-work-price-label');
+
+    const priceUnitLabel =
+        document.getElementById('mobo-work-price-unit');
+
+    if (priceLabel) {
+        priceLabel.textContent = `1화당 ${priceName}`;
+    }
+
+    if (priceUnitLabel) {
+        priceUnitLabel.textContent = priceUnit;
     }
     const btnSingle = document.getElementById('btn-mode-single');
     const btnBatch = document.getElementById('btn-mode-batch');
@@ -6713,6 +6739,231 @@ const moboCoverCacheReady = new Promise(resolve => {
     };
 }).catch(() => null);
 
+// 표지 캐시 전환 중복 실행 방지
+const moboCoverCleanupInFlight = new Set();
+
+
+// IndexedDB 임시 이미지 추가 및 삭제
+function moboWriteCoverEntry(
+    db, url, preview, remove = false
+) {
+    return new Promise((resolve, reject) => {
+
+        const tx = db.transaction(
+            'covers', 'readwrite'
+        );
+
+        const store = tx.objectStore('covers');
+        const read = store.get('recent');
+
+        read.onsuccess = () => {
+            try {
+                const entries = new Map(
+                    Array.isArray(read.result)
+                        ? read.result
+                        : []
+                );
+
+                if (remove) {
+
+                    // 같은 이미지인 경우에만 삭제
+                    if (entries.get(url) === preview) {
+                        entries.delete(url);
+                    }
+
+                } else {
+
+                    entries.delete(url);
+                    entries.set(url, preview);
+
+                }
+
+                // 기존 임시 캐시 최대 8개 유지
+                while (entries.size > 8) {
+                    entries.delete(
+                        entries.keys().next().value
+                    );
+                }
+
+                store.put([...entries], 'recent');
+
+            } catch (error) {
+                tx.abort();
+            }
+        };
+
+        tx.oncomplete = () => resolve();
+
+        tx.onerror = tx.onabort = () => {
+            reject(
+                tx.error ||
+                new Error('표지 캐시 저장 실패')
+            );
+        };
+    });
+}
+
+
+// 서버 이미지 확보 후 임시 이미지 자동 정리
+async function moboTryFinalizeCover(url, preview) {
+
+    if (
+        !navigator.serviceWorker?.controller ||
+        !window.caches ||
+        moboCoverCleanupInFlight.has(url) ||
+        moboCoverPreviewCache.get(url) !== preview
+    ) return;
+
+    // ImgBB 이미지 주소만 처리
+    try {
+        const parsed = new URL(url);
+
+        if (
+            parsed.protocol !== 'https:' ||
+            parsed.hostname !== 'i.ibb.co'
+        ) return;
+
+    } catch {
+        return;
+    }
+
+    moboCoverCleanupInFlight.add(url);
+
+    let cache;
+    let verified = false;
+
+    try {
+        const db = await moboCoverCacheReady;
+
+        if (!db) return;
+
+        cache = await caches.open(
+            'mobo-cover-server-v1'
+        );
+
+        // 서버 이미지가 아직 캐시에 없으면 다운로드
+        if (!await cache.match(url)) {
+
+            const response = await fetch(url, {
+                mode: 'no-cors',
+                credentials: 'omit'
+            });
+
+            if (
+                !response.ok &&
+                response.type !== 'opaque'
+            ) {
+                throw new Error('서버 이미지 응답 오류');
+            }
+
+            await cache.put(url, response);
+        }
+
+        // 실제 캐시 이미지가 정상적으로 열리는지 확인
+        const verifyUrl = new URL(
+            './__mobo-cover-verify__',
+            location.href
+        );
+
+        verifyUrl.searchParams.set('url', url);
+
+        verifyUrl.searchParams.set(
+            'v',
+            `${Date.now()}-${Math.random()}`
+        );
+
+        const img = new Image();
+
+        await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = verifyUrl.href;
+        });
+
+        if (typeof img.decode === 'function') {
+            await img.decode();
+        }
+
+        verified = true;
+
+        // 서버 이미지 캐시도 최대 8개로 제한
+        const keys = await cache.keys();
+
+        const excess = Math.max(
+            0, keys.length - 8
+        );
+
+        const oldKeys = keys.filter(
+            key => key.url !== url
+        );
+
+        for (const key of oldKeys.slice(0, excess)) {
+            await cache.delete(key);
+        }
+
+        // 캐시가 실제로 남아 있는지 최종 확인
+        if (!await cache.match(url)) return;
+
+        if (
+            moboCoverPreviewCache.get(url) !== preview
+        ) return;
+
+        // IndexedDB 임시 이미지 삭제 완료 확인
+        await moboWriteCoverEntry(
+            db, url, preview, true
+        );
+
+        if (
+            moboCoverPreviewCache.get(url) !== preview
+        ) return;
+
+        // 메모리 임시 이미지 삭제
+        moboCoverPreviewCache.delete(url);
+
+        // 화면에서 임시 이미지 레이어 제거
+        document.querySelectorAll(
+            '.card-thumbnail[data-bg]'
+        ).forEach(thumb => {
+
+            if (thumb.dataset.bg !== url) return;
+
+            thumb.style.backgroundImage =
+                `url('${url}')`;
+
+            thumb.classList.remove('lazy-bg');
+
+        });
+
+        console.log(
+            '[MoBo] 서버 표지 캐시 전환 완료:',
+            url
+        );
+
+    } catch (error) {
+
+        // 이미지 검증 실패 시 잘못된 서버 캐시 제거
+        if (cache && !verified) {
+            try {
+                await cache.delete(url);
+            } catch { }
+        }
+
+        // 임시 이미지는 삭제하지 않음
+        console.warn(
+            '[MoBo] 임시 표지 유지:',
+            url,
+            error
+        );
+
+    } finally {
+
+        moboCoverCleanupInFlight.delete(url);
+
+    }
+}
+
+
+// 새로 등록한 사진의 임시 캐시 보관
 function moboCacheNewCover(url, localPreview) {
 
     if (
@@ -6725,31 +6976,66 @@ function moboCacheNewCover(url, localPreview) {
     moboCoverPreviewCache.delete(url);
     moboCoverPreviewCache.set(url, localPreview);
 
-    // 최근 사진 최대 8개 유지
     while (moboCoverPreviewCache.size > 8) {
         moboCoverPreviewCache.delete(
             moboCoverPreviewCache.keys().next().value
         );
     }
 
-    // 기기 내부에 이미지 캐시 보관
-    moboCoverCacheReady.then(db => {
+    // 임시 저장 완료 후 서버 캐시 전환 시작
+    moboCoverCacheReady.then(async db => {
 
         if (!db) return;
 
-        const tx = db.transaction(
-            'covers', 'readwrite'
+        await moboWriteCoverEntry(
+            db, url, localPreview
         );
 
-        tx.objectStore('covers').put(
-            [...moboCoverPreviewCache],
-            'recent'
-        );
+        moboTryFinalizeCover(url, localPreview);
 
     }).catch(error => {
-        console.warn('표지 캐시 저장 실패:', error);
+
+        console.warn(
+            '표지 캐시 저장 실패:',
+            error
+        );
+
     });
 }
+
+
+// 아직 정리되지 않은 임시 이미지 재검사
+function moboRetryCoverCleanup() {
+
+    for (
+        const [url, preview]
+        of moboCoverPreviewCache
+    ) {
+        moboTryFinalizeCover(url, preview);
+    }
+}
+
+
+// 앱 실행 시 기존 임시 캐시도 자동 정리
+moboCoverCacheReady.then(() => {
+    moboRetryCoverCleanup();
+});
+
+
+// 인터넷 재연결 시 다시 시도
+window.addEventListener(
+    'online',
+    moboRetryCoverCleanup
+);
+
+
+// 새 서비스 워커 활성화 시 다시 시도
+navigator.serviceWorker?.addEventListener(
+    'controllerchange',
+    () => {
+        setTimeout(moboRetryCoverCleanup, 1000);
+    }
+);
 
 function renderList(platform) {
     const listEl = document.getElementById(`${platform}-list`);
@@ -7188,7 +7474,7 @@ function renderList(platform) {
                 // [조건 1] 1개일 때: 이모티콘 싹 빼고 텍스트만!
                 cycleTag = `
                         <div style="width: 100%; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; scrollbar-width: none; margin-bottom: 4px;">
-                            <span style="background: var(--schedule-bg, #e8f0fe); color: var(--cycle-badge-color, #1967d2); padding: 4px 3px; border-radius: 4px; font-size: 11px; font-weight: normal; display: inline-block;">
+                            <span style="background: var(--cycle-badge-bg, var(--schedule-bg, #e8f0fe)); color: var(--cycle-badge-color, #1967d2); padding: 4px 3px; border-radius: 4px; font-size: 11px; font-weight: normal; display: inline-block;">
                                 ${parts[0]}
                             </span>
                         </div>`;
@@ -8199,7 +8485,11 @@ function moboRefreshReturnSummary() {
 
 
 // 복귀 일정 접기 / 펼치기
-function moboSetReturnOpen(open, animate = true) {
+function moboSetReturnOpen(
+    open,
+    animate = true,
+    animateContent = animate
+) {
 
     if (!open) {
         moboCloseReturnHelp();
@@ -8234,7 +8524,7 @@ function moboSetReturnOpen(open, animate = true) {
         button.focus({ preventScroll: true });
     }
 
-    if (!animate) {
+    if (!animateContent) {
         motion.style.transition = 'none';
     }
 
@@ -8294,6 +8584,10 @@ function moboSetScheduleOpen(open, animate = true) {
 
             return false;
         }
+    }
+
+    if (!open) {
+        moboCancelScheduleTypeMotion();
     }
 
     if (open) {
@@ -8530,9 +8824,119 @@ function moboShowBiweeklyGuide() {
     }, 320);
 }
 
+/* 연재 유형별 입력 영역 전환 모션 */
+
+let moboScheduleHeightAnimation = null;
+let moboScheduleContentAnimations = [];
+
+function moboCancelScheduleTypeMotion() {
+
+    moboScheduleHeightAnimation?.cancel();
+    moboScheduleHeightAnimation = null;
+
+    moboScheduleContentAnimations.forEach(
+        animation => animation.cancel()
+    );
+
+    moboScheduleContentAnimations = [];
+
+    document.getElementById('day-selection-area')
+        ?.classList.remove('is-switching');
+
+}
+
+
+function moboAnimateScheduleType(area, startHeight) {
+
+    if (!area || startHeight <= 0) return;
+
+    const reduceMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+    ).matches;
+
+    if (
+        reduceMotion ||
+        typeof area.animate !== 'function'
+    ) return;
+
+    // 새로운 연재 유형의 실제 높이
+    const endHeight =
+        area.getBoundingClientRect().height;
+
+    if (endHeight <= 0) return;
+
+    area.classList.add('is-switching');
+
+    const animation = area.animate(
+        [
+            { height: `${startHeight}px` },
+            { height: `${endHeight}px` }
+        ],
+        {
+            duration: 280,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)'
+        }
+    );
+
+    moboScheduleHeightAnimation = animation;
+
+    // 새로운 입력 영역만 부드럽게 표시
+    const mode = moboGetScheduleType();
+
+    const contentIds =
+        mode === 'weekly'
+            ? ['mobo-weekday-grid', 'mobo-schedule-done']
+            : mode === 'ten'
+                ? ['mobo-ten-day-wrap']
+                : ['mobo-biweekly-wrap'];
+
+    contentIds.forEach(id => {
+
+        const element = document.getElementById(id);
+
+        if (!element || !element.getClientRects().length) return;
+
+        const fade = element.animate(
+            [
+                { opacity: 0.3 },
+                { opacity: 1 }
+            ],
+            {
+                duration: 220,
+                easing: 'ease-out'
+            }
+        );
+
+        moboScheduleContentAnimations.push(fade);
+
+    });
+
+    animation.onfinish = () => {
+
+        if (moboScheduleHeightAnimation !== animation) return;
+
+        area.classList.remove('is-switching');
+
+        moboScheduleHeightAnimation = null;
+        moboScheduleContentAnimations = [];
+
+    };
+}
+
 /* 연재 유형 변경 */
 function moboSelectScheduleType(mode) {
+
     if (moboGetScheduleType() === mode) return;
+
+    const scheduleArea =
+        document.getElementById('day-selection-area');
+
+    // 변경하기 전 현재 화면 높이 기억
+    const startHeight =
+        scheduleArea?.getBoundingClientRect().height || 0;
+
+    moboCancelScheduleTypeMotion();
+
     moboHideBiweeklyGuide();
 
     moboResetReturnDraft();
@@ -8570,6 +8974,12 @@ function moboSelectScheduleType(mode) {
     }
 
     moboRefreshScheduleUI();
+
+    moboAnimateScheduleType(
+        scheduleArea,
+        startHeight
+    );
+
     if (mode === 'biweekly') {
         moboShowBiweeklyGuide();
     }
@@ -8642,7 +9052,7 @@ function moboRefreshCyclePicker() {
 
     // 화면에 표시할 휴재 주기
     label.textContent = hasCycle
-        ? (isMonthly ? '매월 1주 휴재' : select.value)
+        ? (isMonthly ? '매월 특정 주 휴재' : select.value)
         : '(없음)';
 
     // 설정 여부에 따라 한 줄 배치 전환
@@ -8992,7 +9402,7 @@ function moboToggleCycleMenu(kind = 'cycle') {
 document.addEventListener('pointerdown', event => {
 
     if (!event.target.closest(
-        '#mobo-cycle-trigger, #mobo-week-trigger, #mobo-cycle-menu, .mobo-cycle-label'
+        '#mobo-cycle-trigger, #mobo-week-trigger, #mobo-cycle-menu'
     )) {
         moboCloseCycleMenu();
     }
@@ -9236,6 +9646,7 @@ function moboChangeCover() {
     document.getElementById('image-input').click();
 }
 
+let moboCoverCloseTimer = null;
 
 // 표지 플로팅 메뉴 열기 및 닫기
 function moboSetCoverMenu(open, restoreFocus = false) {
@@ -9255,11 +9666,16 @@ function moboSetCoverMenu(open, restoreFocus = false) {
 
     // 메뉴 닫기
     if (!open) {
-        const wasOpen = !actions.hidden;
 
-        actions.hidden = true;
+        if (actions.hidden || moboCoverCloseTimer !== null) {
+            return;
+        }
 
-        focus.removeAttribute('src');
+        const reduceMotion = window.matchMedia(
+            '(prefers-reduced-motion: reduce)'
+        ).matches;
+
+        actions.classList.add('is-closing');
 
         if (tempImg) {
             pick.setAttribute('aria-expanded', 'false');
@@ -9267,9 +9683,21 @@ function moboSetCoverMenu(open, restoreFocus = false) {
             pick.removeAttribute('aria-expanded');
         }
 
-        if (wasOpen && restoreFocus) {
-            pick.focus({ preventScroll: true });
-        }
+        // 닫힘 애니메이션 완료 후 숨기기
+        moboCoverCloseTimer = setTimeout(() => {
+
+            actions.hidden = true;
+            actions.classList.remove('is-closing');
+
+            focus.removeAttribute('src');
+
+            moboCoverCloseTimer = null;
+
+            if (restoreFocus) {
+                pick.focus({ preventScroll: true });
+            }
+
+        }, reduceMotion ? 0 : 240);
 
         return;
     }
@@ -9355,7 +9783,36 @@ function moboSetCoverMenu(open, restoreFocus = false) {
         '--change-y', `${changeY}px`
     );
 
+    // 닫힐 때 아이콘이 표지 중심으로 이동할 거리
+    const coverCenterX = rect.left + rect.width / 2;
+    const coverCenterY = rect.top + rect.height / 2;
+
+    actions.style.setProperty(
+        '--delete-close-x',
+        `${coverCenterX - (deleteX + size / 2)}px`
+    );
+
+    actions.style.setProperty(
+        '--delete-close-y',
+        `${coverCenterY - (deleteY + size / 2)}px`
+    );
+
+    actions.style.setProperty(
+        '--change-close-x',
+        `${coverCenterX - (changeX + size / 2)}px`
+    );
+
+    actions.style.setProperty(
+        '--change-close-y',
+        `${coverCenterY - (changeY + size / 2)}px`
+    );
+
     // 메뉴 표시
+    clearTimeout(moboCoverCloseTimer);
+    moboCoverCloseTimer = null;
+
+    actions.classList.remove('is-closing');
+
     actions.hidden = false;
 
     pick.setAttribute('aria-expanded', 'true');
@@ -9436,6 +9893,7 @@ function removeSelectedImage() {
 let addDeductSaving = false;
 
 function handleAddDeductChange(checkbox) {
+    moboCloseDeductHelp();
     if (!checkbox.checked) return;
 
     const titleInput = document.getElementById('input-title');
@@ -9783,6 +10241,8 @@ function editFromAction() {
     updateBiweeklyBreakSummary();
 
     document.getElementById('custom-modal').style.display = 'flex';
+
+    moboCaptureWorkDraft();
 }
 
 
@@ -9909,6 +10369,8 @@ function duplicateFromAction() {
     updateBiweeklyBreakSummary();
 
     document.getElementById('custom-modal').style.display = 'flex';
+
+    moboCaptureWorkDraft();
 }
 
 
@@ -10011,14 +10473,145 @@ function openAddModal(platform) {
 
     // 🚨 [핵심] 옛날 함수 말고, 아까 만든 만능 함수 호출!
     if (typeof toggleCycleInputs === "function") toggleCycleInputs();
+    moboCaptureWorkDraft();
 
     // 🌟 [추가] 창 열리면 제목 칸에 바로 커서 깜빡이게 하기!
     setTimeout(() => document.getElementById('input-title').focus(), 100);
 }
 
+// 작품 편집창의 초기 입력값
+let moboWorkDraftBaseline = null;
 
+
+// 현재 작품 입력값 읽기
+function moboReadWorkDraft() {
+
+    const fieldIds = [
+        'input-title',
+        'input-url',
+        'input-time',
+        'input-status',
+        'input-cycle-type',
+        'input-cycle-week',
+        'input-10day-dates',
+        'input-coin',
+        'input-progress',
+        'break-return-date'
+    ];
+
+    const fields = fieldIds.map(id => {
+        return document.getElementById(id)?.value ?? '';
+    });
+
+    const selectedDays = Array.from(
+        document.querySelectorAll(
+            'input[name="day-chk"]:checked'
+        )
+    ).map(input => input.value);
+
+    const return2200 =
+        document.getElementById('mobo-return-2200')
+            ?.checked === true;
+
+    const deduct =
+        document.getElementById('add-deduct-chk')
+            ?.checked === true;
+
+    // 일괄 추가 입력값과 등록한 태그도 확인
+    const batchDays = [
+        '월요일', '화요일', '수요일',
+        '목요일', '금요일', '토요일',
+        '일요일', '10일 연재', '격주 연재'
+    ];
+
+    const batch = batchDays.map(day => {
+
+        const input = document.getElementById(
+            `batch-input-${day}`
+        );
+
+        const tagList = document.getElementById(
+            `tag-list-${day}`
+        );
+
+        const tags = Array.from(
+            tagList?.children || []
+        ).map(tag => tag.dataset.val || '');
+
+        return {
+            input: input?.value || '',
+            tags
+        };
+    });
+
+    return JSON.stringify({
+        fields,
+        selectedDays,
+        return2200,
+        deduct,
+        image: tempImg || '',
+        batch
+    });
+}
+
+
+// 처음 모달을 열었을 때의 입력값 기억
+function moboCaptureWorkDraft() {
+    moboWorkDraftBaseline = moboReadWorkDraft();
+}
+
+
+// 사용자가 X 버튼을 눌렀을 때
+function moboRequestCloseWorkModal() {
+
+    moboCloseDeductHelp();
+    moboCloseReturnHelp();
+    moboCloseCycleMenu();
+
+    const changed =
+        moboWorkDraftBaseline !== null &&
+        moboWorkDraftBaseline !== moboReadWorkDraft();
+
+    if (!changed) {
+        closeAddModal();
+        return;
+    }
+
+    const dialog = document.getElementById(
+        'mobo-work-discard-dialog'
+    );
+
+    if (dialog && !dialog.open) {
+        dialog.showModal();
+    }
+}
+
+
+// 변경사항을 저장하지 않고 나가기
+function moboDiscardWorkDraft() {
+
+    const dialog = document.getElementById(
+        'mobo-work-discard-dialog'
+    );
+
+    if (dialog?.open) {
+        dialog.close();
+    }
+
+    closeAddModal();
+}
 
 function closeAddModal() {
+    moboWorkDraftBaseline = null;
+
+    const discardDialog = document.getElementById(
+        'mobo-work-discard-dialog'
+    );
+
+    if (discardDialog?.open) {
+        discardDialog.close();
+    }
+    moboCloseDeductHelp();
     moboSetCoverMenu(false);
     moboCloseCycleMenu();
     moboHideBiweeklyGuide();
@@ -10098,6 +10691,236 @@ document.addEventListener('change', event => {
     showToast(
         '연재 일정이 변경되어 복귀일을 초기화했어요.'
     );
+});
+
+// 구매 화수 차감 도움말 닫기
+function moboCloseDeductHelp() {
+    const bubble =
+        document.getElementById('mobo-deduct-help-bubble');
+
+    const button =
+        document.getElementById('mobo-deduct-help-btn');
+
+    if (bubble) bubble.hidden = true;
+
+    button?.setAttribute('aria-expanded', 'false');
+}
+
+
+// 구매 화수 차감 도움말 열기
+function moboToggleDeductHelp() {
+
+    const modal =
+        document.getElementById('custom-modal');
+
+    const panel =
+        modal?.querySelector('.modal-content');
+
+    const button =
+        document.getElementById('mobo-deduct-help-btn');
+
+    if (!modal || !panel || !button) return;
+
+    let bubble =
+        document.getElementById('mobo-deduct-help-bubble');
+
+    if (bubble && !bubble.hidden) {
+        moboCloseDeductHelp();
+        return;
+    }
+
+    moboCloseReturnHelp();
+
+    // 처음 열 때만 말풍선 생성
+    if (!bubble) {
+
+        bubble = document.createElement('div');
+        bubble.id = 'mobo-deduct-help-bubble';
+        bubble.setAttribute('role', 'note');
+
+        bubble.innerHTML = `
+            <strong>언제 체크하나요?</strong>
+
+            <p>
+                저장할 때 추가로 구매한 화수만큼 재화를 차감해요.
+            </p>
+
+            <p class="deduct-help-example">
+                단순 진도 수정 시에는
+                체크하지 않아도 돼요.
+            </p>
+        `;
+
+        bubble.hidden = true;
+
+        modal.appendChild(bubble);
+
+        button.setAttribute(
+            'aria-controls',
+            bubble.id
+        );
+    }
+
+    // 모달 및 화면의 실제 위치 확인
+    const panelRect = panel.getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    const viewport = window.visualViewport;
+
+    const viewportLeft = viewport?.offsetLeft || 0;
+    const viewportTop = viewport?.offsetTop || 0;
+
+    const viewportRight =
+        viewportLeft +
+        (viewport?.width || window.innerWidth);
+
+    const viewportBottom =
+        viewportTop +
+        (viewport?.height || window.innerHeight);
+
+    const safe = 8;
+    const gap = 6;
+
+    // 말풍선이 들어갈 수 있는 모달 내부 범위
+    const leftLimit = Math.max(
+        panelRect.left,
+        viewportLeft
+    ) + safe;
+
+    const rightLimit = Math.min(
+        panelRect.right,
+        viewportRight
+    ) - safe;
+
+    const topLimit = Math.max(
+        panelRect.top,
+        viewportTop
+    ) + safe;
+
+    const bottomLimit = Math.min(
+        panelRect.bottom,
+        viewportBottom
+    ) - safe;
+
+    if (
+        rightLimit <= leftLimit ||
+        bottomLimit <= topLimit
+    ) return;
+
+    // 물음표 왼쪽의 사용 가능한 공간
+    const availableLeft =
+        rect.left - leftLimit - gap;
+
+    const useSide = availableLeft >= 150;
+
+    bubble.hidden = false;
+
+    bubble.classList.toggle('is-side', useSide);
+    bubble.classList.remove('is-above', 'is-below');
+
+    bubble.style.width = `${useSide
+        ? Math.min(190, availableLeft)
+        : Math.min(190, rightLimit - leftLimit)
+        }px`;
+
+    bubble.style.maxHeight =
+        `${bottomLimit - topLimit}px`;
+
+    const width = bubble.offsetWidth;
+    const height = bubble.offsetHeight;
+
+    const centerY = rect.top + rect.height / 2;
+    const centerX = rect.left + rect.width / 2;
+
+    // 기본 위치: 물음표 왼쪽
+    const left = useSide
+        ? rect.left - width - gap
+        : Math.max(
+            leftLimit,
+            Math.min(
+                centerX - width / 2,
+                rightLimit - width
+            )
+        );
+
+    // 공간이 부족하면 위쪽 또는 아래쪽에 표시
+    const openAbove =
+        rect.top - topLimit >= height + gap ||
+        rect.top - topLimit >= bottomLimit - rect.bottom;
+
+    const preferredTop = useSide
+        ? centerY - height / 2
+        : openAbove
+            ? rect.top - height - gap
+            : rect.bottom + gap;
+
+    const top = Math.max(
+        topLimit,
+        Math.min(
+            preferredTop,
+            bottomLimit - height
+        )
+    );
+
+    if (!useSide) {
+        bubble.classList.add(
+            openAbove ? 'is-above' : 'is-below'
+        );
+    }
+
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${top}px`;
+
+    bubble.style.setProperty(
+        '--deduct-arrow-top',
+        `${Math.max(
+            9,
+            Math.min(height - 9, centerY - top)
+        )}px`
+    );
+
+    bubble.style.setProperty(
+        '--deduct-arrow-left',
+        `${Math.max(
+            9,
+            Math.min(width - 9, centerX - left)
+        )}px`
+    );
+
+    button.setAttribute('aria-expanded', 'true');
+}
+
+
+// 다른 곳을 누르면 도움말 닫기
+document.addEventListener('pointerdown', event => {
+    if (!event.target.closest(
+        '#mobo-deduct-help-btn, #mobo-deduct-help-bubble'
+    )) {
+        moboCloseDeductHelp();
+    }
+});
+
+
+// 스크롤 및 화면 변경 대응
+document.addEventListener(
+    'scroll',
+    moboCloseDeductHelp,
+    true
+);
+
+window.addEventListener(
+    'resize',
+    moboCloseDeductHelp
+);
+
+window.visualViewport?.addEventListener(
+    'resize',
+    moboCloseDeductHelp
+);
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+        moboCloseDeductHelp();
+    }
 });
 
 // 밤 10시 복귀 도움말 닫기
@@ -13780,19 +14603,19 @@ function openGlobalDrawerModal(activePlt) {
                     const cycleBadgeColors = {
                         lezhin: {
                             light: ['#F8E9E9', '#792F35'],
-                            dark: ['#493438', '#F0B5B9']
+                            dark: ['#604249', '#F0B5B9']
                         },
                         bomtoon: {
                             light: ['#F8EAF1', '#B53C78'],
-                            dark: ['#493440', '#F5A0CB']
+                            dark: ['#604052', '#F5A0CB']
                         },
                         ridi: {
                             light: ['#E9F1F8', '#246DB5'],
-                            dark: ['#303F4D', '#91C9FF']
+                            dark: ['#405365', '#91C9FF']
                         },
                         mrblue: {
                             light: ['#EBEEF7', '#405DA8'],
-                            dark: ['#343B50', '#A8BFFF']
+                            dark: ['#464D66', '#A8BFFF']
                         }
                     };
 
@@ -15474,6 +16297,132 @@ function moboSelectWorkStatus(status) {
     moboRefreshStatusTabs();
 }
 
+// 연재 상태별 설정 영역 애니메이션 관리
+const moboStatusPanelAnimations = new WeakMap();
+
+
+// 현재 영역의 높이와 투명도 확인
+function moboReadStatusPanel(panel) {
+    if (!panel || panel.hidden) {
+        return { height: 0, opacity: 0 };
+    }
+
+    return {
+        height: panel.getBoundingClientRect().height,
+        opacity: Number(getComputedStyle(panel).opacity)
+    };
+}
+
+
+// 설정 영역 펼치기 및 접기
+function moboSetStatusPanel(
+    panel,
+    show,
+    animate,
+    start,
+    onShow,
+    onHide
+) {
+    if (!panel) {
+        if (show) onShow();
+        else onHide();
+
+        return;
+    }
+
+    const state = String(show);
+
+    // 동일한 상태에서는 애니메이션 재실행 방지
+    if (panel.dataset.open === state) return;
+
+    panel.dataset.open = state;
+
+    // 이전 애니메이션 취소
+    const previous =
+        moboStatusPanelAnimations.get(panel);
+
+    previous?.cancel();
+
+    moboStatusPanelAnimations.delete(panel);
+
+    panel.classList.remove('is-animating');
+
+    const reduceMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+    ).matches;
+
+    const useMotion =
+        animate &&
+        !reduceMotion &&
+        typeof panel.animate === 'function';
+
+    panel.inert = !show;
+
+    // 펼칠 때 먼저 내부 요소 표시
+    if (show) {
+        panel.hidden = false;
+        onShow();
+    }
+
+    // 애니메이션 없이 즉시 적용
+    if (!useMotion || (!show && panel.hidden)) {
+        panel.hidden = !show;
+
+        if (!show) onHide();
+
+        return;
+    }
+
+    const targetHeight = show
+        ? panel.getBoundingClientRect().height
+        : 0;
+
+    panel.classList.add('is-animating');
+
+    const animation = panel.animate(
+        [
+            {
+                height: `${start.height}px`,
+                opacity: start.opacity
+            },
+            {
+                height: `${targetHeight}px`,
+                opacity: show ? 1 : 0
+            }
+        ],
+        {
+            duration: 280,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            fill: 'both'
+        }
+    );
+
+    moboStatusPanelAnimations.set(
+        panel,
+        animation
+    );
+
+    animation.onfinish = () => {
+
+        // 상태가 다시 변경되었으면 이전 동작 무시
+        if (
+            moboStatusPanelAnimations.get(panel)
+            !== animation
+        ) return;
+
+        if (!show) {
+            panel.hidden = true;
+            onHide();
+        }
+
+        animation.cancel();
+
+        panel.classList.remove('is-animating');
+
+        moboStatusPanelAnimations.delete(panel);
+    };
+}
+
 // 🌟 '연재 중 / 휴재' 상태 바뀔 때 달력 나타나게 하는 함수
 function toggleBreakSettingRow(selectElement, fromUser = false) {
     let statusValue = "";
@@ -15542,23 +16491,22 @@ function toggleBreakSettingRow(selectElement, fromUser = false) {
         }
     }
 
+    const cycleReveal =
+        document.getElementById('mobo-cycle-reveal');
+
+    const returnReveal =
+        document.getElementById('mobo-return-reveal');
+
+    // 내용이 변경되기 전 현재 높이 기억
+    const cycleStart =
+        moboReadStatusPanel(cycleReveal);
+
+    const returnStart =
+        moboReadStatusPanel(returnReveal);
+
     // 사용자가 직접 연재 상태를 변경한 경우
     if (fromUser) {
         moboResetReturnDraft();
-    }
-
-    // 휴재일 때만 달력 보이기
-    if (statusValue === '휴재') {
-        cycleRow.style.display = 'none';
-        breakRow.style.display = 'flex';
-    } else {
-        cycleRow.style.display =
-            statusValue === '완결' ||
-                cycleSelect?.value === '격주 연재'
-                ? 'none'
-                : 'flex';
-
-        breakRow.style.display = 'none';
     }
 
     updateBreakReturnDateMin();
@@ -15578,17 +16526,59 @@ function toggleBreakSettingRow(selectElement, fromUser = false) {
     const returnCard =
         document.getElementById('mobo-return-card');
 
+    const isBreak = statusValue === '휴재';
+
+    const showCycle =
+        statusValue === '연재중' &&
+        cycleSelect?.value !== '격주 연재';
+
+
+    // 정기 휴재 설정
+    moboSetStatusPanel(
+        cycleReveal,
+        showCycle,
+        fromUser,
+        cycleStart,
+
+        // 펼치기
+        () => {
+            cycleRow.style.display = 'flex';
+        },
+
+        // 접기 완료
+        () => {
+            cycleRow.style.display = 'none';
+        }
+    );
+
+
+    // 복귀 일정
     if (returnCard) {
 
-        const isBreak = statusValue === '휴재';
+        moboSetStatusPanel(
+            returnReveal,
+            isBreak,
+            fromUser,
+            returnStart,
 
-        returnCard.hidden = !isBreak;
+            // 펼치기
+            () => {
+                returnCard.hidden = false;
+                breakRow.style.display = 'flex';
 
-        if (!isBreak) {
-            moboSetReturnOpen(false, false);
-        } else if (fromUser) {
-            moboSetReturnOpen(true);
-        }
+                if (fromUser) {
+                    moboSetReturnOpen(true, true, false);
+                }
+            },
+
+            // 접기 완료
+            () => {
+                returnCard.hidden = true;
+                breakRow.style.display = 'none';
+
+                moboSetReturnOpen(false, false);
+            }
+        );
 
         moboRefreshReturnSummary();
     }
