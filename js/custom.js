@@ -7509,7 +7509,7 @@ function renderList(platform) {
 
                 cycleTag = `
                         <div style="width: 100%; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; scrollbar-width: none; margin-bottom: 4px;">
-                            <span style="background: var(--schedule-bg, #e8f0fe); color: var(--cycle-badge-color, #1967d2); padding: 4px 3px; border-radius: 4px; font-size: 11px; font-weight: normal; display: inline-block;">
+                            <span style="background: var(--cycle-badge-bg, var(--schedule-bg, #e8f0fe)); color: var(--cycle-badge-color, #1967d2); padding: 4px 3px; border-radius: 4px; font-size: 11px; font-weight: normal; display: inline-block;">
                                 ${joinedText}
                             </span>
                         </div>`;
@@ -15876,8 +15876,6 @@ function renderReorderList() {
             badgeHtml = `<span style="font-size: 11px; background: #e67e22; color: #fff; padding: 2px 5px; border-radius: 4px; margin-right: 8px; font-weight: bold;">자동휴재</span>`;
         }
 
-        // 🌟 [디테일] 휴재작들은 살짝 반투명하게 만들어서 위계질서를 낮춰줍니다.
-        if (isBreak) div.style.opacity = '0.5';
 
         div.innerHTML = `
                     ${badgeHtml}
@@ -17301,6 +17299,88 @@ function clearBreakDate(btnElement) {
     showToast("복귀 일정이 없는 장기 휴재로 설정됩니다.");
 }
 
+// 작품 모달 스크롤 경계 관리
+function moboInitWorkScroll() {
+
+    const modal =
+        document.getElementById('custom-modal');
+
+    const scroll =
+        document.getElementById('mobo-work-scroll');
+
+    const fields =
+        document.getElementById('mobo-work-fields');
+
+    if (!modal || !scroll || !fields) return;
+
+    let wasVisible = false;
+
+    function updateScrollState() {
+
+        const visible =
+            modal.getClientRects().length > 0;
+
+        if (!visible) {
+
+            wasVisible = false;
+
+            modal.classList.remove(
+                'can-scroll-up',
+                'can-scroll-down'
+            );
+
+            return;
+        }
+
+        // 모달을 처음 열 때 스크롤 초기화
+        if (!wasVisible) {
+            scroll.scrollTop = 0;
+        }
+
+        wasVisible = true;
+
+        const remaining =
+            scroll.scrollHeight -
+            scroll.clientHeight -
+            scroll.scrollTop;
+
+        modal.classList.toggle(
+            'can-scroll-up',
+            scroll.scrollTop > 1
+        );
+
+        modal.classList.toggle(
+            'can-scroll-down',
+            remaining > 1
+        );
+
+    }
+
+    scroll.addEventListener(
+        'scroll',
+        updateScrollState,
+        { passive: true }
+    );
+
+    const observer = new ResizeObserver(
+        updateScrollState
+    );
+
+    observer.observe(scroll);
+    observer.observe(fields);
+
+    updateScrollState();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener(
+        'DOMContentLoaded',
+        moboInitWorkScroll,
+        { once: true }
+    );
+} else {
+    moboInitWorkScroll();
+}
 
 
 /* =========================================================================

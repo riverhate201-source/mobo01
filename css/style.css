@@ -974,11 +974,21 @@ body.dark-mode .bomtoon-card .no-img-title {
     flex-shrink: 0;
 }
 
-/* 다크모드 버튼 색상 유지 */
+/* 메인 작품 카드 - 빠른 실행 버튼 */
 body.dark-mode .quick-btn {
-    background: #444;
-    border-color: #555;
-    color: #ccc;
+    background: #55565E;
+    border-color: #666872;
+    color: #E9E9EE;
+}
+
+@media (hover: hover) {
+    body.dark-mode .quick-btn:hover {
+        background: #62636B;
+    }
+}
+
+body.dark-mode .quick-btn:active {
+    background: #484950;
 }
 
 
@@ -2185,12 +2195,24 @@ body.dark-mode .modal-content>div[style*="background: #f8f9fa"] {
     border: 2px dashed #1967d2;
 }
 
-/* 📜 순서 편집 리스트 스크롤바 숨기기 (기능은 유지!) */
+/* 순서 편집 - 작품 목록 영역 */
 #reorder-list {
-    -ms-overflow-style: none;
-    /* 인터넷 익스플로러, 엣지용 */
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+
+    padding: 10px;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    background: #fdfdfd;
+
     scrollbar-width: none;
-    /* 파이어폭스용 */
+    -ms-overflow-style: none;
+}
+
+body.dark-mode #reorder-list {
+    background: #222225;
+    border-color: #414146;
 }
 
 #reorder-list::-webkit-scrollbar {
@@ -2294,15 +2316,36 @@ body.dark-mode .sortable-ghost {
 
 /* 🌙 다크모드 대응 */
 body.dark-mode .sort-tab-btn {
-    background-color: #333333;
-    border-color: #444444;
-    color: #888888;
+    background-color: var(--mobo-btn-bg);
+    border-color: var(--mobo-btn-border);
+    color: #c7c7ce;
 }
 
 body.dark-mode .sort-tab-btn.active {
     background-color: #eeeeee;
     color: #222222;
     border-color: #eeeeee;
+}
+
+/* 휴재·완결 작품 - 라이트모드 기존 디자인 유지 */
+.reorder-list-item[data-group="inactive"]:not(.sortable-ghost) {
+    opacity: 0.5;
+}
+
+/* 다크모드에서는 투명도 대신 색상으로 구분 */
+body.dark-mode .reorder-list-item[data-group="inactive"]:not(.sortable-ghost) {
+    opacity: 1;
+    background: #2b2b2e;
+    border-bottom-color: #39393d;
+    box-shadow: none;
+}
+
+body.dark-mode .reorder-list-item[data-group="inactive"] .reorder-item-title {
+    color: #aaa;
+}
+
+body.dark-mode .reorder-list-item[data-group="inactive"] .drag-handle {
+    color: #777;
 }
 
 /* =========================================
@@ -3877,14 +3920,49 @@ body.dark-mode #calc-modal .calc-balance-notice {
 
     max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 
-    overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
 }
 
-/* 작품 모달 내부 여백 */
+/* 계산기 기존 스크롤 유지 */
+#calc-modal>.modal-content {
+    overflow-y: auto;
+}
+
+/* 작품 모달 - 상단·본문·하단 분리 */
 #custom-modal>.modal-content {
+    display: flex;
+    flex-direction: column;
+
+    min-height: 0;
     padding: 20px;
+
+    overflow: hidden;
+}
+
+/* 작품 모달 본문 스크롤 */
+#custom-modal #mobo-work-scroll {
+    flex: 1 1 auto;
+
+    min-height: 0;
+    min-width: 0;
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+#custom-modal #mobo-work-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+/* 본문 전체 콘텐츠 */
+#custom-modal #mobo-work-fields {
+    display: flow-root;
+    min-width: 0;
 }
 
 /* =========================================
@@ -6503,16 +6581,15 @@ body.dark-mode #mobo-noti-modal .mobo-noti-select {
 ========================================= */
 
 body.dark-mode {
-    --mobo-btn-bg: #3a3a3f;
-    --mobo-btn-border: #3c3d42;
-    --mobo-btn-hover: #323238;
+    --mobo-btn-bg: #48494F;
+    --mobo-btn-border: #56575F;
+    --mobo-btn-hover: #55565E;
     --mobo-btn-text: #e9e9ee;
 }
 
 /* 일반 버튼 */
 body.dark-mode .menu-item,
 body.dark-mode .attend-btn:not(.done),
-body.dark-mode .quick-btn,
 body.dark-mode .add-work-btn,
 body.dark-mode .action-btns-container .act-btn,
 body.dark-mode .break-btn,
@@ -6526,7 +6603,6 @@ body.dark-mode .sync-btn {
 /* 마우스 호버 */
 body.dark-mode .menu-item:hover,
 body.dark-mode .attend-btn:not(.done):hover,
-body.dark-mode .quick-btn:hover,
 body.dark-mode .add-work-btn:hover,
 body.dark-mode .action-btns-container .act-btn:hover,
 body.dark-mode .break-btn:hover,
@@ -6537,7 +6613,7 @@ body.dark-mode .sync-btn:hover {
 
 /* 저장하기 등 주요 실행 버튼 */
 body.dark-mode .save-btn {
-    background: #383940;
+    background: #55565E;
     color: #f7f7fa;
 }
 
@@ -7483,9 +7559,7 @@ body.dark-mode #custom-modal #mobo-schedule-done:disabled {
 
 /* 흰색으로 남아 있던 차감 체크 영역 */
 body.dark-mode #custom-modal #add-deduct-label {
-    background: var(--work-field) !important;
-    border-color: var(--work-border) !important;
-    color: var(--work-text) !important;
+    color: var(--work-text);
 }
 
 body.dark-mode #custom-modal #add-deduct-label>span {
@@ -8148,8 +8222,6 @@ body.dark-mode .mobo-multi-day-badge {
 
 /* 선택된 상태 */
 #custom-modal #mobo-status-tabs button.active {
-    background: var(--schedule-bg, #eeedf5);
-    color: var(--schedule-color, #686c9d);
     font-weight: 600;
 }
 
@@ -8160,11 +8232,6 @@ body.dark-mode #custom-modal #mobo-status-tabs {
 
 body.dark-mode #custom-modal #mobo-status-tabs button {
     color: var(--work-muted, #b2b2ba);
-}
-
-body.dark-mode #custom-modal #mobo-status-tabs button.active {
-    background: var(--schedule-bg);
-    color: var(--schedule-color);
 }
 
 /* 키보드 접근성 */
@@ -8632,6 +8699,80 @@ body.dark-mode .mrblue-card {
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 16px;
+    flex-shrink: 0;
+    position: relative;
+}
+
+/* 하단 저장 영역 */
+#custom-modal .mobo-work-footer {
+    position: relative;
+    flex-shrink: 0;
+    padding-top: 8px;
+}
+
+/* 작품 모달 - 스크롤 경계 그림자 */
+
+#custom-modal {
+    --work-scroll-shadow: rgba(0, 0, 0, 0.08);
+}
+
+/* 상하단 그림자 공통 */
+#custom-modal .mobo-work-header::after,
+#custom-modal .mobo-work-footer::before {
+    content: '';
+
+    position: absolute;
+    left: 0;
+    right: 0;
+
+    height: 12px;
+    opacity: 0;
+
+    pointer-events: none;
+    z-index: 2;
+
+    transition: opacity 0.18s ease;
+}
+
+/* 상단 그림자 */
+#custom-modal .mobo-work-header::after {
+    top: calc(100% + 16px);
+
+    background: linear-gradient(to bottom,
+            var(--work-scroll-shadow),
+            transparent);
+}
+
+/* 하단 그림자 */
+#custom-modal .mobo-work-footer::before {
+    bottom: 100%;
+
+    background: linear-gradient(to top,
+            var(--work-scroll-shadow),
+            transparent);
+}
+
+/* 위쪽에 스크롤할 내용이 있을 때 */
+#custom-modal.can-scroll-up .mobo-work-header::after {
+    opacity: 1;
+}
+
+/* 아래쪽에 스크롤할 내용이 있을 때 */
+#custom-modal.can-scroll-down .mobo-work-footer::before {
+    opacity: 1;
+}
+
+/* 다크모드 그림자 */
+body.dark-mode #custom-modal {
+    --work-scroll-shadow: rgba(0, 0, 0, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    #custom-modal .mobo-work-header::after,
+    #custom-modal .mobo-work-footer::before {
+        transition: none;
+    }
 }
 
 #custom-modal #modal-title-label {
