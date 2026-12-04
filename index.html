@@ -567,14 +567,23 @@
                     <div id="mobo-work-fields">
 
                         <!-- 🌟 단일/일괄 스위치 버튼 -->
-                        <div id="add-mode-toggle-container"
-                            style="display: flex; gap: 10px; margin-bottom: 16px; background: #f1f3f5; padding: 4px; border-radius: 8px;">
-                            <button id="btn-mode-single" onclick="setAddMode('single')"
-                                style="flex: 1; padding: 8px; border: none; background: #fff; border-radius: 6px; font-weight: normal; color: #333; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer;">단일
-                                추가</button>
-                            <button id="btn-mode-batch" onclick="setAddMode('batch')"
-                                style="flex: 1; padding: 8px; border: none; background: transparent; border-radius: 6px; font-weight: normal; color: #888; cursor: pointer;">요일별
-                                일괄 추가</button>
+                        <!-- 단일/일괄 추가 탭 -->
+                        <div id="add-mode-toggle-container">
+
+                            <button type="button" id="btn-mode-single" aria-pressed="true"
+                                onclick="setAddMode('single', true)">
+
+                                단일 추가
+
+                            </button>
+
+                            <button type="button" id="btn-mode-batch" aria-pressed="false"
+                                onclick="setAddMode('batch', true)">
+
+                                요일별 일괄 추가
+
+                            </button>
+
                         </div>
 
                         <!-- 🌟 [최종 진화] 요일별 일괄 추가 해시태그 바둑판! -->

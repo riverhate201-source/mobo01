@@ -457,8 +457,92 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// 작품 추가 모드 전환 애니메이션
+let moboWorkModeAnimation = null;
+
+function moboRefreshWorkLayout() {
+    document.getElementById('mobo-work-scroll')
+        ?.dispatchEvent(new Event('mobo-work-layout'));
+}
+
+function moboCancelWorkModeMotion() {
+
+    moboWorkModeAnimation?.cancel();
+    moboWorkModeAnimation = null;
+
+    document.getElementById('custom-modal')
+        ?.classList.remove('is-mode-switching');
+}
+
+function moboAnimateWorkMode(panel, startHeight) {
+
+    if (!panel || startHeight <= 0) return;
+
+    const endHeight =
+        panel.getBoundingClientRect().height;
+
+    if (
+        Math.abs(startHeight - endHeight) < 1 ||
+        typeof panel.animate !== 'function' ||
+        window.matchMedia(
+            '(prefers-reduced-motion: reduce)'
+        ).matches
+    ) return;
+
+    const modal =
+        document.getElementById('custom-modal');
+
+    modal.classList.add('is-mode-switching');
+
+    const animation = panel.animate(
+        [
+            { height: `${startHeight}px` },
+            { height: `${endHeight}px` }
+        ],
+        {
+            duration: 280,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            fill: 'both'
+        }
+    );
+
+    moboWorkModeAnimation = animation;
+
+    animation.onfinish = () => {
+
+        if (moboWorkModeAnimation !== animation) return;
+
+        animation.cancel();
+        moboWorkModeAnimation = null;
+
+        modal.classList.remove('is-mode-switching');
+
+        moboRefreshWorkLayout();
+    };
+}
+
 // 🎛️ 모달창 단일/일괄 스위치 변신 함수!
-function setAddMode(mode) {
+function setAddMode(mode, animate = false) {
+
+    const panel = document.querySelector(
+        '#custom-modal > .modal-content'
+    );
+
+    const currentMode =
+        document.getElementById('btn-mode-batch')
+            ?.getAttribute('aria-pressed') === 'true'
+            ? 'batch'
+            : 'single';
+
+    const shouldAnimate =
+        animate && currentMode !== mode;
+
+    const startHeight = shouldAnimate
+        ? panel?.getBoundingClientRect().height || 0
+        : 0;
+
+    moboCancelWorkModeMotion();
+
     moboCloseDeductHelp();
     moboSetCoverMenu(false);
     moboCloseCycleMenu();
@@ -523,9 +607,6 @@ function setAddMode(mode) {
     const currentPltName = pltNames[currentPlatform] || '';
 
     if (mode === 'single') {
-        // 단일 추가 버튼 불 켜기
-        btnSingle.style.background = '#fff'; btnSingle.style.color = '#333'; btnSingle.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
-        btnBatch.style.background = 'transparent'; btnBatch.style.color = '#888'; btnBatch.style.boxShadow = 'none';
 
         sectionSingle1.style.display = 'block';
         sectionSingle2.style.display = 'block';
@@ -542,9 +623,7 @@ function setAddMode(mode) {
         modalTitle.textContent = "작품 추가";
 
     } else {
-        // 일괄 추가 버튼 불 켜기
-        btnBatch.style.background = '#fff'; btnBatch.style.color = '#333'; btnBatch.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
-        btnSingle.style.background = 'transparent'; btnSingle.style.color = '#888'; btnSingle.style.boxShadow = 'none';
+
 
         sectionSingle1.style.display = 'none';
         sectionSingle2.style.display = 'none';
@@ -558,6 +637,18 @@ function setAddMode(mode) {
 
         // 🌟 [핵심] 일괄 추가 탭일 때는 제목 옆에 (플랫폼) 이름 딱 박아주기!
         modalTitle.textContent = `작품 추가 (${currentPltName})`;
+    }
+    if (shouldAnimate) {
+        const scroll =
+            document.getElementById('mobo-work-scroll');
+
+        if (scroll) scroll.scrollTop = 0;
+    }
+
+    moboRefreshWorkLayout();
+
+    if (shouldAnimate) {
+        moboAnimateWorkMode(panel, startHeight);
     }
 }
 
@@ -8687,6 +8778,82 @@ let moboBiweeklyGuideShown = false;
 let moboBiweeklyGuideTimer = null;
 let moboBiweeklyGuideDelay = null;
 
+// 작은 안내 메시지 공통 닫힘 모션
+const moboNoticeAnimations = new WeakMap();
+
+function moboOpenMiniNotice(element) {
+
+    if (!element) return;
+
+    moboNoticeAnimations.get(element)?.cancel();
+    moboNoticeAnimations.delete(element);
+
+    element.classList.remove('is-notice-closing');
+    element.removeAttribute('aria-hidden');
+
+    element.hidden = false;
+}
+
+function moboHideMiniNotice(element) {
+
+    if (!element || element.hidden) return;
+
+    if (moboNoticeAnimations.has(element)) return;
+
+    const reduceMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+    ).matches;
+
+    if (
+        reduceMotion ||
+        !element.getClientRects().length ||
+        typeof element.animate !== 'function'
+    ) {
+        element.hidden = true;
+        return;
+    }
+
+    const current = getComputedStyle(element);
+
+    element.classList.add('is-notice-closing');
+    element.setAttribute('aria-hidden', 'true');
+
+    const animation = element.animate(
+        [
+            {
+                opacity: Number(current.opacity),
+                transform: current.transform
+            },
+            {
+                opacity: 0,
+                transform: 'scale(0.96)'
+            }
+        ],
+        {
+            duration: 180,
+            easing: 'ease-in',
+            fill: 'both'
+        }
+    );
+
+    moboNoticeAnimations.set(element, animation);
+
+    animation.onfinish = () => {
+
+        if (
+            moboNoticeAnimations.get(element)
+            !== animation
+        ) return;
+
+        element.hidden = true;
+
+        animation.cancel();
+
+        element.classList.remove('is-notice-closing');
+
+        moboNoticeAnimations.delete(element);
+    };
+}
 
 // 안내 숨기기
 function moboHideBiweeklyGuide() {
@@ -8699,7 +8866,7 @@ function moboHideBiweeklyGuide() {
     const guide =
         document.getElementById('mobo-biweekly-guide');
 
-    if (guide) guide.hidden = true;
+    moboHideMiniNotice(guide);
 }
 
 
@@ -8761,7 +8928,7 @@ function moboShowBiweeklyGuide() {
             modal.appendChild(guide);
         }
 
-        guide.hidden = false;
+        moboOpenMiniNotice(guide);
 
         const rect = input.getBoundingClientRect();
         const viewport = window.visualViewport;
@@ -10602,6 +10769,7 @@ function moboDiscardWorkDraft() {
 }
 
 function closeAddModal() {
+    moboCancelWorkModeMotion();
     moboWorkDraftBaseline = null;
 
     const discardDialog = document.getElementById(
@@ -10701,7 +10869,7 @@ function moboCloseDeductHelp() {
     const button =
         document.getElementById('mobo-deduct-help-btn');
 
-    if (bubble) bubble.hidden = true;
+    moboHideMiniNotice(bubble);
 
     button?.setAttribute('aria-expanded', 'false');
 }
@@ -10724,7 +10892,11 @@ function moboToggleDeductHelp() {
     let bubble =
         document.getElementById('mobo-deduct-help-bubble');
 
-    if (bubble && !bubble.hidden) {
+    if (
+        bubble &&
+        !bubble.hidden &&
+        !bubble.classList.contains('is-notice-closing')
+    ) {
         moboCloseDeductHelp();
         return;
     }
@@ -10812,7 +10984,7 @@ function moboToggleDeductHelp() {
 
     const useSide = availableLeft >= 150;
 
-    bubble.hidden = false;
+    moboOpenMiniNotice(bubble);
 
     bubble.classList.toggle('is-side', useSide);
     bubble.classList.remove('is-above', 'is-below');
@@ -10932,7 +11104,7 @@ function moboCloseReturnHelp() {
     const button =
         document.getElementById('mobo-return-help-btn');
 
-    if (bubble) bubble.hidden = true;
+    moboHideMiniNotice(bubble);
 
     if (button) {
         button.setAttribute('aria-expanded', 'false');
@@ -10955,7 +11127,11 @@ function moboToggleReturnHelp() {
         document.getElementById('mobo-return-help-bubble');
 
     // 이미 열려 있다면 닫기
-    if (bubble && !bubble.hidden) {
+    if (
+        bubble &&
+        !bubble.hidden &&
+        !bubble.classList.contains('is-notice-closing')
+    ) {
         moboCloseReturnHelp();
         return;
     }
@@ -11018,7 +11194,7 @@ function moboToggleReturnHelp() {
         }
     }
 
-    bubble.hidden = false;
+    moboOpenMiniNotice(bubble);
 
     const rect = button.getBoundingClientRect();
     const viewport = window.visualViewport;
@@ -17325,6 +17501,7 @@ function moboInitWorkScroll() {
             wasVisible = false;
 
             modal.classList.remove(
+                'has-work-scroll',
                 'can-scroll-up',
                 'can-scroll-down'
             );
@@ -17332,13 +17509,33 @@ function moboInitWorkScroll() {
             return;
         }
 
-        // 모달을 처음 열 때 스크롤 초기화
+        // 모달 높이가 변하는 도중에는 재계산하지 않음
+        if (modal.classList.contains('is-mode-switching')) {
+            return;
+        }
+
         if (!wasVisible) {
             scroll.scrollTop = 0;
         }
 
         wasVisible = true;
 
+        // 스크롤 전용 여백을 제외한 실제 공간 계산
+        const extraPadding =
+            modal.classList.contains('has-work-scroll')
+                ? 20
+                : 0;
+
+        const needsScroll =
+            fields.getBoundingClientRect().height >
+            scroll.clientHeight + extraPadding + 2;
+
+        modal.classList.toggle(
+            'has-work-scroll',
+            needsScroll
+        );
+
+        // 여백 변경 후 스크롤 상태 확인
         const remaining =
             scroll.scrollHeight -
             scroll.clientHeight -
@@ -17346,20 +17543,24 @@ function moboInitWorkScroll() {
 
         modal.classList.toggle(
             'can-scroll-up',
-            scroll.scrollTop > 1
+            needsScroll && scroll.scrollTop > 1
         );
 
         modal.classList.toggle(
             'can-scroll-down',
-            remaining > 1
+            needsScroll && remaining > 1
         );
-
     }
 
     scroll.addEventListener(
         'scroll',
         updateScrollState,
         { passive: true }
+    );
+
+    scroll.addEventListener(
+        'mobo-work-layout',
+        updateScrollState
     );
 
     const observer = new ResizeObserver(

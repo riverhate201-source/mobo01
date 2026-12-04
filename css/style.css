@@ -7325,85 +7325,6 @@ body.dark-mode #mobo-schedule-card #mobo-schedule-toggle {
 }
 
 /* =========================================
-   격주 연재 · 기준일 선택 미니 안내
-========================================= */
-
-#mobo-biweekly-guide {
-    position: fixed;
-    z-index: 10;
-
-    width: max-content;
-    max-width: calc(100vw - 28px);
-
-    padding: 9px 13px;
-    border: 1px solid var(--schedule-border, #c2c1d8);
-    border-radius: 12px;
-
-    background: var(--schedule-bg, #eeedf5);
-    color: var(--schedule-color, #686c9d);
-
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.5;
-    text-align: center;
-    word-break: keep-all;
-
-    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.12);
-
-    pointer-events: none;
-
-    animation: moboBiweeklyGuideIn 0.2s ease-out;
-}
-
-/* 위쪽을 가리키는 말풍선 화살표 */
-#mobo-biweekly-guide::before {
-    content: "";
-    position: absolute;
-
-    top: -6px;
-    left: var(--guide-arrow-left, 50%);
-
-    width: 10px;
-    height: 10px;
-
-    background: var(--schedule-bg, #eeedf5);
-
-    border-top: 1px solid var(--schedule-border, #c2c1d8);
-    border-left: 1px solid var(--schedule-border, #c2c1d8);
-
-    transform: translateX(-50%) rotate(45deg);
-}
-
-#mobo-biweekly-guide[hidden] {
-    display: none !important;
-}
-
-/* 부드럽게 나타나기 */
-@keyframes moboBiweeklyGuideIn {
-    from {
-        opacity: 0;
-        transform: translateY(-4px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* 다크모드 */
-body.dark-mode #mobo-biweekly-guide {
-    color: var(--work-text, #efeff1);
-    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.3);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    #mobo-biweekly-guide {
-        animation: none;
-    }
-}
-
-/* =========================================
    작품 추가·수정 및 관리 모달 디자인 통일
 ========================================= */
 
@@ -7510,25 +7431,115 @@ body.dark-mode #custom-modal #mobo-schedule-card:has(#mobo-schedule-toggle[aria-
     border-color: var(--schedule-border);
 }
 
-/* 유형 선택 버튼 바탕 */
-body.dark-mode #custom-modal #mobo-schedule-types,
-body.dark-mode #custom-modal #add-mode-toggle-container {
-    background: var(--work-inset) !important;
+/* 다크모드 - 연재 유형 탭 */
+body.dark-mode #custom-modal #mobo-schedule-types {
+    background: var(--work-inset);
 }
 
-/* 선택되지 않은 버튼 */
-body.dark-mode #custom-modal #mobo-schedule-types button:not(.active),
-body.dark-mode #custom-modal #add-mode-toggle-container button[aria-pressed="false"] {
+body.dark-mode #custom-modal #mobo-schedule-types button:not(.active) {
     color: var(--work-muted) !important;
     background: transparent !important;
     box-shadow: none !important;
 }
 
-/* 선택된 단일·일괄 추가 버튼 */
+/* =========================================
+   작품 추가 - 단일·일괄 슬라이딩 탭
+========================================= */
+
+#custom-modal #add-mode-toggle-container {
+    position: relative;
+    isolation: isolate;
+
+    display: flex;
+    gap: 10px;
+    padding: 4px;
+    margin-bottom: 16px;
+
+    background: #f1f3f5;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* 이동하는 선택 배경 */
+#custom-modal #add-mode-toggle-container::before {
+    content: '';
+    position: absolute;
+
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+
+    width: calc((100% - 18px) / 2);
+    border-radius: 6px;
+
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+
+    transform: translateX(0);
+    transition: transform 0.26s cubic-bezier(0.25, 0.8, 0.25, 1);
+
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* 일괄 추가 선택 시 오른쪽으로 이동 */
+#custom-modal #add-mode-toggle-container:has(#btn-mode-batch[aria-pressed="true"])::before {
+    transform: translateX(calc(100% + 10px));
+}
+
+/* 기본 탭 버튼 */
+#custom-modal #add-mode-toggle-container button {
+    position: relative;
+    z-index: 1;
+
+    flex: 1;
+    min-width: 0;
+
+    margin: 0;
+    padding: 8px;
+
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+
+    font-weight: normal;
+    color: #888;
+
+    cursor: pointer;
+    transition: color 0.18s ease;
+}
+
+/* 선택된 탭 */
+#custom-modal #add-mode-toggle-container button[aria-pressed="true"] {
+    color: #333;
+}
+
+/* 다크모드 */
+body.dark-mode #custom-modal #add-mode-toggle-container {
+    background: var(--work-field);
+}
+
+body.dark-mode #custom-modal #add-mode-toggle-container::before {
+    background: var(--mobo-btn-bg);
+    box-shadow: none;
+}
+
+body.dark-mode #custom-modal #add-mode-toggle-container button {
+    color: var(--work-muted);
+}
+
 body.dark-mode #custom-modal #add-mode-toggle-container button[aria-pressed="true"] {
-    background: var(--work-field) !important;
-    color: var(--work-text) !important;
-    box-shadow: none !important;
+    color: var(--work-text);
+}
+
+/* 모션 최소화 */
+@media (prefers-reduced-motion: reduce) {
+
+    #custom-modal #add-mode-toggle-container::before,
+    #custom-modal #add-mode-toggle-container button {
+        transition: none;
+    }
 }
 
 /* 선택되지 않은 일반 요일 */
@@ -7556,15 +7567,6 @@ body.dark-mode #custom-modal #mobo-schedule-done:disabled {
 /* =========================================
    구매 화수 차감 및 사진 선택
 ========================================= */
-
-/* 흰색으로 남아 있던 차감 체크 영역 */
-body.dark-mode #custom-modal #add-deduct-label {
-    color: var(--work-text);
-}
-
-body.dark-mode #custom-modal #add-deduct-label>span {
-    color: var(--work-text) !important;
-}
 
 body.dark-mode #custom-modal #add-deduct-chk,
 body.dark-mode #custom-modal #mobo-return-2200 {
@@ -8078,6 +8080,13 @@ body.dark-mode #mobo-return-help-bubble {
     #mobo-return-help-bubble {
         animation: none;
     }
+}
+
+/* 닫히는 중인 안내 메시지 */
+#mobo-biweekly-guide.is-notice-closing,
+#mobo-deduct-help-bubble.is-notice-closing,
+#mobo-return-help-bubble.is-notice-closing {
+    pointer-events: none;
 }
 
 /* =========================================
@@ -8707,25 +8716,35 @@ body.dark-mode .mrblue-card {
 #custom-modal .mobo-work-footer {
     position: relative;
     flex-shrink: 0;
-    padding-top: 8px;
+
+    margin: 0 -20px -20px;
+    padding: 0 20px 20px;
+}
+
+/* 내부 스크롤이 필요한 경우에만 여백 및 배경 적용 */
+#custom-modal.has-work-scroll .mobo-work-footer {
+    padding-top: 20px;
+    background: var(--work-panel, #fff);
+}
+
+/* 내부 스크롤이 필요한 경우에만 여백 추가 */
+#custom-modal.has-work-scroll .mobo-work-footer {
+    padding-top: 20px;
 }
 
 /* 작품 모달 - 스크롤 경계 그림자 */
 
 #custom-modal {
-    --work-scroll-shadow: rgba(0, 0, 0, 0.08);
+    --work-scroll-shadow: rgba(0, 0, 0, 0.07);
 }
 
 /* 상하단 그림자 공통 */
 #custom-modal .mobo-work-header::after,
 #custom-modal .mobo-work-footer::before {
     content: '';
-
     position: absolute;
-    left: 0;
-    right: 0;
 
-    height: 12px;
+    height: 18px;
     opacity: 0;
 
     pointer-events: none;
@@ -8736,6 +8755,8 @@ body.dark-mode .mrblue-card {
 
 /* 상단 그림자 */
 #custom-modal .mobo-work-header::after {
+    left: -20px;
+    right: -20px;
     top: calc(100% + 16px);
 
     background: linear-gradient(to bottom,
@@ -8745,6 +8766,8 @@ body.dark-mode .mrblue-card {
 
 /* 하단 그림자 */
 #custom-modal .mobo-work-footer::before {
+    left: 0;
+    right: 0;
     bottom: 100%;
 
     background: linear-gradient(to top,
@@ -8752,19 +8775,17 @@ body.dark-mode .mrblue-card {
             transparent);
 }
 
-/* 위쪽에 스크롤할 내용이 있을 때 */
-#custom-modal.can-scroll-up .mobo-work-header::after {
+/* 스크롤 위치에 따른 그림자 표시 */
+/* 실제 스크롤이 필요한 경우에만 그림자 표시 */
+#custom-modal.has-work-scroll.can-scroll-up .mobo-work-header::after,
+
+#custom-modal.has-work-scroll.can-scroll-down .mobo-work-footer::before {
     opacity: 1;
 }
 
-/* 아래쪽에 스크롤할 내용이 있을 때 */
-#custom-modal.can-scroll-down .mobo-work-footer::before {
-    opacity: 1;
-}
-
-/* 다크모드 그림자 */
+/* 다크모드 */
 body.dark-mode #custom-modal {
-    --work-scroll-shadow: rgba(0, 0, 0, 0.28);
+    --work-scroll-shadow: rgba(0, 0, 0, 0.16);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -9489,25 +9510,6 @@ body.dark-mode #custom-modal .mobo-number-card {
 }
 
 
-/* =========================================
-   작품 모달 - 지갑 차감 체크박스
-========================================= */
-
-#custom-modal #add-deduct-label {
-    align-items: center;
-
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-
-    padding: 6px 2px !important;
-    margin-top: 4px !important;
-    margin-bottom: 4px !important;
-
-    min-height: 32px;
-    box-sizing: border-box;
-}
-
 /* 닫힐 때 아이콘이 표지 뒤로 가려지도록 처리 */
 #mobo-cover-actions.is-closing #mobo-cover-focus {
     z-index: 2;
@@ -9637,7 +9639,6 @@ body.dark-mode .modal-btns>.cancel-btn {
     margin-bottom: 8px;
 }
 
-
 /* 체크박스 및 설명 문구 */
 #custom-modal #add-deduct-label {
     display: flex;
@@ -9645,19 +9646,29 @@ body.dark-mode .modal-btns>.cancel-btn {
     flex: 0 1 auto;
 
     gap: 8px;
-    width: auto !important;
+    width: auto;
+    min-height: 32px;
 
     font-size: 14px;
 
-    padding: 4px 0 !important;
-    margin: 0 !important;
+    padding: 4px 0;
+    margin: 0;
 
-    background: transparent !important;
-    border: none !important;
+    background: transparent;
+    border: none;
+    box-shadow: none;
 
     cursor: default;
 }
 
+/* 다크모드 */
+body.dark-mode #custom-modal #add-deduct-label {
+    color: var(--work-text);
+}
+
+body.dark-mode #custom-modal #add-deduct-label>span {
+    color: #eee;
+}
 
 #custom-modal #add-deduct-chk {
     appearance: none;
@@ -9870,11 +9881,6 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
     transform-origin: var(--deduct-arrow-left) top;
 }
 
-
-/* 다크모드 */
-body.dark-mode #custom-modal #add-deduct-label span {
-    color: #eee !important;
-}
 
 
 
