@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>모보 사용 가이드 · 모보</title>
+    <link rel="stylesheet" href="./css/reset.css">
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/mobo-onboarding.css">
+    <link rel="stylesheet" href="./css/guide.css">
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+
+<body class="mobo-guide">
+    <header class="header mobo-guide-header">
+        <a class="mobo-guide-back" href="./index.html" aria-label="모보 홈으로 돌아가기">
+            <i data-lucide="arrow-left" aria-hidden="true"></i>
+        </a>
+
+        <h1 class="platform-header">
+            <a href="./guide.html">모보 사용 가이드</a>
+        </h1>
+    </header>
+
+    <main class="webtoon-container">
+
+        <div class="topics">
+            <details name="mobo-guide">
+                <summary>매주 · 10일 · 격주 연재 등록하기<i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                <p>‘+ 추가 → 연재 일정’을 열어주세요. 매주 연재는 요일을 여러 개 고를 수 있어요. 10일 연재는 첫 날짜에 3일을 입력하면 매달 3일·13일·23일을 추천해요. 격주 연재는
+                    최근 실제로 연재한 날을 선택해 주세요.</p>
+            </details>
+            <details name="mobo-guide">
+                <summary>정기 휴재와 복귀 일정 설정하기<i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                <p>연재 중인 작품에서 ‘정기 휴재 설정’을 열어주세요. 네 번 연재하고 한 번 쉬면 ‘4연 1휴’를 고르면 돼요. 장기 휴재에 들어간 작품은 상태를 ‘휴재’로 바꾸고 복귀 일정을
+                    입력해 주세요.</p>
+            </details>
+            <details name="mobo-guide">
+                <summary>차감하기와 누적 담기<i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                <p>지갑에서 바로 차감하려면 ‘차감하고 기록하기’를 눌러주세요. 여러 작품을 보는 데 필요한 금액을 먼저 합산하려면 각 작품의 금액을 ‘+ 누적 담기’로 모아보세요.</p>
+            </details>
+            <details name="mobo-guide">
+                <summary>기기 변경 전 백업하고 복구하기<i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                <p>기존 기기의 ‘기록 및 도움말 → 백업’에서 받은 .txt 파일을 새 기기로 옮겨주세요. 새 기기에서 ‘복구’를 누르고 파일을 고르면 작품과 지갑이 백업한 시점으로 돌아가요. 현재
+                    기록도 보관하려면 복구 전에 먼저 백업해 주세요.</p>
+            </details>
+        </div>
+
+        <a class="save-btn tutorial" href="./index.html?moboTour=1&amp;from=guide">
+            <i data-lucide="book-open" aria-hidden="true"></i>
+            <span id="tour-label">기본 튜토리얼 보기</span>
+        </a>
+    </main>
+
+    <script>
+        const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+
+        function syncGuide() {
+            let theme, progress;
+            try {
+                theme = localStorage.getItem('theme');
+                progress = JSON.parse(localStorage.getItem('moboTourProgressV1'));
+            } catch { }
+            const dark = theme === 'dark' || (theme !== 'light' && systemTheme.matches);
+            document.body.classList.toggle('dark-mode', dark);
+            document.getElementById('tour-label').textContent =
+                progress?.version === 1 && typeof progress.phase === 'string'
+                    ? '기본 튜토리얼 이어하기' : '기본 튜토리얼 보기';
+        }
+
+        syncGuide();
+        systemTheme.addEventListener('change', syncGuide);
+        window.addEventListener('pageshow', syncGuide);
+        window.addEventListener('storage', syncGuide);
+        document.addEventListener('DOMContentLoaded', () => window.lucide?.createIcons());
+
+        if (!('name' in document.createElement('details'))) {
+            const topics = document.querySelectorAll('.topics details');
+            for (const topic of topics) {
+                topic.querySelector('summary').addEventListener('click', () => {
+                    if (topic.open) return;
+                    for (const other of topics) {
+                        if (other !== topic) other.open = false;
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+
+</html>

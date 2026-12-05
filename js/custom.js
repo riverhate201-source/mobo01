@@ -395,6 +395,9 @@ window.onload = function () {
         if (currentWebtoonDay === lastCheckedWebtoonDay) return;
 
         lastCheckedWebtoonDay = currentWebtoonDay;
+        askForDeduction({ weeklyOnly: true });
+
+
 
         // 다음 격주 연재일 갱신
         autoUpdatePastBiweeklyDates();
@@ -457,6 +460,45 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// =========================================
+// MOBO · 공통 애니메이션 설정
+// =========================================
+
+const MOBO_MOTION = {
+    coverClose: {
+        duration: 240
+    },
+    layout: {
+        duration: 280,
+        easing: 'cubic-bezier(0.4, 0, 0.2, 1)'
+    },
+
+    fade: {
+        duration: 220,
+        easing: 'ease-out'
+    },
+
+    notice: {
+        duration: 180,
+        easing: 'ease-in'
+    }
+};
+
+// 시스템 모션 최소화 설정 확인
+function moboPrefersReducedMotion() {
+    return window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+    ).matches;
+}
+
+// 애니메이션 실행 가능 여부
+function moboCanAnimate(element) {
+    return (
+        typeof element?.animate === 'function' &&
+        !moboPrefersReducedMotion()
+    );
+}
+
 // 작품 추가 모드 전환 애니메이션
 let moboWorkModeAnimation = null;
 
@@ -483,10 +525,7 @@ function moboAnimateWorkMode(panel, startHeight) {
 
     if (
         Math.abs(startHeight - endHeight) < 1 ||
-        typeof panel.animate !== 'function' ||
-        window.matchMedia(
-            '(prefers-reduced-motion: reduce)'
-        ).matches
+        !moboCanAnimate(panel)
     ) return;
 
     const modal =
@@ -500,8 +539,7 @@ function moboAnimateWorkMode(panel, startHeight) {
             { height: `${endHeight}px` }
         ],
         {
-            duration: 280,
-            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            ...MOBO_MOTION.layout,
             fill: 'both'
         }
     );
@@ -523,6 +561,9 @@ function moboAnimateWorkMode(panel, startHeight) {
 
 // 🎛️ 모달창 단일/일괄 스위치 변신 함수!
 function setAddMode(mode, animate = false) {
+
+    const scheduleTip = document.getElementById('mobo-work-schedule-tip');
+    if (scheduleTip) scheduleTip.hidden = true;
 
     const panel = document.querySelector(
         '#custom-modal > .modal-content'
@@ -721,6 +762,7 @@ function checkMoboLegacySettlementOnce() {
 
 
 function checkMoboReturnVisit() {
+    if (window.moboDeferTourPopup?.(checkMoboReturnVisit)) return;
     const now = Date.now();
 
     // 이전 접속 시각 가져오기
@@ -1153,6 +1195,7 @@ function skipMoboPastDeductions() {
 let attendWarningShownThisPage = false;
 
 function checkAndShowAttendPopup() {
+    if (window.moboDeferTourPopup?.(checkAndShowAttendPopup)) return;
     if (attendWarningShownThisPage) return;
 
     // 20일 이상 복귀 안내가 아직 처리되지 않았다면 출석 보류
@@ -2345,7 +2388,7 @@ function moboCumRender() {
             // 모션 최소화 설정에서는 즉시 활성화
             if (
                 next &&
-                window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                moboPrefersReducedMotion()
             ) {
                 workList.classList.add('is-scroll-ready');
             }
@@ -4795,22 +4838,23 @@ function isWorkEligibleForPastDeduction(work, checkDate) {
     return !isWorkOnBreakOnDate(work, checkDate);
 }
 
-function askForDeduction() {
-
-    // 20일 이상 복귀 선택이 끝나기 전에는
-    // 밀린 정산창을 자동으로 열지 않음
+function askForDeduction({ weeklyOnly = false } = {}) {
     const pendingReturnDays = Number(
         localStorage.getItem(MOBO_RETURN_PENDING_KEY)
     );
 
-    if (pendingReturnDays >= 20) {
+    if (pendingReturnDays >= 20 || moboMainTabIsStale()) {
         return;
     }
 
     const webtoonDate = getWebtoonDate();
     const nowStr = formatDate(webtoonDate);
     let last = localStorage.getItem('lastCheckDate');
-    if (!last) { last = nowStr; localStorage.setItem('lastCheckDate', nowStr); }
+
+    if (!last && !weeklyOnly) {
+        last = nowStr;
+        localStorage.setItem('lastCheckDate', nowStr);
+    }
 
     const dayOfWeek = webtoonDate.getDay(); const mondayDate = new Date(webtoonDate); mondayDate.setDate(webtoonDate.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
     const weekStr = formatDate(mondayDate);
@@ -4920,6 +4964,13 @@ function askForDeduction() {
 
         }
     }
+
+    if (weeklyOnly) {
+        updateWeeklyStatUI();
+        return;
+    }
+
+    if (window.moboDeferTourPopup?.(askForDeduction)) return;
 
     if (last < nowStr) {
         let checkParts = last.split('-'); let check = new Date(checkParts[0], checkParts[1] - 1, checkParts[2]);
@@ -7128,6 +7179,162 @@ navigator.serviceWorker?.addEventListener(
     }
 );
 
+function moboIsSeriesTab(tab) {
+    return tab === '10일 연재' || tab === '격주 연재';
+}
+
+function moboIsManagementTab(tab) {
+    return moboIsSeriesTab(tab) || tab === '휴재' || tab === '완결';
+}
+
+// 격주 기준일에는 연도가 없으므로 앱 기준일에서 가장 가까운 연도로 해석한다.
+function moboNextSeriesDate(work, tab, platform, today) {
+    const cycle = work.cycle || '';
+    if (tab === '격주 연재') {
+        const parts = cycle.match(/격주 연재\s*\((\d{1,2})\/(\d{1,2})\)/);
+        if (!parts) return Infinity;
+
+        const month = Number(parts[1]) - 1;
+        const day = Number(parts[2]);
+        const year = today.getFullYear();
+        let nearest = null;
+        for (const y of [year, year - 1, year + 1]) {
+            const date = new Date(y, month, day);
+            if (date.getMonth() !== month || date.getDate() !== day) continue;
+            if (!nearest || Math.abs(date - today) < Math.abs(nearest - today)) nearest = date;
+        }
+        if (!nearest) return Infinity;
+        while (nearest < today) nearest.setDate(nearest.getDate() + 14);
+        return nearest.getTime();
+    }
+
+    const schedule = cycle.match(/10일 연재\s*\([^)]*\)/)?.[0];
+    if (!schedule) return Infinity;
+    const date = new Date(today);
+    // 휴재 주차와 겹치는 일정은 건너뛰고, 봄툰·월말 판정은 기존 함수를 쓴다.
+    for (let offset = 0; offset <= 366; offset++) {
+        if (isDateMatch(schedule, date, platform) && !isWorkOnBreakOnDate(work, date)) {
+            return date.getTime();
+        }
+        date.setDate(date.getDate() + 1);
+    }
+    return Infinity;
+}
+
+function moboGetManagementWorks(platform, tab, appDate) {
+    const today = new Date(appDate);
+    today.setHours(0, 0, 0, 0);
+    const works = [];
+    const byId = new Map();
+
+    const platformWorks = state[platform];
+    const dayKeys = Object.keys(platformWorks);
+    // 여러 요일에 같은 작품이 있을 때는 전용 탭의 원본을 우선한다.
+    if (moboIsSeriesTab(tab) && platformWorks[tab]) {
+        dayKeys.splice(dayKeys.indexOf(tab), 1);
+        dayKeys.unshift(tab);
+    }
+    for (const day of dayKeys) {
+        platformWorks[day].forEach((work, index) => {
+            if (moboIsSeriesTab(tab) && day !== tab && !work.cycle?.includes(tab)) return;
+            if (tab === '완결' && work.status !== '완결') return;
+            if (tab === '휴재' && (work.status === '완결' || !isWorkOnBreak(work))) return;
+            if (work.id && byId.has(work.id)) return;
+
+            const row = { ...work, origDay: day, origIdx: index };
+            if (work.id) byId.set(work.id, row);
+            works.push(row);
+        });
+    }
+
+    if (!moboIsSeriesTab(tab)) {
+        // 한 작품이 여러 요일에 등록되어 있으면 카드에 원래 요일을 모두 표시한다.
+        const weekdays = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
+        for (const row of works) row.moboGroupedDays = [];
+        for (const day of weekdays) {
+            const ids = new Set((state[platform][day] || []).map(work => work.id));
+            for (const id of ids) byId.get(id)?.moboGroupedDays.push(day);
+        }
+        for (const row of works) {
+            if (!row.id && weekdays.includes(row.origDay)) row.moboGroupedDays.push(row.origDay);
+        }
+        return works;
+    }
+
+    for (const row of works) {
+        row.nextSortDate = Infinity;
+        if (row.status === '완결') {
+            row.seriesRank = 3;
+        } else if (isWorkOnBreakOnDate(row, today)) {
+            row.seriesRank = 2;
+            if (row.breakDate) {
+                const time = Date.parse(row.breakDate);
+                if (Number.isFinite(time)) row.nextSortDate = time;
+            }
+        } else {
+            row.nextSortDate = moboNextSeriesDate(row, tab, platform, today);
+            row.seriesRank = row.nextSortDate === today.getTime() ? 0 : 1;
+        }
+        row.isToday10Day = tab === '10일 연재' && row.seriesRank === 0;
+        row.isTodayBiweekly = tab === '격주 연재' && row.seriesRank === 0;
+    }
+
+    return works.sort((a, b) => {
+        if (a.seriesRank !== b.seriesRank) return a.seriesRank - b.seriesRank;
+        if (a.nextSortDate === b.nextSortDate) return 0;
+        return a.nextSortDate - b.nextSortDate;
+    });
+}
+
+// 합산 기준은 카드 정렬의 '오늘 연재' 기준과 같다.
+function moboUpdateManagementSummary(platform, tab, appDate) {
+    const section = document.getElementById(`${platform}-section`);
+    const daily = section.querySelector('.mobo-day-summary');
+    const summary = section.querySelector('.mobo-tab-summary');
+    const balance = section.querySelector('.balance-info');
+    const special = moboIsManagementTab(tab);
+
+    daily.hidden = special;
+    summary.hidden = !special;
+    balance.hidden = special;
+    section.classList.remove('no-release-today');
+
+    if (!special) return 0;
+
+    const works = moboGetManagementWorks(platform, tab, appDate);
+
+    if (!moboIsSeriesTab(tab)) {
+        summary.textContent = `${tab} ${works.length}작품`;
+        return 0;
+    }
+
+    const due = works.filter(work => work.seriesRank === 0);
+
+    if (!due.length) {
+        section.classList.add('no-release-today');
+        summary.textContent = `등록 작품 ${works.length}개 · 오늘 연재 없음`;
+        return 0;
+    }
+
+
+
+    const total = due.reduce(
+        (sum, work) => sum + (parseInt(work.coin, 10) || 0),
+        0
+    );
+    const unit = {
+        lezhin: 'C',
+        bomtoon: 'C',
+        ridi: '캐시',
+        mrblue: '머니'
+    }[platform];
+
+    summary.textContent = `오늘 연재 ${due.length}작품 · ${formatNum(total)}${unit} 필요`;
+    balance.hidden = total === 0;
+
+    return total;
+}
+
 function renderList(platform) {
     const listEl = document.getElementById(`${platform}-list`);
 
@@ -7148,136 +7355,9 @@ function renderList(platform) {
     let displayWorks = [];
     const todayObj = getWebtoonDate();
 
-    // 요일 및 10일 연재 필터링 로직
-    if (viewDay === '휴재' || viewDay === '완결') {
-
-        const groupedWorks = new Map();
-
-        const weekdays = [
-            '월요일', '화요일', '수요일',
-            '목요일', '금요일', '토요일', '일요일'
-        ];
-
-        // 동일한 작품 ID의 연재 요일 수집
-        Object.keys(state[platform]).forEach(d => {
-
-            (state[platform][d] || []).forEach(work => {
-
-                if (!work.id) return;
-
-                if (!groupedWorks.has(work.id)) {
-                    groupedWorks.set(work.id, new Set());
-                }
-
-                groupedWorks.get(work.id).add(d);
-            });
-        });
-
-        const displayedIds = new Set();
-
-        Object.keys(state[platform]).forEach(d => {
-
-            (state[platform][d] || []).forEach((work, idx) => {
-
-                const matchesStatus =
-                    work.status === viewDay ||
-                    (
-                        viewDay === '휴재' &&
-                        isWorkOnBreak(work) &&
-                        work.status !== '완결'
-                    );
-
-                if (!matchesStatus) return;
-
-                // 이미 표시한 작품은 중복 표시하지 않음
-                if (work.id && displayedIds.has(work.id)) {
-                    return;
-                }
-
-                if (work.id) {
-                    displayedIds.add(work.id);
-                }
-
-                const registeredDays = work.id
-                    ? groupedWorks.get(work.id)
-                    : new Set([d]);
-
-                displayWorks.push({
-                    ...work,
-                    origDay: d,
-                    origIdx: idx,
-
-                    moboGroupedDays: weekdays.filter(
-                        day => registeredDays.has(day)
-                    )
-                });
-            });
-        });
-    }
-
-    else if (viewDay === '격주 연재') {
-        Object.keys(state[platform]).forEach(d => {
-            (state[platform][d] || []).forEach((work, idx) => {
-                if (work.cycle && work.cycle.includes('격주 연재')) {
-                    // 🌟 [중요 누락 복구!] 전용 탭에서도 오늘 연재일인지 꼼꼼하게 날짜 계산!
-                    let isTodayRelease = false;
-                    let match = work.cycle.match(/\((.*?)\)/);
-                    if (match) {
-                        const parts = match[1].split('/');
-                        if (parts.length === 2) {
-                            const dDate = new Date(todayObj.getFullYear(), parseInt(parts[0]) - 1, parseInt(parts[1]));
-                            // 해가 바뀌었을 때 (연도 역전) 보정
-                            if (dDate.getTime() - todayObj.getTime() > 180 * 24 * 60 * 60 * 1000) {
-                                dDate.setFullYear(todayObj.getFullYear() - 1);
-                            }
-                            if (dDate.getMonth() === todayObj.getMonth() && dDate.getDate() === todayObj.getDate()) {
-                                isTodayRelease = true;
-                            }
-                        }
-                    }
-
-                    // 연재중·휴재·완결 관계없이 격주 연재 탭에 표시
-                    displayWorks.push({
-                        ...work,
-                        origDay: d,
-                        origIdx: idx,
-                        isTodayBiweekly: isTodayRelease
-                    });
-                    // 🌟 카드를 화면에 그리기 직전에 무적의 서열을 정리합니다!
-                    displayWorks.sort((a, b) => {
-                        // 1순위: 메인 탭 VIP 주인공 (10일/격주) - 단, 휴재나 완결이 아닐 때!
-                        const isVipA = (a.isToday10Day || a.isTodayBiweekly) && !isWorkOnBreak(a);
-                        const isVipB = (b.isToday10Day || b.isTodayBiweekly) && !isWorkOnBreak(b);
-                        if (isVipA && !isVipB) return -1;
-                        if (!isVipA && isVipB) return 1;
-
-                        // 2순위: 휴재 작품들 완벽 서열 정리 (가장 빠른 복귀일 -> 장기 휴재/완결)
-                        const hasDateA = a.status === '휴재' && a.breakDate && a.breakDate.trim() !== "";
-                        const hasDateB = b.status === '휴재' && b.breakDate && b.breakDate.trim() !== "";
-
-                        // 💡 둘 다 확정 복귀일이 있다면? -> 날짜가 가장 가까운(빠른) 순서대로 1등!
-                        if (hasDateA && hasDateB) {
-                            return new Date(a.breakDate) - new Date(b.breakDate);
-                        }
-
-                        // 💡 둘 중 하나만 확정 복귀일이 있다면? -> 날짜 있는 녀석을 장기휴재보다 위로 올리기!
-                        if (hasDateA && !hasDateB) return -1;
-                        if (!hasDateA && hasDateB) return 1;
-
-                        return 0; // 나머지는 기존 순서 유지 (장기휴재끼리, 완결끼리)
-                    });
-                }
-            });
-        });
-    }
-
-    else if (viewDay === '10일 연재') {
-        (state[platform]["10일 연재"] || []).forEach((work, idx) => {
-            // 🌟 [중요 누락 복구!] 10일 연재 전용 탭에서도 주인공 판독기 가동!
-            let isTodayRelease = isDateMatch(work.cycle, todayObj, platform);
-            // 🚨 VIP 이름표(isToday10Day) 부착!
-            displayWorks.push({ ...work, origDay: "10일 연재", origIdx: idx, isToday10Day: isTodayRelease });
-        });
+    // 특별 탭: 카드와 상단 요약에 같은 작품 목록을 사용한다.
+    if (moboIsManagementTab(viewDay)) {
+        displayWorks = moboGetManagementWorks(platform, viewDay, todayObj);
     }
 
     else {
@@ -7443,7 +7523,7 @@ function renderList(platform) {
         });
 
 
-    } else if (viewDay !== '전체') {
+    } else if (viewDay !== '전체' && !moboIsSeriesTab(viewDay)) {
 
         // 저장 순서는 그대로 두고 화면 표시 순서만 변경
         displayWorks.sort((a, b) => {
@@ -7505,7 +7585,7 @@ function renderList(platform) {
     if (displayWorks.length === 0) {
         listEl.innerHTML = `
         <div style="display: flex; flex-direction: column; align-items: center; text-align: center; width: 100%; padding: 30px 0;">
-            <p style="margin: 0; margin-top:5px; font-size: 11px; font-weight: bold; color: #555;">오늘은 연재 작품이 없어요!</p>
+            <p style="margin: 0; margin-top:5px; font-size: 11px; font-weight: bold; color: var(--mobo-empty-title-color, #555);">오늘은 연재 작품이 없어요!</p>
             <p style="margin: 5px 0 0 0; font-size: 11px; color: #aaa;">여유롭게 정주행은 어떠신가요?</p>
         </div>
         `;
@@ -7525,7 +7605,9 @@ function renderList(platform) {
         const hasImg = work.img && work.img !== "";
         let statusBadge = "";
         const hasReturnedForView = hasWorkReturnedForViewedDay(work, viewDay);
-        let isBreak = isWorkOnBreakForViewedDay(work, viewDay);
+        const isBreak = moboIsSeriesTab(viewDay)
+            ? work.seriesRank >= 2
+            : isWorkOnBreakForViewedDay(work, viewDay);
 
         // 🌟 1. 상태 뱃지 (휴재/완결) - 날짜 중복 제거하고 깔끔하게 텍스트만!
         if (work.status === '휴재' && !hasReturnedForView) {
@@ -7668,18 +7750,12 @@ function renderList(platform) {
 
         // 🌟 오늘이 10일 연재일이거나 OR 격주 연재일인 경우 하이라이트 테두리!
 
-        if (
-            work.status === '연재중' &&
-            !isWorkOnBreak(work) &&
-            (
-                work.isToday10Day ||
-                work.isTodayBiweekly ||
-                (
-                    viewDay === '10일 연재' &&
-                    isDateMatch(work.cycle, todayObj)
-                )
-            )
-        ) {
+        const highlightToday = moboIsSeriesTab(viewDay)
+            ? work.seriesRank === 0
+            : work.status === '연재중' && !isWorkOnBreak(work) &&
+            (work.isToday10Day || work.isTodayBiweekly);
+
+        if (highlightToday) {
 
             const isDark = document.body.classList.contains('dark-mode');
             let borderColor = '';
@@ -7881,26 +7957,23 @@ function refreshBalance() {
     let lT = 0, bT = 0, rT = 0, mT = 0; let lCount = 0, bCount = 0, rCount = 0, mCount = 0;
     const todayObj = getWebtoonDate();
 
-    if (viewDay !== '휴재' && viewDay !== '완결' && viewDay !== '격주 연재') {
-        const lezhinWorks = state.lezhin[viewDay] || []; const bomtoonWorks = state.bomtoon[viewDay] || [];
-        const ridiWorks = state.ridi[viewDay] || []; const mrblueWorks = state.mrblue[viewDay] || [];
-        lCount = lezhinWorks.length; bCount = bomtoonWorks.length; rCount = ridiWorks.length; mCount = mrblueWorks.length;
+    const platforms = ['lezhin', 'bomtoon', 'ridi', 'mrblue'];
+    const managementTotals = platforms.map(platform =>
+        moboUpdateManagementSummary(platform, viewDay, todayObj)
+    );
 
-        if (viewDay === '10일 연재') {
-            lT = lezhinWorks.filter(w => !isWorkOnBreak(w) && isDateMatch(w.cycle, todayObj, 'lezhin')).reduce((s, i) => s + (parseInt(i.coin) || 0), 0);
-            bT = bomtoonWorks.filter(w => !isWorkOnBreak(w) && isDateMatch(w.cycle, todayObj, 'bomtoon')).reduce((s, i) => s + (parseInt(i.coin) || 0), 0);
-            rT = ridiWorks.filter(w => !isWorkOnBreak(w) && isDateMatch(w.cycle, todayObj, 'ridi')).reduce((s, i) => s + (parseInt(i.coin) || 0), 0);
-            mT = mrblueWorks.filter(w => !isWorkOnBreak(w) && isDateMatch(w.cycle, todayObj, 'mrblue')).reduce((s, i) => s + (parseInt(i.coin) || 0), 0);
-        }
+    if (moboIsManagementTab(viewDay)) {
+        [lT, bT, rT, mT] = managementTotals;
+    } else {
+        const weekdayLists = platforms.map(platform => state[platform][viewDay] || []);
 
-        else {
+        [lCount, bCount, rCount, mCount] = weekdayLists.map(works => works.length);
 
-            lT = lezhinWorks.filter(w => !isWorkOnBreakForViewedDay(w, viewDay)).reduce((s, i) => s + (parseInt(i.coin) || 0), 0);
-            bT = bomtoonWorks.filter(w => !isWorkOnBreakForViewedDay(w, viewDay)).reduce((s, i) => s + (parseInt(i.coin) || 0), 0);
-            rT = ridiWorks.filter(w => !isWorkOnBreakForViewedDay(w, viewDay)).reduce((s, i) => s + (parseInt(i.coin) || 0), 0);
-            mT = mrblueWorks.filter(w => !isWorkOnBreakForViewedDay(w, viewDay)).reduce((s, i) => s + (parseInt(i.coin) || 0), 0);
-
-        }
+        [lT, bT, rT, mT] = weekdayLists.map(works =>
+            works.reduce((sum, work) => isWorkOnBreakForViewedDay(work, viewDay)
+                ? sum
+                : sum + (parseInt(work.coin, 10) || 0), 0)
+        );
 
         // 요일 탭에 해당하는 10일·격주 작품 금액만 추가
         if (days.includes(viewDay)) {
@@ -8008,57 +8081,6 @@ function refreshBalance() {
             rT += returningExtra('ridi');
             mT += returningExtra('mrblue');
 
-        }
-    }
-
-    else {
-        const checkMatch = (w) => (viewDay === '격주 연재') ? (w.cycle && w.cycle.includes('격주 연재')) : (w.status === viewDay);
-
-        Object.keys(state.lezhin).forEach(d => { (state.lezhin[d] || []).forEach(w => { if (w.status === viewDay) lCount++; }); });
-        Object.keys(state.bomtoon).forEach(d => { (state.bomtoon[d] || []).forEach(w => { if (w.status === viewDay) bCount++; }); });
-        Object.keys(state.ridi).forEach(d => { (state.ridi[d] || []).forEach(w => { if (w.status === viewDay) rCount++; }); });
-        Object.keys(state.mrblue).forEach(d => { (state.mrblue[d] || []).forEach(w => { if (w.status === viewDay) mCount++; }); });
-
-        // 격주 탭: 작품 수와 오늘 연재 금액 계산
-        if (viewDay === '격주 연재') {
-            const biweeklySummary = plt => {
-                const seenIds = new Set();
-                let count = 0;
-                let total = 0;
-
-                Object.values(state[plt]).forEach(list => {
-                    list.forEach(work => {
-                        if (!(work.cycle || '').includes('격주 연재')) {
-                            return;
-                        }
-
-                        if (work.id && seenIds.has(work.id)) return;
-                        if (work.id) seenIds.add(work.id);
-
-                        count++;
-
-                        if (
-                            !isWorkOnBreakOnDate(work, todayObj) &&
-                            isBiweeklyReleaseOnViewedDate(work, todayObj)
-                        ) {
-                            total += parseInt(work.coin, 10) || 0;
-                        }
-                    });
-                });
-
-                return { count, total };
-            };
-
-            const lBi = biweeklySummary('lezhin');
-            const bBi = biweeklySummary('bomtoon');
-            const rBi = biweeklySummary('ridi');
-            const mBi = biweeklySummary('mrblue');
-
-            lCount = lBi.count; bCount = bBi.count;
-            rCount = rBi.count; mCount = mBi.count;
-
-            lT = lBi.total; bT = bBi.total;
-            rT = rBi.total; mT = mBi.total;
         }
     }
 
@@ -8778,6 +8800,23 @@ let moboBiweeklyGuideShown = false;
 let moboBiweeklyGuideTimer = null;
 let moboBiweeklyGuideDelay = null;
 
+
+// 현재 화면에서 보이는 영역의 경계
+function moboGetViewportBounds() {
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft || 0;
+    const top = viewport?.offsetTop || 0;
+    const width = viewport?.width || window.innerWidth;
+    const height = viewport?.height || window.innerHeight;
+
+    return {
+        left,
+        top,
+        width,
+        right: left + width,
+        bottom: top + height
+    };
+}
 // 작은 안내 메시지 공통 닫힘 모션
 const moboNoticeAnimations = new WeakMap();
 
@@ -8800,14 +8839,9 @@ function moboHideMiniNotice(element) {
 
     if (moboNoticeAnimations.has(element)) return;
 
-    const reduceMotion = window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-    ).matches;
-
     if (
-        reduceMotion ||
-        !element.getClientRects().length ||
-        typeof element.animate !== 'function'
+        !moboCanAnimate(element) ||
+        !element.getClientRects().length
     ) {
         element.hidden = true;
         return;
@@ -8830,8 +8864,7 @@ function moboHideMiniNotice(element) {
             }
         ],
         {
-            duration: 180,
-            easing: 'ease-in',
+            ...MOBO_MOTION.notice,
             fill: 'both'
         }
     );
@@ -8931,20 +8964,13 @@ function moboShowBiweeklyGuide() {
         moboOpenMiniNotice(guide);
 
         const rect = input.getBoundingClientRect();
-        const viewport = window.visualViewport;
-
-        const visibleLeft = viewport?.offsetLeft || 0;
-        const visibleTop = viewport?.offsetTop || 0;
-
-        const visibleWidth =
-            viewport?.width || window.innerWidth;
-
-        const visibleHeight =
-            viewport?.height || window.innerHeight;
-
-        const visibleRight = visibleLeft + visibleWidth;
-        const visibleBottom = visibleTop + visibleHeight;
-
+        const {
+            left: visibleLeft,
+            top: visibleTop,
+            width: visibleWidth,
+            right: visibleRight,
+            bottom: visibleBottom
+        } = moboGetViewportBounds();
         guide.style.maxWidth = `${visibleWidth - 24}px`;
 
         const guideWidth = guide.offsetWidth;
@@ -9017,14 +9043,7 @@ function moboAnimateScheduleType(area, startHeight) {
 
     if (!area || startHeight <= 0) return;
 
-    const reduceMotion = window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-    ).matches;
-
-    if (
-        reduceMotion ||
-        typeof area.animate !== 'function'
-    ) return;
+    if (!moboCanAnimate(area)) return;
 
     // 새로운 연재 유형의 실제 높이
     const endHeight =
@@ -9039,10 +9058,7 @@ function moboAnimateScheduleType(area, startHeight) {
             { height: `${startHeight}px` },
             { height: `${endHeight}px` }
         ],
-        {
-            duration: 280,
-            easing: 'cubic-bezier(0.4, 0, 0.2, 1)'
-        }
+        MOBO_MOTION.layout
     );
 
     moboScheduleHeightAnimation = animation;
@@ -9068,10 +9084,7 @@ function moboAnimateScheduleType(area, startHeight) {
                 { opacity: 0.3 },
                 { opacity: 1 }
             ],
-            {
-                duration: 220,
-                easing: 'ease-out'
-            }
+            MOBO_MOTION.fade
         );
 
         moboScheduleContentAnimations.push(fade);
@@ -9460,16 +9473,12 @@ function moboToggleCycleMenu(kind = 'cycle') {
     const modalRect = content.getBoundingClientRect();
     const triggerRect = trigger.getBoundingClientRect();
 
-    const viewport = window.visualViewport;
-
-    const viewportLeft = viewport?.offsetLeft || 0;
-    const viewportTop = viewport?.offsetTop || 0;
-
-    const viewportRight = viewportLeft +
-        (viewport?.width || window.innerWidth);
-
-    const viewportBottom = viewportTop +
-        (viewport?.height || window.innerHeight);
+    const {
+        left: viewportLeft,
+        top: viewportTop,
+        right: viewportRight,
+        bottom: viewportBottom
+    } = moboGetViewportBounds();
 
     // 모달 안쪽 12px 여백 확보
     const leftLimit =
@@ -9838,9 +9847,14 @@ function moboSetCoverMenu(open, restoreFocus = false) {
             return;
         }
 
-        const reduceMotion = window.matchMedia(
-            '(prefers-reduced-motion: reduce)'
-        ).matches;
+        const closeDuration = moboPrefersReducedMotion()
+            ? 0
+            : MOBO_MOTION.coverClose.duration;
+
+        actions.style.setProperty(
+            '--mobo-cover-close-duration',
+            `${closeDuration}ms`
+        );
 
         actions.classList.add('is-closing');
 
@@ -9864,7 +9878,7 @@ function moboSetCoverMenu(open, restoreFocus = false) {
                 pick.focus({ preventScroll: true });
             }
 
-        }, reduceMotion ? 0 : 240);
+        }, closeDuration);
 
         return;
     }
@@ -9878,18 +9892,12 @@ function moboSetCoverMenu(open, restoreFocus = false) {
     const gap = 10;
     const safe = 8;
 
-    const viewport = window.visualViewport;
+    const viewport = moboGetViewportBounds();
 
-    const left = (viewport?.offsetLeft || 0) + safe;
-    const top = (viewport?.offsetTop || 0) + safe;
-
-    const right =
-        (viewport?.offsetLeft || 0) +
-        (viewport?.width || window.innerWidth) - safe;
-
-    const bottom =
-        (viewport?.offsetTop || 0) +
-        (viewport?.height || window.innerHeight) - safe;
+    const left = viewport.left + safe;
+    const top = viewport.top + safe;
+    const right = viewport.right - safe;
+    const bottom = viewport.bottom - safe;
 
     const clamp = (value, min, max) =>
         Math.max(min, Math.min(value, max));
@@ -10641,6 +10649,7 @@ function openAddModal(platform) {
     // 🚨 [핵심] 옛날 함수 말고, 아까 만든 만능 함수 호출!
     if (typeof toggleCycleInputs === "function") toggleCycleInputs();
     moboCaptureWorkDraft();
+    document.dispatchEvent(new Event('mobo:work-add-open'));
 
     // 🌟 [추가] 창 열리면 제목 칸에 바로 커서 깜빡이게 하기!
     setTimeout(() => document.getElementById('input-title').focus(), 100);
@@ -10731,8 +10740,7 @@ function moboCaptureWorkDraft() {
 // 사용자가 X 버튼을 눌렀을 때
 function moboRequestCloseWorkModal() {
 
-    moboCloseDeductHelp();
-    moboCloseReturnHelp();
+    moboCloseWorkHelpBubbles();
     moboCloseCycleMenu();
 
     const changed =
@@ -10936,18 +10944,12 @@ function moboToggleDeductHelp() {
     // 모달 및 화면의 실제 위치 확인
     const panelRect = panel.getBoundingClientRect();
     const rect = button.getBoundingClientRect();
-    const viewport = window.visualViewport;
-
-    const viewportLeft = viewport?.offsetLeft || 0;
-    const viewportTop = viewport?.offsetTop || 0;
-
-    const viewportRight =
-        viewportLeft +
-        (viewport?.width || window.innerWidth);
-
-    const viewportBottom =
-        viewportTop +
-        (viewport?.height || window.innerHeight);
+    const {
+        left: viewportLeft,
+        top: viewportTop,
+        right: viewportRight,
+        bottom: viewportBottom
+    } = moboGetViewportBounds();
 
     const safe = 8;
     const gap = 6;
@@ -11072,26 +11074,19 @@ document.addEventListener('pointerdown', event => {
 });
 
 
-// 스크롤 및 화면 변경 대응
-document.addEventListener(
-    'scroll',
-    moboCloseDeductHelp,
-    true
-);
+// 작품 모달의 도움말 닫기
+function moboCloseWorkHelpBubbles() {
+    moboCloseDeductHelp();
+    moboCloseReturnHelp();
+}
 
-window.addEventListener(
-    'resize',
-    moboCloseDeductHelp
-);
-
-window.visualViewport?.addEventListener(
-    'resize',
-    moboCloseDeductHelp
-);
+document.addEventListener('scroll', moboCloseWorkHelpBubbles, true);
+window.addEventListener('resize', moboCloseWorkHelpBubbles);
+window.visualViewport?.addEventListener('resize', moboCloseWorkHelpBubbles);
 
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
-        moboCloseDeductHelp();
+        moboCloseWorkHelpBubbles();
     }
 });
 
@@ -11151,7 +11146,7 @@ function moboToggleReturnHelp() {
                 공지했을 때만 선택해 주세요.
             </p>
 
-            <p class="return-help-example"></p>
+            <p class="return-help-example">구체적인 복귀 공지 예: "4월 17일 22시에 복귀합니다!"</p>
         `;
 
         bubble.hidden = true;
@@ -11166,46 +11161,19 @@ function moboToggleReturnHelp() {
         );
     }
 
-    const dateValue =
-        document.getElementById('break-return-date')?.value;
-
-    const checked =
-        document.getElementById('mobo-return-2200')?.checked;
-
-    const example =
-        bubble.querySelector('.return-help-example');
-
-    example.textContent =
-        '구체적인 복귀 공지 예: "4월 17일 22시에 복귀합니다!"';
-
-    // 체크 상태에서는 현재 설정된 날짜 안내
-    if (checked && dateValue) {
-
-        const appliedDate =
-            moboNextReturnDateAfter2200(dateValue);
-
-        if (appliedDate) {
-
-            const [, month, day] =
-                appliedDate.split('-').map(Number);
-
-            example.textContent =
-                `현재 설정은 모보 기준 ${month}월 ${day}일 연재로 반영돼요.`;
-        }
-    }
 
     moboOpenMiniNotice(bubble);
 
     const rect = button.getBoundingClientRect();
     const viewport = window.visualViewport;
 
-    const visibleLeft = viewport?.offsetLeft || 0;
-    const visibleTop = viewport?.offsetTop || 0;
-    const visibleWidth = viewport?.width || window.innerWidth;
-    const visibleHeight = viewport?.height || window.innerHeight;
-
-    const visibleRight = visibleLeft + visibleWidth;
-    const visibleBottom = visibleTop + visibleHeight;
+    const {
+        left: visibleLeft,
+        top: visibleTop,
+        width: visibleWidth,
+        right: visibleRight,
+        bottom: visibleBottom
+    } = moboGetViewportBounds();
 
     bubble.style.maxWidth = `${visibleWidth - 24}px`;
 
@@ -11266,29 +11234,7 @@ document.addEventListener('pointerdown', event => {
     }
 });
 
-// 스크롤 및 화면 크기 변경 시 닫기
-document.addEventListener(
-    'scroll',
-    moboCloseReturnHelp,
-    true
-);
 
-window.addEventListener(
-    'resize',
-    moboCloseReturnHelp
-);
-
-window.visualViewport?.addEventListener(
-    'resize',
-    moboCloseReturnHelp
-);
-
-// ESC 키로 닫기
-document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-        moboCloseReturnHelp();
-    }
-});
 
 function moboUpdateReturnTimeHint() {
     moboRefreshMultiReturnButton();
@@ -14292,6 +14238,7 @@ window.onclick = function (event) {
 
 // 🚨 [1] 알림 권한 요청 (앱 켤 때 한 번 물어봅니다)
 function requestNotificationPermission() {
+    if (window.moboDeferTourPopup?.(requestNotificationPermission)) return;
     if ("Notification" in window && Notification.permission === "default") {
         Notification.requestPermission();
     }
@@ -14299,6 +14246,7 @@ function requestNotificationPermission() {
 
 // 넷리파이 서버에서 업데이트 정보 가져오기 (확실한 팝업 + 애널리틱스 + 캐시 킬러 통합본!)
 async function checkRemoteUpdate() {
+    if (window.moboDeferTourPopup?.(checkRemoteUpdate)) return;
     // 🌟 1. 모바일 캐시를 박살 내는 강력한 캐시 킬러!
     const UPDATE_URL = "./update.json?v=" + Date.now();
 
@@ -16521,14 +16469,8 @@ function moboSetStatusPanel(
 
     panel.classList.remove('is-animating');
 
-    const reduceMotion = window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-    ).matches;
-
     const useMotion =
-        animate &&
-        !reduceMotion &&
-        typeof panel.animate === 'function';
+        animate && moboCanAnimate(panel);
 
     panel.inert = !show;
 
@@ -16565,8 +16507,7 @@ function moboSetStatusPanel(
             }
         ],
         {
-            duration: 280,
-            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            ...MOBO_MOTION.layout,
             fill: 'both'
         }
     );

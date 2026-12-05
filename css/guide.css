@@ -1,0 +1,82 @@
+.mobo-guide .mobo-guide-back,
+.mobo-guide .tutorial {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.mobo-guide .mobo-guide-header {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.mobo-guide .mobo-guide-back {
+    width: 44px;
+    height: 44px;
+    justify-content: left;
+}
+
+.mobo-guide .mobo-guide-header h1 {
+    margin: 0;
+    padding: 0;
+    text-align: center;
+    line-height: 1.35;
+}
+
+.mobo-guide details+details {
+    border-top: 1px solid #e6e6e9;
+}
+
+.mobo-guide.dark-mode details+details {
+    border-color: var(--mobo-btn-border);
+}
+
+.mobo-guide summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    padding: 12px 0;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+    cursor: pointer;
+    list-style: none;
+}
+
+.mobo-guide summary::-webkit-details-marker {
+    display: none;
+}
+
+.mobo-guide svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    stroke-width: 1.7;
+}
+
+.mobo-guide details[open]>summary svg {
+    transform: rotate(180deg);
+}
+
+.mobo-guide details p {
+    margin: 0;
+    padding: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.mobo-guide .tutorial {
+    justify-content: center;
+    margin-top: 14px;
+    padding: 10px 14px;
+}
+
+.mobo-guide :is(a, summary):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}

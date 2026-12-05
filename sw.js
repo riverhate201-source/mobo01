@@ -167,8 +167,8 @@ moboFirebaseMessaging.onBackgroundMessage(payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v68';
-const DYNAMIC_CACHE = 'mobo-dynamic-v12'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
+const CACHE_NAME = 'mobo-qa-cache-v69';
+const DYNAMIC_CACHE = 'mobo-dynamic-v13'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
 const urlsToCache = [
@@ -222,6 +222,23 @@ self.addEventListener('fetch', event => {
 
     // 업데이트 공지는 이전 캐시 대신 서버에서 직접 확인
     const requestUrl = new URL(event.request.url);
+
+    // Live Server에서는 HTML, JS, CSS의 최신 수정본을 바로 읽기
+    const localPreview = ['127.0.0.1', 'localhost', '[::1]']
+        .includes(self.location.hostname);
+
+    if (
+        localPreview &&
+        requestUrl.origin === self.location.origin &&
+        ['document', 'script', 'style'].includes(event.request.destination)
+    ) {
+        event.respondWith(
+            fetch(event.request, { cache: 'no-store' }).catch(async () =>
+                (await caches.match(event.request)) ?? Response.error()
+            )
+        );
+        return;
+    }
 
     // 캐시에 저장된 표지를 실제 이미지로 검증
     if (

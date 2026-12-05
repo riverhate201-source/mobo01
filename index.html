@@ -24,9 +24,6 @@
 
 
 
-
-
-
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js" defer></script>
     <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
@@ -196,15 +193,11 @@
 
                     </div>
 
-                    <button type="button" class="menu-item mobo-menu-guide-btn" onclick="alert('사용 가이드는 준비 중이에요.')">
-
+                    <a href="./guide.html" class="menu-item mobo-menu-guide-btn">
                         <i data-lucide="book-open" aria-hidden="true"></i>
-
                         <span>모보 사용 가이드</span>
-
                         <i data-lucide="chevron-right" class="mobo-menu-guide-arrow" aria-hidden="true"></i>
-
-                    </button>
+                    </a>
 
                 </div>
             </div>
@@ -309,7 +302,7 @@
                     style="display: none; margin: -4px 0 12px; font-size: 12px; line-height: 1.55; color: #a76523; text-align: left;">
                 </p>
 
-                <div style="display: flex; gap: 10px;">
+                <div class="modal-btns">
                     <button onclick="skipDeduction()" class="cancel-btn" style="flex: 1;">모두 건너뛰기</button>
                     <button onclick="processDeduction()" class="save-btn" style="flex: 2;">선택한 작품 정산</button>
                 </div>
@@ -446,8 +439,10 @@
                     <h2 class="platform-header lezhin-title">레진 (<span id="lezhin-day-display">요일</span>)</h2>
                     <button class="add-work-btn" onclick="openAddModal('lezhin')">+ 추가</button>
                 </div>
-                <div class="total-coin-banner">오늘의 필요 코인: <span id="lezhin-needed-val">0</span>개<span
-                        id="lezhin-count-val" class="work-count-text">(작품 총 0개)</span>
+                <div class="total-coin-banner">
+                    <span class="mobo-day-summary">오늘의 필요 코인: <span id="lezhin-needed-val">0</span>개<span
+                            id="lezhin-count-val" class="work-count-text">(작품 총 0개)</span></span>
+                    <span class="mobo-tab-summary" hidden></span>
                     <button class="filter-btn" onclick="toggleFilterMenu('lezhin')">
                         <i data-lucide="sliders-horizontal" style="width: 18px; height: 18px;"></i>
                     </button>
@@ -469,8 +464,10 @@
                     <h2 class="platform-header bomtoon-title">봄툰 (<span id="bomtoon-day-display">요일</span>)</h2>
                     <button class="add-work-btn" onclick="openAddModal('bomtoon')">+ 추가</button>
                 </div>
-                <div class="total-coin-banner">오늘의 필요 코인: <span id="bomtoon-needed-val">0</span>개 <span
-                        id="bomtoon-count-val" class="work-count-text">(작품 총 0개)</span>
+                <div class="total-coin-banner">
+                    <span class="mobo-day-summary">오늘의 필요 코인: <span id="bomtoon-needed-val">0</span>개 <span
+                            id="bomtoon-count-val" class="work-count-text">(작품 총 0개)</span></span>
+                    <span class="mobo-tab-summary" hidden></span>
                     <button class="filter-btn" onclick="toggleFilterMenu('bomtoon')">
                         <i data-lucide="sliders-horizontal" style="width: 18px; height: 18px;"></i>
                     </button>
@@ -492,8 +489,10 @@
                     <h2 class="platform-header ridi-title">리디 (<span id="ridi-day-display">요일</span>)</h2>
                     <button class="add-work-btn" onclick="openAddModal('ridi')">+ 추가</button>
                 </div>
-                <div class="total-coin-banner">오늘의 필요 캐시: <span id="ridi-needed-val">0</span>원 <span id="ridi-count-val"
-                        class="work-count-text">(작품 총 0개)</span>
+                <div class="total-coin-banner">
+                    <span class="mobo-day-summary">오늘의 필요 캐시: <span id="ridi-needed-val">0</span>원 <span
+                            id="ridi-count-val" class="work-count-text">(작품 총 0개)</span></span>
+                    <span class="mobo-tab-summary" hidden></span>
                     <button class="filter-btn" onclick="toggleFilterMenu('ridi')">
                         <i data-lucide="sliders-horizontal" style="width: 18px; height: 18px;"></i>
                     </button>
@@ -514,8 +513,10 @@
                     <h2 class="platform-header mrblue-title">미블 (<span id="mrblue-day-display">요일</span>)</h2>
                     <button class="add-work-btn" onclick="openAddModal('mrblue')">+ 추가</button>
                 </div>
-                <div class="total-coin-banner">오늘의 필요 머니: <span id="mrblue-needed-val">0</span>원 <span
-                        id="mrblue-count-val" class="work-count-text">(작품 총 0개)</span>
+                <div class="total-coin-banner">
+                    <span class="mobo-day-summary">오늘의 필요 머니: <span id="mrblue-needed-val">0</span>원 <span
+                            id="mrblue-count-val" class="work-count-text">(작품 총 0개)</span></span>
+                    <span class="mobo-tab-summary" hidden></span>
                     <button class="filter-btn" onclick="toggleFilterMenu('mrblue')">
                         <i data-lucide="sliders-horizontal" style="width: 18px; height: 18px;"></i>
                     </button>
@@ -545,6 +546,33 @@
     </footer>
 
 
+    <dialog id="mobo-install-guide" class="mobo-guide-dialog" aria-labelledby="mobo-install-title">
+        <h2 id="mobo-install-title">모보를 홈 화면에 담아보세요</h2>
+        <p>홈 화면에서 모보를 바로 열 수 있어요. 지금 웹에서 시작해도 좋아요.</p>
+
+        <details id="mobo-install-android">
+            <summary>Android에서 설치하기</summary>
+            <p>
+                Chrome에서 오른쪽 위 ⋮ 메뉴를 열어주세요.
+                ‘설치 및 바로가기 만들기’ 또는 ‘홈 화면에 추가’에서
+                ‘설치’를 누른 뒤 홈 화면의 모보 아이콘을 열어주세요.
+            </p>
+        </details>
+
+        <details id="mobo-install-ios">
+            <summary>iPhone · iPad에서 설치하기</summary>
+            <p>
+                Safari에서 공유 버튼을 눌러주세요.
+                페이지 메뉴 안에 ‘공유’가 보일 수도 있어요.
+                ‘홈 화면에 추가’를 고르고, ‘웹 앱으로 열기’가 보이면 켠 뒤
+                ‘추가’를 눌러주세요.
+            </p>
+        </details>
+
+        <button type="button" id="mobo-continue-web" class="mobo-guide-primary">
+            웹으로 계속하기
+        </button>
+    </dialog>
 
     <div class="modal-wrapper">
         <!-- 🎛️ 작품 추가/수정 모달창 (최종 진화형) -->
@@ -718,6 +746,13 @@
 
                         <!-- 2️⃣ 공통 영역 (요일 체크박스 + 상태) -->
                         <div id="mobo-work-schedule-section">
+                            <aside id="mobo-work-schedule-tip" class="mobo-work-tip" hidden>
+                                <span role="status">
+                                    ‘연재 일정’에서 연재 요일을 여러 개 고를 수 있어요.
+                                    격주 연재는 최근 연재한 날을 선택해 주세요.
+                                </span>
+                                <button type="button" aria-label="연재 일정 도움말 닫기">확인</button>
+                            </aside>
                             <div id="mobo-schedule-time-row">
                                 <div id="mobo-schedule-card">
                                     <!-- 연재 일정 요약 버튼 -->
@@ -1467,14 +1502,14 @@
 
 
                         <div class="mobo-quick-actions">
-                            <button id="quick-deduct-submit" type="button" onclick="quickDeductFromModal()"
-                                class="save-btn">
-                                차감하고 기록하기
-                            </button>
-
                             <button id="quick-cum-add" type="button" onclick="moboCumAddQuickAmount()"
                                 class="mobo-cum-add-from-result">
                                 + 누적 담기
+                            </button>
+
+                            <button id="quick-deduct-submit" type="button" onclick="quickDeductFromModal()"
+                                class="save-btn">
+                                차감하고 기록하기
                             </button>
                         </div>
 

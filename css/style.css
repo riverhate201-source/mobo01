@@ -582,6 +582,7 @@ body.dark-mode .wallet-divider {
 
 body.dark-mode .webtoon-container {
     background: #2c2c2e;
+    --mobo-empty-title-color: #e0e0e0;
 }
 
 .header-row {
@@ -635,7 +636,7 @@ body.dark-mode #mrblue-needed-val {
 }
 
 body.dark-mode .total-coin-banner {
-    background: #3d3521;
+    background: #43424b;
     color: #eeee;
 }
 
@@ -854,7 +855,7 @@ body.dark-mode .webtoon-card-link {
 
 .lezhin-card .no-img-title {
     background: linear-gradient(135deg, #fff0f0 0%, #ffe0e0 100%);
-    color: #e60012;
+    color: var(--cycle-badge-color);
 }
 
 .bomtoon-card .no-img-title {
@@ -864,7 +865,7 @@ body.dark-mode .webtoon-card-link {
 
 body.dark-mode .lezhin-card .no-img-title {
     background: linear-gradient(135deg, #3d2022 0%, #2d1012 100%);
-    color: #ff4d5a;
+    color: var(--cycle-badge-color);
 }
 
 body.dark-mode .bomtoon-card .no-img-title {
@@ -1090,6 +1091,11 @@ body.dark-mode .img-pick-btn {
     color: #aaa;
 }
 
+/* =========================================
+   공통 모달 버튼
+========================================= */
+
+/* 버튼 가로 배치 */
 .modal-btns {
     display: flex;
     gap: 10px;
@@ -1098,40 +1104,69 @@ body.dark-mode .img-pick-btn {
 .modal-btns button {
     flex: 1;
     padding: 12px;
+
     border: none;
     border-radius: 10px;
+
     cursor: pointer;
     font-size: 16px;
 }
 
+/* 보조 실행 버튼 */
 .cancel-btn {
-    background: #eee;
-    color: #666;
     width: 100%;
-    box-sizing: border-box;
-    background-color: transparent;
+
+    background: transparent;
+    color: #666;
+
     border: none;
     border-radius: 12px;
+
     font-weight: bold;
     font-size: 13px;
-    cursor: pointer;
     text-align: center;
+
+    cursor: pointer;
     transition: background-color 0.2s;
 }
 
-
-
+/* 주요 실행 버튼 */
 .save-btn {
     background: #333;
     color: #fff;
-    font-size: 13px;
+
+    padding: 6px;
     border: none;
     border-radius: 12px;
-    padding: 6px;
+
+    font-size: 13px;
 }
 
+/* 다크모드 - 주요 실행 버튼 */
 body.dark-mode .save-btn {
-    background: #474747;
+    background: #55565E;
+    color: #f7f7fa;
+}
+
+/* 나란히 배치된 보조 버튼 */
+.modal-btns>.cancel-btn,
+.mobo-return-actions>#mobo-return-skip-btn.cancel-btn {
+    background: transparent;
+    border: 1px solid var(--work-border, #d5d5d5);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+/* 보조 버튼 터치 효과 */
+.modal-btns>.cancel-btn:active,
+.mobo-return-actions>#mobo-return-skip-btn.cancel-btn:active {
+    background: rgba(128, 128, 128, 0.08);
+}
+
+/* 다크모드 - 보조 버튼 테두리 */
+body.dark-mode .modal-btns>.cancel-btn,
+body.dark-mode .mobo-return-actions>#mobo-return-skip-btn.cancel-btn {
+    border-color: var(--work-border, #48484e);
 }
 
 .work-count-text {
@@ -1210,6 +1245,10 @@ body.dark-mode .weekly-stat-container {
 body.dark-mode .weekly-highlight {
     color: #fff;
 
+}
+
+body.dark-mode #deduction-modal .cancel-btn {
+    color: #c8c8cf;
 }
 
 
@@ -6611,11 +6650,6 @@ body.dark-mode .sync-btn:hover {
     background: var(--mobo-btn-hover);
 }
 
-/* 저장하기 등 주요 실행 버튼 */
-body.dark-mode .save-btn {
-    background: #55565E;
-    color: #f7f7fa;
-}
 
 /* 요일 버튼 기본 상태 */
 body.dark-mode .day-btn {
@@ -6703,6 +6737,7 @@ body.dark-mode .calc-mode-tab.active {
     display: flex;
     gap: 8px;
     padding: 14px 15px;
+    font-weight: normal;
 }
 
 .mobo-menu-guide-btn svg {
@@ -6865,8 +6900,10 @@ body.dark-mode #mobo-biweekly-wrap input {
     display: none !important;
 }
 
-/* 연재 유형 선택 */
-/* 연재 유형 선택 */
+/* =========================================
+   작품 모달 - 연재 유형 슬라이딩 탭
+========================================= */
+
 #mobo-schedule-types {
     position: relative;
     isolation: isolate;
@@ -6876,8 +6913,8 @@ body.dark-mode #mobo-biweekly-wrap input {
 
     gap: 0;
     padding: 0;
-
     margin-bottom: 10px;
+
     background: #f1f3f5;
     border-radius: 8px;
     overflow: hidden;
@@ -6888,8 +6925,8 @@ body.dark-mode #mobo-biweekly-wrap input {
 /* 이동하는 선택 배경 */
 #mobo-schedule-types::before {
     content: '';
-
     position: absolute;
+
     top: 0;
     bottom: 0;
     left: 0;
@@ -6897,43 +6934,59 @@ body.dark-mode #mobo-biweekly-wrap input {
     width: calc(100% / 3);
     border-radius: inherit;
 
-    background: var(--status-active-bg,
-            var(--schedule-bg));
+    background: var(--status-active-bg, var(--schedule-bg));
 
     transform: translateX(calc(var(--schedule-index) * 100%));
-
     transition: transform 0.26s cubic-bezier(0.25, 0.8, 0.25, 1);
 
     pointer-events: none;
     z-index: 0;
 }
 
-/* 10일 연재 선택 */
+/* 선택 위치 */
 #mobo-schedule-types:has(button.active[data-schedule="ten"]) {
     --schedule-index: 1;
 }
 
-/* 격주 연재 선택 */
 #mobo-schedule-types:has(button.active[data-schedule="biweekly"]) {
     --schedule-index: 2;
 }
 
-/* 연재 유형 버튼 */
+/* 기본 버튼 */
 #mobo-schedule-types button {
     position: relative;
     z-index: 1;
 
     min-width: 0;
+    padding: 10px 2px;
+
     border: none;
     border-radius: 8px;
     background: transparent;
 
     color: #888;
     font-size: 12px;
-    padding: 10px 2px;
 
     cursor: pointer;
     transition: color 0.18s ease;
+}
+
+/* 선택된 버튼 */
+#custom-modal #mobo-schedule-types button.active {
+    background: transparent;
+    color: var(--status-active-color, var(--schedule-color));
+    box-shadow: none;
+}
+
+/* 다크모드 */
+body.dark-mode #custom-modal #mobo-schedule-types {
+    background: var(--work-inset);
+}
+
+body.dark-mode #custom-modal #mobo-schedule-types button:not(.active) {
+    color: var(--work-muted);
+    background: transparent;
+    box-shadow: none;
 }
 
 /* 일반 요일 선택 */
@@ -6984,9 +7037,7 @@ body.dark-mode .mobo-fold-toggle {
     color: #eee;
 }
 
-body.dark-mode #mobo-schedule-types {
-    background: #222224;
-}
+
 
 body.dark-mode #mobo-weekday-grid .chk-label {
     background: #3a3a3c !important;
@@ -7081,15 +7132,6 @@ body.dark-mode .mrblue-card {
    활성화 버튼에 색상 적용
 ========================================= */
 
-/* 연재 유형 */
-#custom-modal #mobo-schedule-types button.active {
-    background: transparent;
-
-    color: var(--status-active-color,
-            var(--schedule-color));
-
-    box-shadow: none;
-}
 
 /* 선택된 요일 */
 #custom-modal #mobo-weekday-grid .chk-label:has(input:checked) {
@@ -7429,17 +7471,6 @@ body.dark-mode #custom-modal #mobo-schedule-card {
 body.dark-mode #custom-modal #mobo-schedule-card:has(#mobo-schedule-toggle[aria-expanded="true"]) {
     background: var(--work-panel);
     border-color: var(--schedule-border);
-}
-
-/* 다크모드 - 연재 유형 탭 */
-body.dark-mode #custom-modal #mobo-schedule-types {
-    background: var(--work-inset);
-}
-
-body.dark-mode #custom-modal #mobo-schedule-types button:not(.active) {
-    color: var(--work-muted) !important;
-    background: transparent !important;
-    box-shadow: none !important;
 }
 
 /* =========================================
@@ -8190,70 +8221,7 @@ body.dark-mode .mobo-multi-day-badge {
     display: none !important;
 }
 
-/* 상태 선택 영역 */
-#custom-modal #mobo-status-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
 
-    gap: 0;
-    padding: 0;
-    overflow: hidden;
-
-    background: #f1f3f5;
-    border-radius: 8px;
-}
-
-/* 기본 버튼 */
-#custom-modal #mobo-status-tabs button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    min-width: 0;
-    min-height: 34px;
-
-    margin: 0;
-    padding: 6px 2px;
-
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-
-    color: #888;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-
-    transition:
-        background-color .2s ease,
-        color .2s ease;
-}
-
-/* 선택된 상태 */
-#custom-modal #mobo-status-tabs button.active {
-    font-weight: 600;
-}
-
-/* 다크모드 */
-body.dark-mode #custom-modal #mobo-status-tabs {
-    background: var(--work-inset, #242427);
-}
-
-body.dark-mode #custom-modal #mobo-status-tabs button {
-    color: var(--work-muted, #b2b2ba);
-}
-
-/* 키보드 접근성 */
-#mobo-status-tabs button:focus-visible {
-    outline: 2px solid var(--schedule-color, #686c9d);
-    outline-offset: 1px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    #custom-modal #mobo-status-tabs button {
-        transition: none;
-    }
-}
 
 /* =========================================
    정기 휴재 설정 - 보조 옵션 디자인
@@ -9525,7 +9493,7 @@ body.dark-mode #custom-modal .mobo-number-card {
 
 /* 닫힘 애니메이션 */
 #mobo-cover-actions.is-closing {
-    animation: moboCoverFadeOut 0.24s ease-in-out both;
+    animation: moboCoverFadeOut var(--mobo-cover-close-duration) ease-in-out both;
 }
 
 /* 닫히는 동안 버튼 중복 조작 방지 */
@@ -9541,12 +9509,13 @@ body.dark-mode #custom-modal .mobo-number-card {
 
 /* 삭제 아이콘 */
 #mobo-cover-actions.is-closing #remove-img-btn {
-    animation: moboCoverCloseDown 0.24s cubic-bezier(0.4, 0, 0.2, 1) both;
+    animation: moboCoverCloseDown var(--mobo-cover-close-duration) cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 /* 변경 아이콘 */
 #mobo-cover-actions.is-closing #mobo-cover-change {
-    animation: moboCoverCloseLeft 0.24s cubic-bezier(0.4, 0, 0.2, 1) both;
+    animation: moboCoverCloseLeft var(--mobo-cover-close-duration) cubic-bezier(0.4, 0, 0.2, 1) both;
+
 }
 
 
@@ -9602,27 +9571,7 @@ body.dark-mode #custom-modal .mobo-number-card {
 
 }
 
-/* =========================================
-   공통 모달 - 취소 버튼 보더
-========================================= */
 
-.modal-btns>.cancel-btn {
-    background: transparent !important;
-
-    border: 1px solid var(--work-border, #d5d5d5) !important;
-    border-radius: 10px;
-
-    box-sizing: border-box;
-    box-shadow: none;
-}
-
-.modal-btns>.cancel-btn:active {
-    background: rgba(128, 128, 128, 0.08) !important;
-}
-
-body.dark-mode .modal-btns>.cancel-btn {
-    border-color: var(--work-border, #48484e) !important;
-}
 
 /* =========================================
    작품 모달 - 구매 화수 차감 및 측면 도움말
@@ -9944,11 +9893,11 @@ body.dark-mode .mrblue-card {
     --status-active-color: #4B609A;
 }
 
-/* 활성화된 연재 상태 */
 /* =========================================
-   연재 상태 - 슬라이딩 인디케이터
+   작품 모달 - 연재 상태 슬라이딩 탭
 ========================================= */
 
+/* 탭 컨테이너 */
 #custom-modal #mobo-status-tabs {
     position: relative;
     isolation: isolate;
@@ -9958,8 +9907,10 @@ body.dark-mode .mrblue-card {
 
     gap: 0;
     padding: 0;
-
     overflow: hidden;
+
+    background: #f1f3f5;
+    border-radius: 8px;
 
     --status-index: 0;
 }
@@ -9967,59 +9918,94 @@ body.dark-mode .mrblue-card {
 /* 이동하는 선택 배경 */
 #custom-modal #mobo-status-tabs::before {
     content: '';
-
     position: absolute;
+
     top: 0;
     bottom: 0;
     left: 0;
 
     width: calc(100% / 3);
-
     border-radius: inherit;
 
-    background: var(--status-active-bg,
-            var(--schedule-bg));
+    background: var(--status-active-bg, var(--schedule-bg));
 
     transform: translateX(calc(var(--status-index) * 100%));
-
     transition: transform 0.26s cubic-bezier(0.25, 0.8, 0.25, 1);
 
     pointer-events: none;
     z-index: 0;
 }
 
-/* 휴재 위치 */
+/* 선택 위치 */
 #custom-modal #mobo-status-tabs:has(button.active[data-status="휴재"]) {
     --status-index: 1;
 }
 
-/* 완결 위치 */
 #custom-modal #mobo-status-tabs:has(button.active[data-status="완결"]) {
     --status-index: 2;
 }
 
-/* 버튼을 움직이는 배경보다 위에 배치 */
+/* 기본 버튼 */
 #custom-modal #mobo-status-tabs button {
     position: relative;
     z-index: 1;
 
-    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
     width: 100%;
+    min-width: 0;
+    min-height: 34px;
 
-    background: transparent;
     margin: 0;
+    padding: 6px 2px;
 
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+
+    color: #888;
+    font-size: 13px;
+    font-weight: 500;
+
+    cursor: pointer;
     transition: color 0.18s ease;
 }
 
-/* 선택된 버튼의 글씨 색상 */
+/* 다크모드 */
+body.dark-mode #custom-modal #mobo-status-tabs {
+    background: var(--work-inset, #242427);
+}
+
+body.dark-mode #custom-modal #mobo-status-tabs button {
+    color: var(--work-muted, #b2b2ba);
+}
+
+/* 선택된 버튼 */
+#custom-modal #mobo-status-tabs button.active {
+    font-weight: 600;
+}
+
 #custom-modal[data-platform] #mobo-status-tabs button.active {
     background: transparent;
-
-    color: var(--status-active-color,
-            var(--schedule-color));
-
+    color: var(--status-active-color, var(--schedule-color));
     box-shadow: none;
+}
+
+/* 키보드 접근성 */
+#mobo-status-tabs button:focus-visible {
+    outline: 2px solid var(--schedule-color, #686c9d);
+    outline-offset: 1px;
+}
+
+/* 모션 최소화 */
+@media (prefers-reduced-motion: reduce) {
+
+    #custom-modal #mobo-status-tabs button,
+    #custom-modal #mobo-status-tabs::before {
+        transition: none;
+    }
 }
 
 /* 다크모드 - 연재 상태 선택 */
@@ -10106,8 +10092,6 @@ body.dark-mode #custom-modal[data-platform="mrblue"] {
 
 /* 시스템 모션 최소화 설정 */
 @media (prefers-reduced-motion: reduce) {
-
-    #custom-modal #mobo-status-tabs::before,
     #mobo-schedule-types::before {
         transition: none;
     }
@@ -10173,6 +10157,19 @@ body.dark-mode #mobo-work-discard-dialog .cancel-btn {
 /* 연재 유형 전환 중 콘텐츠 잘림 처리 */
 #mobo-schedule-card #day-selection-area.is-switching {
     overflow: hidden;
+}
+
+/* 특별 탭 요약과 오른쪽 필터 버튼 사이에 여백 확보 */
+.mobo-tab-summary:not([hidden]) {
+    display: block;
+    padding-inline: 24px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+/* 10일·격주 탭에서 오늘 연재가 없을 때만 배너 아래 간격 축소 */
+.webtoon-container.no-release-today .total-coin-banner {
+    margin-bottom: 5PX;
 }
 
 

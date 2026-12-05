@@ -208,6 +208,36 @@
     let root = null, card = null, current = null, active = false, timer = 0;
     let startCount = 0, tourOpenedModal = false, frame = 0;
 
+    const launchedAsApp =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        navigator.standalone === true;
+
+    const firstWebVisit =
+        !launchedAsApp &&
+        !localStorage.getItem('moboWebWelcomeSeenV1') &&
+        !localStorage.getItem('moboReturnLastOpenedAt') &&
+        !localStorage.getItem(MOBO_TOUR_LATER_KEY) &&
+        !moboReadTourProgress();
+
+    const firstAppVisit =
+        launchedAsApp && !localStorage.getItem('moboAppWelcomeSeenV1');
+
+    const tourRequested =
+        new URL(location.href).searchParams.get('moboTour') === '1';
+
+    let entryPending = tourRequested || (
+        !localStorage.getItem('moboTourCompletedV1') &&
+        (firstWebVisit || firstAppVisit)
+    );
+
+    const deferredPopups = new Set();
+
+    window.moboDeferTourPopup = function (callback) {
+        if (!entryPending && !active) return false;
+        deferredPopups.add(callback);
+        return true;
+    };
+
     let tourFullViewportHeight = 0;
     let miniGuide = null;
 
@@ -371,6 +401,7 @@
         if (moboTourFinished || !active || !current) return;
 
         const validPhase =
+            Object.hasOwn(RECORD_STEPS, current) ||
             PHASES.includes(current) ||
             MOBO_CHAPTER2_STEPS.includes(current) ||
             MOBO_CHAPTER3_STEPS.includes(current) ||
@@ -538,6 +569,10 @@
         chapter2ProgressExperienced =
             saved.progressExperienced === true;
 
+        if (Object.hasOwn(RECORD_STEPS, phase)) {
+            showRecordsStep(phase);
+            return;
+        }
         // 챕터 1 복원
         if (PHASES.includes(phase)) {
 
@@ -693,7 +728,172 @@
         return !!node && node.getClientRects().length > 0 &&
             getComputedStyle(node).visibility !== 'hidden';
     }
+
+    const RECORD_STEPS = {
+        'chapter5-backup': {
+            action: 'exportDataToFile()',
+            label: '챕터 5 · STEP 1',
+            title: '내 기록 백업하기',
+            body: '메뉴 아래 ‘기록 및 도움말’에서 백업을 누르면 작품과 지갑 기록을 파일로 저장할 수 있어요. 파일 이름에는 백업한 날짜가 들어가요.'
+        },
+        'chapter5-restore': {
+            action: 'triggerImport()',
+            label: '챕터 5 · STEP 2',
+            title: '백업 파일로 복구하기',
+            body: '복구를 누른 뒤 저장해 둔 모보 백업 파일을 선택해요. 현재 기록이 백업 시점의 내용으로 바뀌니 파일의 날짜를 먼저 확인해 주세요.'
+        }
+    };
+
+    function showRecordsStep(phase) {
+        if (!active) return;
+
+        chapter2StepAbort?.abort();
+        chapter2StepAbort = new AbortController();
+        const signal = chapter2StepAbort.signal;
+
+        const nav = document.getElementById('side-nav');
+        if (nav.style.display !== 'flex') openNav();
+        tourOpenedNav = true;
+
+        current = phase;
+        buildStage();
+
+        const step = RECORD_STEPS[phase];
+        const backup = phase === 'chapter5-backup';
+
+        card.querySelector('.mobo-tour-step').textContent = step.label;
+        card.querySelector('h3').textContent = step.title;
+        card.querySelector('.mobo-tour-body').textContent = step.body;
+        card.querySelector('.mobo-tour-hint').textContent =
+            '지금은 버튼 위치만 살펴보는 연습이에요.';
+
+        focus.classList.add('mobo-tour-blocked');
+
+        // 연습 중 실제 백업·복구 버튼 실행 방지
+        nav.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, { capture: true, signal });
+
+        card.querySelector('.mobo-tour-link').onclick = backup
+            ? showChapterFourDone
+            : () => showRecordsStep('chapter5-backup');
+
+        const body = card.querySelector('.mobo-tour-body');
+        const hint = card.querySelector('.mobo-tour-hint');
+        const next = card.querySelector('.mobo-tour-next');
+        const label = next.querySelector('span');
+
+        if (backup) {
+            body.textContent = '12월 4일, 「달빛 서재」를 10화까지 읽었고 레진 지갑에는 30C가 있어요. 휴대폰을 옮기기 전에 이 기록을 백업해 볼까요?';
+            hint.textContent = '연습용 작품과 지갑으로 진행해요.';
+            label.textContent = '연습 백업하기';
+
+            next.onclick = () => {
+                card.querySelector('h3').textContent = '연습 백업이 준비됐어요';
+                body.textContent = 'mobo_backup_20261204.txt';
+                hint.textContent = '실제로 백업하면 이런 이름의 파일이 내려받아져요. 20261204는 백업한 날짜예요.';
+                label.textContent = '복구 연습으로';
+                next.onclick = () => showRecordsStep('chapter5-restore');
+                layout();
+            };
+
+            next.focus({ preventScroll: true });
+        } else {
+            const files = {
+                'mobo_backup_20261204.txt': { day: '12월 4일', episode: 10, coin: 30 },
+                'mobo_backup_20261203.txt': { day: '12월 3일', episode: 9, coin: 33 }
+            };
+
+            body.textContent = '다음 날 한 화를 더 읽어서 지금은 11화, 잔액은 27C예요. 연습 파일함에서 돌아가고 싶은 날짜를 골라보세요.';
+
+            const picker = document.createElement('select');
+            picker.className = 'modal-select';
+            picker.setAttribute('aria-label', '복구할 연습 백업 파일');
+            picker.add(new Option('연습 파일 선택', ''));
+
+            for (const name of Object.keys(files)) {
+                picker.add(new Option(name, name));
+            }
+
+            hint.before(picker);
+            hint.textContent = '파일을 고르면 그날의 감상 진도와 잔액을 미리 볼 수 있어요.';
+            label.textContent = '이 파일로 연습 복구';
+            next.disabled = true;
+
+            picker.onchange = () => {
+                const file = files[picker.value];
+                next.disabled = !file;
+
+                hint.textContent = file
+                    ? `${file.day} 백업 · 「달빛 서재」 ${file.episode}화 · 레진 ${file.coin}C`
+                    : '복구할 연습 파일을 선택해 주세요.';
+
+                layout();
+            };
+
+            next.onclick = () => {
+                const file = files[picker.value];
+                if (!file) return;
+
+                picker.remove();
+                card.querySelector('h3').textContent = `${file.day} 기록으로 돌아왔어요`;
+
+                body.style.whiteSpace = 'pre-line';
+                body.textContent =
+                    `「달빛 서재」 진도　11화 → ${file.episode}화\n` +
+                    `레진 지갑 잔액　27C → ${file.coin}C`;
+
+                hint.textContent = '실제 복구에서도 작품 진도와 잔액이 선택한 백업 시점으로 돌아가요. 완료 안내가 뜰 때까지 모보를 열어 두세요.';
+
+                const back = card.querySelector('.mobo-tour-link');
+                back.querySelector('span').textContent = '다른 파일 고르기';
+                back.onclick = () => showRecordsStep('chapter5-restore');
+
+                label.textContent = '튜토리얼 마치기';
+                next.onclick = finishRecordsTour;
+                next.focus({ preventScroll: true });
+                layout();
+            };
+
+            picker.focus({ preventScroll: true });
+        }
+
+        const target = getTarget();
+        target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        nav.addEventListener('animationend', scheduleLayout, { signal });
+        layout();
+    }
+
+    function finishRecordsTour() {
+        chapter2StepAbort?.abort();
+        moboCloseTourNav();
+
+        current = 'tour-complete';
+        card = null;
+
+        moboFinishTour();
+        localStorage.setItem('moboTourCompletedV1', '1');
+
+        const url = new URL(window.location.href);
+        url.searchParams.delete('moboTour');
+        window.history.replaceState(window.history.state, '', url);
+
+        cover(
+            '기본 튜토리얼을 마쳤어요!',
+            '이제 좋아하는 작품을 모보에 담아보세요. 즐거운 감상 시간 보내시길 바랍니다!',
+            '모보 시작하기',
+            'tour-complete'
+        );
+    }
     function getTarget() {
+
+        if (Object.hasOwn(RECORD_STEPS, current)) {
+            const action = RECORD_STEPS[current].action;
+            return document.querySelector(
+                `#side-nav .mobo-menu-data-actions button[onclick="${action}"]`
+            );
+        }
 
         if (current === 'overview') {
             return document.querySelector('.day-nav');
@@ -994,6 +1194,12 @@
         return document.getElementById('custom-modal')?.style.display === 'none';
     }
     function remove() {
+        if (!active) return;
+
+        if (!moboTourFinished) {
+            moboSaveTourProgress();
+            localStorage.setItem(MOBO_TOUR_LATER_KEY, '1');
+        }
         active = false;
 
         // 튜토리얼에서 열었던 메뉴와 계산기 정리
@@ -1049,6 +1255,17 @@
         card = null;
         focus = null;
         masks = [];
+
+        current = null;
+
+        const url = new URL(location.href);
+        url.searchParams.delete('moboTour');
+        history.replaceState(history.state, '', url);
+        updateTourStartButton();
+
+        const pending = Array.from(deferredPopups);
+        deferredPopups.clear();
+        pending.forEach(callback => queueMicrotask(callback));
     }
 
 
@@ -1598,7 +1815,7 @@
         cover(
             '챕터 4를 완료했어요!',
             '빠른 차감과 정주행 계산기부터 코인백, 여러 작품 누적 계산까지 모두 알아봤습니다. 이제 작품 감상에 필요한 재화를 더욱 편리하게 관리할 수 있어요.',
-            '모보로 돌아가기',
+            '백업·복구 알아보기',
             'chapter4done'
         );
     }
@@ -2815,6 +3032,26 @@
         bg.querySelector('h2').textContent = title;
         bg.querySelector('p').textContent = body;
 
+        if (isFinal === 'tour-complete') {
+            bg.classList.add('mobo-tour-finished');
+            bg.querySelector('.mobo-tour-kicker').textContent = 'COMPLETE';
+            bg.querySelector('.mobo-tour-link').remove();
+
+            const button = bg.querySelector('.mobo-tour-next');
+            button.querySelector('.mobo-tour-next-label').textContent = primary;
+            button.querySelector('i')?.remove();
+            button.style.gridColumn = '1 / -1';
+
+            button.onclick = () => {
+                remove();
+                updateTourStartButton();
+            };
+
+            root.append(bg);
+            button.focus({ preventScroll: true });
+            return;
+        }
+
         // 챕터 3 화면 상단 표시
         if (isFinal === 'chapter3intro') {
             bg.querySelector('.mobo-tour-kicker').textContent =
@@ -2899,25 +3136,7 @@
             }
 
             if (isFinal === 'chapter4done') {
-
-                // 튜토리얼 진행 기록 정리
-                moboFinishTour();
-
-                remove();
-
-                // QA 주소에서 일반 모보 주소로 복귀
-                const url = new URL(window.location.href);
-
-                url.searchParams.delete('moboTour');
-
-                window.history.replaceState(
-                    window.history.state,
-                    '',
-                    url.pathname + url.search + url.hash
-                );
-
-                updateTourStartButton();
-
+                showRecordsStep('chapter5-backup');
                 return;
             }
 
@@ -2946,27 +3165,7 @@
         const laterBtn = bg.querySelector('.mobo-tour-link');
         laterBtn.textContent = '나중에 하기';
 
-        laterBtn.onclick = () => {
-            // 최종 완료 화면에서는 다시 시작 버튼을 띄우지 않음
-
-
-            // 나중에 다시 실행할 수 있도록 기억
-            localStorage.setItem(MOBO_TOUR_LATER_KEY, '1');
-
-            remove();
-
-            // 튜토리얼 QA 주소를 일반 모보 주소로 전환
-            const url = new URL(window.location.href);
-            url.searchParams.delete('moboTour');
-
-            window.history.replaceState(
-                window.history.state,
-                '',
-                url.pathname + url.search + url.hash
-            );
-
-            updateTourStartButton();
-        };
+        laterBtn.onclick = remove;
 
 
 
@@ -3455,6 +3654,15 @@
             }
         }
     }
+    // 작품 추가 창의 크기가 변하면 온보딩 강조 위치도 갱신
+    const tourWorkObserver = new ResizeObserver(() => {
+        if (active && ['title', 'weekday', 'coin', 'save'].includes(current)) {
+            scheduleLayout();
+        }
+    });
+
+    document.querySelectorAll('#mobo-schedule-card, #mobo-work-scroll')
+        .forEach(element => tourWorkObserver.observe(element));
     function scheduleLayout() {
         if (!active || !card || !current || current === 'done') return;
         window.cancelAnimationFrame(frame);
@@ -3464,7 +3672,11 @@
         const target = getTarget();
         if (!visible(target) || !card) return;
 
-        let raw = target.getBoundingClientRect();
+        const highlightTarget = current === 'coin'
+            ? (target.closest('.mobo-number-card') ?? target)
+            : target;
+
+        let raw = highlightTarget.getBoundingClientRect();
 
         // 정주행 결과와 코인백 결과 함께 강조
         if (current === 'chapter4-calc-result') {
@@ -3665,6 +3877,8 @@
         if (active) return;
 
         active = true;
+        entryPending = false;
+        moboTourFinished = false;
 
         // 키보드가 열리기 전 모바일 화면 높이 기억
         tourFullViewportHeight = Math.max(
@@ -3706,6 +3920,15 @@
 
 
         const savedTour = moboReadTourProgress();
+
+        if (!savedTour) {
+            tutorialPlatform = null;
+            tutorialSavedIndex = -1;
+            tutorialSavedTitle = '';
+            tutorialTitleDraft = null;
+            tourOpenedModal = false;
+            chapter2ProgressExperienced = false;
+        }
         // 하단 이어하기 버튼으로 실행했다면
         // 확인창 없이 저장된 STEP으로 바로 이동
         if (directResume && savedTour) {
@@ -3726,7 +3949,7 @@
             const chapter4Index =
                 MOBO_CHAPTER4_STEPS.indexOf(savedTour.phase);
 
-            let stepLabel = '이전에 진행하던 단계';
+            let stepLabel = RECORD_STEPS[savedTour.phase]?.label || '이전에 진행하던 단계';
 
             if (chapter1Index >= 0) {
                 stepLabel =
@@ -3809,44 +4032,20 @@
        모바일 뒤로가기 · 튜토리얼 중단
     ========================================= */
 
-    window.addEventListener('popstate', (event) => {
+    window.addEventListener('popstate', event => {
+        if (installGuide?.open) {
+            event.stopImmediatePropagation();
+            continueOnWeb();
+            return;
+        }
 
-        // 튜토리얼이 실행 중이지 않다면
-        // 기존 모보 뒤로가기 기능을 그대로 사용
         if (!active) {
             updateTourStartButton();
             return;
         }
 
-        // 모보의 일반 뒤로가기 처리와 충돌 방지
         event.stopImmediatePropagation();
-
-        // 현재 STEP 저장
-        moboSaveTourProgress();
-
-        // 튜토리얼 일시 중단 기록
-        localStorage.setItem(
-            MOBO_TOUR_LATER_KEY,
-            '1'
-        );
-
-        // 튜토리얼 화면과 관련 모달 정리
         remove();
-
-        // 주소를 일반 모보 주소로 정리
-        const url = new URL(window.location.href);
-
-        url.searchParams.delete('moboTour');
-
-        window.history.replaceState(
-            window.history.state,
-            '',
-            url.pathname + url.search + url.hash
-        );
-
-        // 새로고침 없이 버튼 문구 갱신
-        updateTourStartButton();
-
     }, true);
 
     // 브라우저가 이전 화면을 복원했을 때도 갱신
@@ -3855,21 +4054,96 @@
         updateTourStartButton
     );
 
+    const workTip = document.getElementById('mobo-work-schedule-tip');
+    const scheduleToggle = document.getElementById('mobo-schedule-toggle');
+    const WORK_TIP_KEY = 'moboWorkScheduleTipSeenV1';
 
-    // QA 주소로 직접 접속했을 때만 자동 실행
-    const tourRequestedAtLoad =
-        new URLSearchParams(window.location.search)
-            .get('moboTour') === '1';
+    document.addEventListener('mobo:work-add-open', () => {
+        if (!workTip || active) return;
+        if (localStorage.getItem('moboTourCompletedV1') !== '1') return;
+        if (localStorage.getItem(WORK_TIP_KEY)) return;
 
-    if (tourRequestedAtLoad) {
-        window.addEventListener(
-            'load',
-            () => window.setTimeout(
-                () => waitForApp(false),
-                500
-            ),
-            { once: true }
-        );
+        workTip.hidden = false;
+        localStorage.setItem(WORK_TIP_KEY, '1');
+    });
+
+    workTip?.querySelector('button')?.addEventListener('click', () => {
+        workTip.hidden = true;
+        scheduleToggle?.focus({ preventScroll: true });
+    });
+
+    scheduleToggle?.addEventListener('click', () => {
+        if (workTip) workTip.hidden = true;
+    });
+
+
+    const installGuide = document.getElementById('mobo-install-guide');
+
+    function launchTour(directResume = false, fromMenu = false) {
+        if (active) return;
+        entryPending = true;
+
+        const seenKey = launchedAsApp
+            ? 'moboAppWelcomeSeenV1'
+            : 'moboWebWelcomeSeenV1';
+
+        localStorage.setItem(seenKey, '1');
+
+        const url = new URL(location.href);
+        if (url.searchParams.get('moboTour') !== '1') {
+            url.searchParams.set('moboTour', '1');
+
+            if (fromMenu) {
+                history.pushState({ moboTour: true }, '', url);
+            } else {
+                history.replaceState(history.state, '', url);
+            }
+        }
+
+        updateTourStartButton();
+        waitForApp(directResume);
     }
 
+    function continueOnWeb() {
+        installGuide.close();
+        launchTour();
+    }
+
+    document.getElementById('mobo-continue-web')
+        ?.addEventListener('click', continueOnWeb);
+
+    installGuide?.addEventListener('cancel', event => {
+        event.preventDefault();
+        continueOnWeb();
+    });
+
+    window.addEventListener('load', () => {
+        if (!entryPending) return;
+
+        const entryUrl = new URL(location.href);
+
+        if (
+            entryUrl.searchParams.get('moboTour') === '1' &&
+            entryUrl.searchParams.get('from') === 'guide'
+        ) {
+            entryUrl.searchParams.delete('from');
+            history.replaceState(history.state, '', entryUrl);
+            launchTour(Boolean(moboReadTourProgress()));
+            return;
+        }
+
+        if (!firstWebVisit || !installGuide) {
+            launchTour();
+            return;
+        }
+
+        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        document.getElementById('mobo-install-ios').open = ios;
+        document.getElementById('mobo-install-android').open =
+            /Android/i.test(navigator.userAgent);
+
+        installGuide.showModal();
+    });
 })();
