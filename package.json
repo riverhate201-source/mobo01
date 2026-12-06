@@ -1,0 +1,9 @@
+{
+  "name": "mobo-production-preview",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "dependencies": {
+    "firebase-admin": "13.10.0"
+  }
+}

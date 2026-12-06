@@ -1,0 +1,41 @@
+name: MoBo Production Preview Offline
+on:
+  push:
+    branches: [production-preview-prep]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/mobo-auto-production-*.cjs'
+      - 'scripts/mobo-build-public.cjs'
+      - 'netlify/functions/**'
+      - 'netlify.toml'
+      - '.github/workflows/mobo-production-preview-test.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify static build and isolated preview modules
+        run: |
+          node scripts/mobo-build-public.cjs --self-test
+          node scripts/mobo-build-public.cjs
+          test -f dist/index.html
+          test -f dist/sw.js
+          test ! -e dist/scripts
+          test ! -e dist/netlify
+          test ! -e dist/index.zip
+          cmp index.html dist/index.html
+          cmp sw.js dist/sw.js
+          for file in scripts/mobo-auto-production-source.cjs scripts/mobo-auto-production-candidates.cjs scripts/mobo-auto-production-dispatch.cjs scripts/mobo-auto-production-runtime.cjs netlify/functions/*.mjs; do
+            node --check "$file"
+          done
+          node scripts/mobo-auto-production-source.cjs
+          node scripts/mobo-auto-production-candidates.cjs
+          node scripts/mobo-auto-production-dispatch.cjs
+          node scripts/mobo-auto-production-runtime.cjs
