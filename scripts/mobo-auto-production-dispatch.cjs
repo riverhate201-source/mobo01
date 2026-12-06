@@ -16,6 +16,36 @@ const {moboBuildSerialNotificationBody} =
 
 const UID_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
 
+// Only explicit token-specific Admin SDK errors prove a registration is invalid.
+// Generic invalid-argument, quota, auth and network failures are NOT sufficient.
+function isInvalidRegistration(error) {
+    return [
+        'messaging/registration-token-not-registered',
+        'messaging/invalid-registration-token'
+    ].includes(error?.code);
+}
+
+async function retireInvalidRegistration(db, uid, attemptedToken) {
+    if (typeof uid !== 'string' || !UID_PATTERN.test(uid) ||
+        typeof attemptedToken !== 'string' || !attemptedToken) {
+        throw new Error('Invalid registration cleanup input');
+    }
+    const ref = db.collection('pushSubscriptions').doc(uid);
+    // Compare inside a transaction: never overwrite a newer registration
+    // or recreate a subscription the user has already removed.
+    return db.runTransaction(async tx => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists || snapshot.id !== uid) return false;
+        const current = snapshot.data();
+        if (current?.token !== attemptedToken ||
+            current.enabled !== true) return false;
+        // Preserve preferences. Only invalidate the server-side subscription.
+        // The client can re-register by saving notification settings again.
+        tx.update(ref, {token: '', enabled: false});
+        return true;
+    });
+}
+
 function validateTargets(targets) {
     const urls = ['link', 'icon', 'badge'].map(key => {
         const url = new URL(targets?.[key]);
@@ -96,7 +126,9 @@ async function moboRunProductionDispatch({
         mode, slot, scanned: 0, eligible: 0, skipped: 0,
         ambiguousTokenUsers: 0, notApproved: 0, candidates: 0,
         skippedAfterRecheck: 0, alreadyClaimed: 0,
-        acceptedByFCM: 0, errors: 0, outsideWindow: false
+        acceptedByFCM: 0, errors: 0, outsideWindow: false,
+        invalidRegistrations: 0, retiredRegistrations: 0,
+        retirementSkipped: 0, retirementErrors: 0
     };
     const slotKind = slot === 'ATTENDANCE' ? 'attendance' : 'serial';
     if (!moboFixedSlotDue(slotKind, now)) {
@@ -134,6 +166,10 @@ async function moboRunProductionDispatch({
             if (mode === 'PREVIEW') continue;
 
             for (const initial of planned) {
+                // Record the direct send error only, never a Firestore
+                // status-write failure that follows a successful send.
+                let invalidRegistration = false;
+                let attemptedToken;
                 try {
                     // Fetch fresh data for each notification, including the
                     // second notification in the combined 22:00 slot.
@@ -166,15 +202,39 @@ async function moboRunProductionDispatch({
                         stats.alreadyClaimed++;
                         continue;
                     }
+                    attemptedToken = message.token;
                     const outcome = await moboCompleteClaimedSend({
                         db, uid, date: latest.date, kind: latest.kind,
-                        send: () => send(message)
+                        send: async () => {
+                            try {
+                                return await send(message);
+                            } catch (error) {
+                                invalidRegistration = isInvalidRegistration(error);
+                                throw error;
+                            }
+                        }
                     });
                     if (outcome.fcmAccepted) stats.acceptedByFCM++;
                 } catch (error) {
                     if (error?.fcmAccepted === true) stats.acceptedByFCM++;
                     stats.errors++;
                     // Never emit raw tokens, UID, titles or exception details.
+                    if (invalidRegistration) {
+                        stats.invalidRegistrations++;
+                        try {
+                            if (await retireInvalidRegistration(
+                                db, uid, attemptedToken)) {
+                                stats.retiredRegistrations++;
+                            } else {
+                                stats.retirementSkipped++;
+                            }
+                        } catch {
+                            stats.retirementErrors++;
+                        }
+                        // Don't attempt a second notification using the
+                        // invalid token, even if cleanup could not complete.
+                        break;
+                    }
                 }
             }
         } catch {
@@ -207,6 +267,12 @@ async function runSelfTest() {
     };
     const claims = new Map();
     const db = {
+        async runTransaction(callback) {
+            return callback({
+                get: ref => ref.get(),
+                update: (ref, data) => ref.update(data)
+            });
+        },
         collection(name) {
             const table = name === 'pushSubscriptions' ? subs :
                 name === 'pushSchedules' ? new Map([[a, schedule], [b, schedule]]) :
@@ -233,9 +299,9 @@ async function runSelfTest() {
                         claims.set(id, {...data});
                     },
                     async update(data) {
-                        assert.equal(name, 'pushDeliveryClaims');
-                        assert.ok(claims.has(id));
-                        claims.set(id, {...claims.get(id), ...data});
+                        assert.ok(['pushDeliveryClaims', 'pushSubscriptions'].includes(name));
+                        assert.ok(table.has(id));
+                        table.set(id, {...table.get(id), ...data});
                     }
                 };}
             };
@@ -300,6 +366,66 @@ async function runSelfTest() {
     assert.equal(uncertain.errors, 3);
     assert.ok([...claims.values()].every(c => c.status === 'needs_review'));
     assert.equal((await moboRunProductionDispatch(live)).alreadyClaimed, 3);
+
+    // Token-specific failure retires only that subscriber; other users continue.
+    const tokenError = code => Object.assign(new Error('synthetic'), {code});
+    const oldA = subs.get(a);
+    claims.clear();
+    let invalidAttempts = 0;
+    const invalid = await moboRunProductionDispatch({
+        ...live, send: async message => {
+            if (message.token === oldA.token) {
+                invalidAttempts++;
+                throw tokenError('messaging/registration-token-not-registered');
+            }
+        }
+    });
+    assert.equal(invalidAttempts, 1);
+    assert.equal(invalid.invalidRegistrations, 1);
+    assert.equal(invalid.retiredRegistrations, 1);
+    assert.equal(invalid.acceptedByFCM, 1);
+    assert.equal(subs.get(a).token, '');
+    assert.equal(subs.get(a).enabled, false);
+    assert.equal(subs.get(a).serial, true);
+    assert.deepEqual(subs.get(b), oldB);
+    assert.equal((await moboRunProductionDispatch(live)).eligible, 1);
+
+    // New registration while FCM request is in flight must survive.
+    claims.clear();
+    subs.set(a, oldA);
+    const newToken = 'SYNTHETIC_REFRESHED_TOKEN_A';
+    const refreshed = await moboRunProductionDispatch({
+        ...live, send: async message => {
+            if (message.token === oldA.token) {
+                subs.set(a, {...oldA, token: newToken});
+                throw tokenError('messaging/invalid-registration-token');
+            }
+        }
+    });
+    assert.equal(refreshed.retirementSkipped, 1);
+    assert.equal(refreshed.retiredRegistrations, 0);
+    assert.equal(subs.get(a).token, newToken);
+    assert.equal(subs.get(a).enabled, true);
+
+    // Generic API errors cannot retire registrations.
+    claims.clear();
+    const generic = await moboRunProductionDispatch({
+        ...live, send: async () => {
+            throw tokenError('messaging/invalid-argument');
+        }
+    });
+    assert.equal(generic.invalidRegistrations, 0);
+    assert.equal(subs.get(a).token, newToken);
+    assert.deepEqual(subs.get(b), oldB);
+    for (const code of ['messaging/server-unavailable',
+        'messaging/authentication-error', 'messaging/quota-exceeded']) {
+        assert.equal(isInvalidRegistration(tokenError(code)), false);
+    }
+    // Missing subscriptions must never be recreated by cleanup.
+    subs.delete(a);
+    assert.equal(await retireInvalidRegistration(db, a, newToken), false);
+    assert.equal(subs.has(a), false);
+    console.log('PASS: invalid token retirement, refreshed token protection, generic errors retained');
 
     console.log('MOBO production dispatch V1 PASS (in-memory only)');
     console.log('Real Firebase reads/writes: 0; real FCM sends: 0');
