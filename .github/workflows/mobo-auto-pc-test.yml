@@ -377,6 +377,17 @@ jobs:
         run: npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13
 
 
+      - name: Check two-device planner isolation (offline)
+        run: node scripts/mobo-auto-qa-pair-preview.cjs
+
+      - name: Preview explicitly selected QA device pair (read only)
+        if: github.event_name == 'push'
+        env:
+          MOBO_QA_PAIR_MODE: READ_ONLY
+          MOBO_QA_MULTI_TEST_UIDS: ${{ secrets.MOBO_QA_MULTI_TEST_UIDS }}
+          MOBO_FIREBASE_SERVICE_ACCOUNT: ${{ secrets.MOBO_QA_FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/mobo-auto-qa-pair-preview.cjs --qa-read
+
       # QA-046D-26 | scoped QA Firestore read-only transaction; no writes
       - name: Verify QA Firebase read-only transaction on four documents
         if: github.event_name == 'push'
