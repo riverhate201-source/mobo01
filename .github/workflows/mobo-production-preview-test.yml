@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/mobo-auto-production-*.cjs'
-      - 'scripts/mobo-build-public.cjs'
+      - 'scripts/mobo-build-scheduler-public.cjs'
       - 'netlify/functions/**'
       - 'netlify.toml'
       - '.github/workflows/mobo-production-preview-test.yml'
@@ -23,15 +23,15 @@ jobs:
           node-version: '22'
       - name: Verify static build and isolated preview modules
         run: |
-          node scripts/mobo-build-public.cjs --self-test
-          node scripts/mobo-build-public.cjs
+          node scripts/mobo-build-scheduler-public.cjs --self-test
+          node scripts/mobo-build-scheduler-public.cjs
           test -f dist/index.html
-          test -f dist/sw.js
+          test -f dist/_headers
+          test "$(find dist -type f | wc -l)" -eq 2
+          test ! -e dist/sw.js
           test ! -e dist/scripts
           test ! -e dist/netlify
           test ! -e dist/index.zip
-          cmp index.html dist/index.html
-          cmp sw.js dist/sw.js
           for file in scripts/mobo-auto-production-source.cjs scripts/mobo-auto-production-candidates.cjs scripts/mobo-auto-production-dispatch.cjs scripts/mobo-auto-production-runtime.cjs netlify/functions/*.mjs; do
             node --check "$file"
           done

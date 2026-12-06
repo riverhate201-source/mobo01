@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/mobo-build-public.cjs"
+  command = "node scripts/mobo-build-scheduler-public.cjs"
   publish = "dist"
   functions = "netlify/functions"
 
