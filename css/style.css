@@ -10207,3 +10207,43 @@ textarea {
     -webkit-user-select: auto !important;
     user-select: auto !important;
 }
+
+/* 소멸 재화 날짜·시간 입력창 Safari 크기 보정 */
+#coin-update-modal #expire-date-val,
+#coin-update-modal #expire-time-val {
+    -webkit-appearance: none;
+    appearance: none;
+
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+
+    height: 42px;
+    min-height: 42px;
+    max-height: 42px;
+
+    box-sizing: border-box;
+    padding: 0 6px !important;
+    line-height: normal;
+    font-family: inherit;
+    text-align: center;
+    overflow: hidden;
+}
+
+/* iOS / iPadOS 날짜·시간 내부 표시 영역 */
+#coin-update-modal #expire-date-val::-webkit-date-and-time-value,
+#coin-update-modal #expire-time-val::-webkit-date-and-time-value {
+    min-width: 0;
+    margin: 0;
+    height: 40px;
+    line-height: 40px;
+    text-align: center;
+}
+
+/* WebKit 내부 날짜·시간 편집 영역 */
+#coin-update-modal #expire-date-val::-webkit-datetime-edit,
+#coin-update-modal #expire-time-val::-webkit-datetime-edit {
+    min-width: 0;
+    padding: 0;
+}
