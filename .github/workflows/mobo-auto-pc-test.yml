@@ -10,6 +10,7 @@ on:
       - staging
     paths:
       - 'scripts/mobo-auto-*.cjs'
+      - 'scripts/mobo-build-public.cjs'
       - 'scripts/mobo-qa-*.cjs'
       - 'scripts/mobo-scheduler-clock.cjs'
       - 'scripts/mobo-push-dedupe.cjs'
@@ -100,6 +101,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Verify public asset separation (offline)
+        run: |
+          node --check scripts/mobo-build-public.cjs
+          node scripts/mobo-build-public.cjs --self-test
+          node scripts/mobo-build-public.cjs
+          test -f dist/index.html
+          test -f dist/sw.js
+          test ! -e dist/scripts
+          test ! -e dist/netlify
+          test ! -e dist/index.zip
 
       - name: Verify production multi-subscriber modules (offline; no FCM)
         run: |
