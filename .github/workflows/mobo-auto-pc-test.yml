@@ -377,6 +377,9 @@ jobs:
         run: npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13
 
 
+      - name: Check QA pair one-shot send and duplicate protection (offline)
+        run: node scripts/mobo-auto-qa-pair-send.cjs
+
       - name: Check two-device planner isolation (offline)
         run: node scripts/mobo-auto-qa-pair-preview.cjs
 
