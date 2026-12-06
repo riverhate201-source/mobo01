@@ -1,0 +1,27 @@
+name: MoBo QA pair deployment offline
+on:
+  push:
+    branches: [qa-pair-test-prep]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify isolated pair server
+        run: |
+          node --check netlify/functions/mobo-qa-pair-test.mjs
+          node scripts/mobo-auto-qa-pair-send.cjs
+          node scripts/mobo-auto-qa-pair-preview.cjs
+          node scripts/mobo-build-qa-pair-public.cjs
+          test -f dist/index.html
+          test -f dist/_headers
+          test "$(find dist -type f | wc -l)" -eq 2
+          test "$(find netlify/functions -type f | wc -l)" -eq 1
+          test ! -e dist/sw.js
+          test ! -e dist/scripts

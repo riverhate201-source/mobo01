@@ -1,0 +1,7 @@
+[build]
+  command = "node scripts/mobo-build-qa-pair-public.cjs"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
