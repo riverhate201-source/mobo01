@@ -237,10 +237,23 @@ if(require.main===module){
         ? runQAReadOnly():runSelfTest())
         .catch(error=>{
             // Do not print raw Firebase error objects (may contain sensitive info).
-            const safe=error?.message;
-            const allowed=/^QA |^Firebase 프로젝트|^QA 트랜잭션|^Firebase 인증/.test(safe??'');
-            console.error('QA-046D-26 실패:',
-                allowed?safe:'읽기 전용 트랜잭션 검사 실패');
+            // Only fixed diagnostic categories; never print raw messages,
+            // credential material, UIDs, request details or stack traces.
+            const code = error?.code;
+            const grpc = {
+                3:'INVALID_ARGUMENT',4:'DEADLINE_EXCEEDED',
+                5:'NOT_FOUND',7:'PERMISSION_DENIED',8:'RESOURCE_EXHAUSTED',
+                9:'FAILED_PRECONDITION',10:'ABORTED',
+                13:'INTERNAL',14:'UNAVAILABLE',16:'UNAUTHENTICATED'
+            };
+            const category = Object.hasOwn(grpc, code) ? grpc[code] :
+                ['app/invalid-credential','app/invalid-argument',
+                 'app/invalid-service-account','app/network-error'].includes(code)
+                    ? code : 'UNCLASSIFIED';
+            const message = typeof error?.message === 'string' ? error.message : '';
+            const stage = message.startsWith('Netlify QA PREVIEW 거부:')
+                ? 'QA_PREFLIGHT' : 'QA_READ_OR_INITIALIZE';
+            console.error('QA-046D-26 실패:',stage,category);
             process.exitCode=1;
         });
 }
