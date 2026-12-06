@@ -155,14 +155,10 @@
                 <!-- 알림 -->
                 <div class="nav-section">
 
-                    <h4>알림</h4>
-
-                    <button type="button" id="mobo-push-enable-btn" class="menu-item" onclick="moboEnablePush()">
-                        푸시 알림 켜기
-                    </button>
+                    <h4>모보 알림</h4>
 
                     <button type="button" class="menu-item" onclick="moboOpenNotificationSettings()">
-                        알림 설정 (준비 중)
+                        알림 설정
                     </button>
 
                 </div>
@@ -2344,8 +2340,6 @@
         const MOBO_VAPID_KEY =
             "BPX54MCjOtE6g0hEEn-jtd7oCuaHhVLdXNwlnin8P1RcP0gn74c8nVerMf7f3a4RjeqbNPahhwhwkNU-5Q6LlXM";
 
-        let moboPushBusy = false;
-
         // QA-045G | 화면 활성 상태의 FCM 알림 처리
         let moboForegroundListenerReady = false;
 
@@ -2407,133 +2401,6 @@
             moboSetupForegroundNotifications();
         });
 
-        async function moboEnablePush() {
-            if (moboPushBusy) return;
-
-            const button =
-                document.getElementById('mobo-push-enable-btn');
-
-            moboPushBusy = true;
-
-            if (button) {
-                button.disabled = true;
-                button.textContent = '알림 연결 중...';
-            }
-
-            try {
-                // 1. 브라우저 지원 여부 확인
-                if (
-                    !window.isSecureContext ||
-                    !('serviceWorker' in navigator) ||
-                    !('Notification' in window) ||
-                    !('PushManager' in window)
-                ) {
-                    throw new Error(
-                        '이 환경에서는 웹 푸시 알림을 지원하지 않아요.'
-                    );
-                }
-
-                // 2. Firebase SDK 로딩 확인
-                if (
-                    typeof firebase === 'undefined' ||
-                    typeof firebase.messaging !== 'function'
-                ) {
-                    throw new Error(
-                        'Firebase SDK를 불러오지 못했어요.'
-                    );
-                }
-
-                // 3. Firebase 초기화
-                if (!firebase.apps.length) {
-                    firebase.initializeApp(moboFirebaseConfig);
-                }
-
-                // 4. 사용자 버튼 클릭으로 알림 권한 요청
-                // 다른 비동기 작업보다 먼저 실행
-                let permission = Notification.permission;
-
-                if (permission !== 'granted') {
-                    permission = await Notification.requestPermission();
-                }
-
-                if (permission !== 'granted') {
-                    throw new Error(
-                        '알림 권한이 허용되지 않았어요. 브라우저 설정을 확인해 주세요.'
-                    );
-                }
-
-                // 5. Firebase Messaging 지원 여부 확인
-                const supported =
-                    await firebase.messaging.isSupported();
-
-                if (!supported) {
-                    throw new Error(
-                        '현재 브라우저에서는 Firebase 메시징을 지원하지 않아요.'
-                    );
-                }
-
-                // 6. 기존 모보 서비스 워커 사용
-                const registration =
-                    await navigator.serviceWorker.register('./sw.js');
-
-                await navigator.serviceWorker.ready;
-
-                // 7. Firebase Messaging 연결
-                const messaging = firebase.messaging();
-
-                moboSetupForegroundNotifications();
-
-                // 8. FCM 토큰 발급
-                const token = await messaging.getToken({
-                    vapidKey: MOBO_VAPID_KEY,
-                    serviceWorkerRegistration: registration
-                });
-
-                if (!token) {
-                    throw new Error(
-                        'FCM 토큰을 발급받지 못했어요.'
-                    );
-                }
-
-                // 9. 테스트용 토큰 출력
-                // 다른 서버에는 전송하지 않음
-                console.log('MoBo FCM 토큰:', token);
-
-                // 테스트용: 휴대폰에서도 토큰을 복사할 수 있게 표시
-                window.prompt(
-                    'FCM 테스트 토큰입니다. 전체 선택 후 복사해 주세요.',
-                    token
-                );
-
-                if (button) {
-                    button.textContent = '푸시 알림 연결 완료';
-                }
-
-                alert(
-                    '모보 푸시 알림 연결 성공!\n\n' +
-                    '개발자 콘솔에서 FCM 토큰을 확인할 수 있어요.'
-                );
-
-            } catch (error) {
-                console.error('MoBo 푸시 연결 실패:', error);
-
-                if (button) {
-                    button.textContent = '푸시 알림 켜기';
-                }
-
-                alert(
-                    '푸시 알림 연결에 실패했어요.\n\n' +
-                    error.message
-                );
-
-            } finally {
-                moboPushBusy = false;
-
-                if (button) {
-                    button.disabled = false;
-                }
-            }
-        }
     </script>
 
     <script>
@@ -2953,16 +2820,29 @@
         }
 
         // 설정창 닫기
+        // 알림 설정 중복 저장 방지
+        let moboNotificationSaving = false;
+
+        // 설정창 닫기
         function moboCloseNotificationSettings() {
-            document.getElementById('mobo-noti-modal').style.display = 'none';
+            if (moboNotificationSaving) return;
+
+            document.getElementById('mobo-noti-modal')
+                .style.display = 'none';
         }
 
+        // 알림 설정 저장
         async function moboSaveNotificationSettings() {
+
+            if (moboNotificationSaving) return;
+
+            const saveButton = document.querySelector(
+                '#mobo-noti-modal .mobo-noti-save'
+            );
 
             const settings = {
                 enabled:
                     document.getElementById('mobo-noti-enabled').checked,
-
 
                 serial:
                     document.getElementById('mobo-noti-serial').checked,
@@ -2974,21 +2854,19 @@
                 attendance:
                     document.getElementById('mobo-noti-attendance').checked,
 
-
                 attendanceTime:
                     document.getElementById('mobo-noti-attendance-time').value
                     || '22:30',
+
                 expire:
                     document.getElementById('mobo-noti-expire').checked,
 
                 update:
                     document.getElementById('mobo-noti-update').checked,
 
-
                 serialTime:
                     document.getElementById('mobo-noti-serial-time').value
                     || '22:00',
-
 
                 expireDays:
                     Number(
@@ -2996,39 +2874,135 @@
                     )
             };
 
-            // 알림 ON이면 먼저 권한을 확인
-            if (
-                settings.enabled &&
-                (
-                    !('Notification' in window) ||
-                    Notification.permission !== 'granted'
-                )
-            ) {
-                alert(
-                    '먼저 메뉴에서 푸시 알림 켜기를 눌러\n' +
-                    '알림 권한을 허용해 주세요.'
-                );
-                return;
+            moboNotificationSaving = true;
+
+            if (saveButton) {
+                saveButton.disabled = true;
+                saveButton.textContent = '저장 중...';
             }
 
-            // 기존 기기 내부 저장 기능 유지
             try {
-                localStorage.setItem(
-                    MOBO_NOTI_STORAGE_KEY,
-                    JSON.stringify(settings)
-                );
 
-            } catch (error) {
-                console.error('알림 설정 저장 실패:', error);
-                alert('기기에 알림 설정을 저장하지 못했어요.');
-                return;
-            }
+                // 알림 ON일 때만 권한 확인
+                if (settings.enabled) {
 
-            // Firebase 서버와 설정 동기화
-            try {
-                await moboSyncNotificationSettingsToFirestore(settings);
+                    // 브라우저 지원 여부 확인
+                    if (
+                        !window.isSecureContext ||
+                        !('Notification' in window) ||
+                        !('serviceWorker' in navigator) ||
+                        !('PushManager' in window)
+                    ) {
+                        alert(
+                            '현재 환경에서는 푸시 알림을 지원하지 않아요.\n' +
+                            'iPhone에서는 모보를 홈 화면에 추가한 뒤 이용해 주세요.'
+                        );
 
-                // QA-046B | 설정 저장 후 출석 상태 등록
+                        return;
+                    }
+
+                    // 이미 알림 권한을 차단한 경우
+                    if (Notification.permission === 'denied') {
+                        alert(
+                            '알림 권한이 차단되어 있어요.\n' +
+                            '기기 또는 브라우저 설정에서 알림을 허용해 주세요.'
+                        );
+
+                        return;
+                    }
+
+                    // 신규 사용자는 저장 버튼을 눌렀을 때 권한 요청
+                    let permission = Notification.permission;
+
+                    if (permission === 'default') {
+                        permission = await Notification.requestPermission();
+                    }
+
+                    // 권한 상태 표시 갱신
+                    const permissionBadge =
+                        document.getElementById('mobo-noti-permission');
+
+                    if (permissionBadge) {
+
+                        const permissionText = {
+                            granted: '허용됨',
+                            denied: '차단됨',
+                            default: '아직 선택하지 않음'
+                        };
+
+                        permissionBadge.textContent =
+                            '권한 ' + (permissionText[permission] || '확인 불가');
+
+                        permissionBadge.classList.toggle(
+                            'is-granted',
+                            permission === 'granted'
+                        );
+                    }
+
+                    if (permission !== 'granted') {
+                        alert('알림 권한을 허용해야 자동 알림을 받을 수 있어요.');
+                        return;
+                    }
+
+                    // Firebase 지원 여부 확인
+                    if (
+                        typeof firebase === 'undefined' ||
+                        typeof firebase.messaging !== 'function' ||
+                        !(await firebase.messaging.isSupported())
+                    ) {
+                        alert('현재 환경에서 알림 연결을 완료할 수 없어요.');
+                        return;
+                    }
+                }
+
+                // 기존 기기 내부 저장 기능 유지
+                try {
+
+                    localStorage.setItem(
+                        MOBO_NOTI_STORAGE_KEY,
+                        JSON.stringify(settings)
+                    );
+
+                } catch (error) {
+
+                    console.error('알림 설정 저장 실패:', error);
+                    alert('기기에 알림 설정을 저장하지 못했어요.');
+
+                    return;
+                }
+
+                // 기존 Firebase 서버 동기화 유지
+                try {
+
+                    await moboSyncNotificationSettingsToFirestore(settings);
+
+                } catch (error) {
+
+                    console.error(
+                        'MoBo 알림 서버 동기화 실패:',
+                        error
+                    );
+
+                    alert(
+                        '기기에는 설정을 저장했지만\n' +
+                        '알림 서버 반영에 실패했어요.\n\n' +
+                        '인터넷 연결을 확인하고 다시 저장해 주세요.'
+                    );
+
+                    return;
+                }
+
+                // 앱이 열려 있을 때도 알림을 받을 수 있도록 연결
+                if (settings.enabled) {
+
+                    try {
+                        moboSetupForegroundNotifications();
+                    } catch (error) {
+                        console.warn('화면 알림 연결 실패:', error);
+                    }
+                }
+
+                // 기존 출석 상태 서버 동기화 유지
                 if (
                     settings.enabled &&
                     settings.attendance &&
@@ -3037,7 +3011,7 @@
                     moboQueueAttendanceSync();
                 }
 
-                // QA-044D-3D | 알림 ON 시 일정 자동 재등록
+                // 기존 연재 일정 서버 동기화 유지
                 if (
                     settings.enabled &&
                     typeof moboQueueScheduleAutoSync === 'function'
@@ -3045,31 +3019,33 @@
                     moboQueueScheduleAutoSync(true);
                 }
 
-                moboCloseNotificationSettings();
+                // 저장 성공 후 설정창 닫기
+                document.getElementById('mobo-noti-modal')
+                    .style.display = 'none';
 
                 if (settings.enabled) {
-                    alert(
-                        '알림 설정이 저장되었어요!\n\n' +
-                        '자동 알림 발송 기능은 준비 중이에요.'
-                    );
+                    alert('알림 설정이 저장되었어요!');
                 } else {
-                    alert(
-                        '알림 설정이 저장되었어요!\n\n' +
-                        '자동 알림 서버 등록을 해제했어요.'
-                    );
+                    alert('자동 알림을 껐어요.');
                 }
 
             } catch (error) {
-                console.error(
-                    'MoBo 알림 서버 동기화 실패:',
-                    error
-                );
+
+                console.error('MoBo 알림 설정 오류:', error);
 
                 alert(
-                    '기기에는 설정을 저장했지만\n' +
-                    'Firebase 서버 반영에 실패했어요.\n\n' +
-                    '인터넷 연결을 확인하고 다시 저장해 주세요.'
+                    '알림 설정을 완료하지 못했어요.\n' +
+                    '잠시 후 다시 시도해 주세요.'
                 );
+
+            } finally {
+
+                moboNotificationSaving = false;
+
+                if (saveButton) {
+                    saveButton.disabled = false;
+                    saveButton.textContent = '설정 저장';
+                }
             }
         }
 

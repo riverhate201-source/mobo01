@@ -339,7 +339,7 @@ let state = {
 let platformOrder = JSON.parse(localStorage.getItem('platformOrder')) || ['lezhin', 'bomtoon', 'ridi', 'mrblue'];
 
 window.onload = function () {
-    requestNotificationPermission(); // 1. 권한 확인 (기존과 똑같이 맨 위!)
+
 
     // 🛡️ [안전장치 1] 데이터 부르다 꼬여도 앱 멈추지 않게 방어!
     try { loadAllData(); } catch (e) { console.error("데이터 로드 에러:", e); }
@@ -14236,13 +14236,7 @@ window.onclick = function (event) {
     }
 };
 
-// 🚨 [1] 알림 권한 요청 (앱 켤 때 한 번 물어봅니다)
-function requestNotificationPermission() {
-    if (window.moboDeferTourPopup?.(requestNotificationPermission)) return;
-    if ("Notification" in window && Notification.permission === "default") {
-        Notification.requestPermission();
-    }
-}
+
 
 // 넷리파이 서버에서 업데이트 정보 가져오기 (확실한 팝업 + 애널리틱스 + 캐시 킬러 통합본!)
 async function checkRemoteUpdate() {
