@@ -1,7 +1,7 @@
 'use strict';
 
-// Production Netlify scheduler preparation. OFF by default; read-only PREVIEW
-// is the only enabled mode in this revision. No deployed functions or FCM.
+// Production Netlify scheduler preparation. OFF by default; CHECK and PREVIEW
+// are read-only. No FCM or production write capability in this revision.
 const assert = require('node:assert/strict');
 const {moboPlanFixedScheduledPreview} =
     require('./mobo-auto-fixed-scheduled-contract.cjs');
@@ -20,7 +20,7 @@ function assertProductionSite(env, context) {
     if (typeof expected !== 'string' || !SITE_ID_PATTERN.test(expected) ||
         context?.site?.id !== expected ||
         context?.site?.name !== SITE_NAME ||
-        context?.site?.url !== SITE_ORIGIN ||
+        ![SITE_ORIGIN, SITE_ORIGIN + '/'].includes(context?.site?.url) ||
         context?.deploy?.context !== 'production' ||
         context?.deploy?.published !== true) {
         throw new Error('Production site or published deploy not verified');
@@ -89,10 +89,23 @@ async function moboHandleProductionScheduled({
     }
     const mode = env.MOBO_PRODUCTION_MODE || 'OFF';
     if (mode === 'OFF') return {status:'PRODUCTION_DISABLED', slot};
-    if (mode !== 'PREVIEW') {
+    if (!['CHECK', 'PREVIEW'].includes(mode)) {
         throw new Error('Production LIVE is not installed or authorized');
     }
     assertProductionSite(env, context);
+    // Scheduled functions cannot be invoked at a public URL. CHECK is for
+    // an operator's Netlify Run now test (or the next scheduled invocation).
+    // No schedule documents, tokens, user identifiers or writes are needed.
+    if (mode === 'CHECK') {
+        const db = await openDb(readPreviewCredential(env));
+        const result = await db.collection('pushSubscriptions')
+            .where('enabled', '==', true)
+            .select('enabled').limit(1).get();
+        if (!Number.isSafeInteger(result?.size) || result.size < 0 ||
+            result.size > 1) throw new Error('Invalid connection check response');
+        return {status:'PRODUCTION_READ_CONNECTION_OK', slot,
+            activeSubscriptionExists:result.size === 1};
+    }
     if (!request || typeof request.json !== 'function') {
         throw new Error('Invalid scheduled request');
     }
@@ -200,6 +213,28 @@ async function runSelfTest() {
         assert.equal(result.privateData,undefined);
         assert.equal(opens,count+1);
     }
+    const checkDb = {
+        collection(name) {
+            assert.equal(name, 'pushSubscriptions');
+            return {where(field, op, val) {
+                assert.deepEqual([field,op,val], ['enabled','==',true]);
+                return {select(field) {
+                    assert.equal(field,'enabled');
+                    return {limit(n) {
+                        assert.equal(n,1);
+                        return {get:async()=>({size:1})};
+                    }};
+                }};
+            }};
+        }
+    };
+    const check = await moboHandleProductionScheduled({
+        slot:'SERIAL_EXPIRE', context, env:{...env, MOBO_PRODUCTION_MODE:'CHECK'},
+        openDb:async()=>checkDb,
+        dispatch:async()=>{throw new Error('must not dispatch in CHECK');}
+    });
+    assert.deepEqual(check,{status:'PRODUCTION_READ_CONNECTION_OK',
+        slot:'SERIAL_EXPIRE',activeSubscriptionExists:true});
     assert.equal(runs,2);
     console.log('MOBO production scheduled runtime PREVIEW contract PASS');
     console.log('LIVE blocked; real Firebase and FCM calls: 0');
