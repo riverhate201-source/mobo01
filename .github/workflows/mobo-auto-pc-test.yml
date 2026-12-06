@@ -108,6 +108,13 @@ jobs:
             node "$file"
           done
 
+      - name: Verify production Netlify preview contract (offline)
+        run: |
+          node --check scripts/mobo-auto-production-runtime.cjs
+          node scripts/mobo-auto-production-runtime.cjs
+          node --check scripts/mobo-netlify-production-ready/mobo-production-serial-expire.mjs
+          node --check scripts/mobo-netlify-production-ready/mobo-production-attendance.mjs
+
       - name: Offline real-frontend return and alert boundary matrix (no network)
         run: |
           node --check scripts/mobo-qa-offline-regression-matrix.cjs
