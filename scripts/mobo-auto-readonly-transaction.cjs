@@ -15,7 +15,8 @@ const {moboAssertNetlifyQAEnvironment} =
 
 const QA_PROJECT = 'mobo-qa-2026';
 const FIVE_MINUTES = 5 * 60 * 1000;
-const READ_ONLY = Object.freeze({readOnly: true, maxAttempts: 1});
+// Firestore read-only transactions are not retried; maxAttempts is read-write only.
+const READ_ONLY = Object.freeze({readOnly: true});
 
 function moboReadOnlyTxnScope(now, kind = 'serial') {
     if (!Number.isSafeInteger(now) || now < 0) {
