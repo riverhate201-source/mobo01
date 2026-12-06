@@ -47,6 +47,8 @@ function runReturn({days,pending=null,previous=null}){
     const FakeDate=class extends Date{static now(){return now;}};
     const context={
         Date:FakeDate,localStorage,
+        // Browser global used by the onboarding popup deferral guard.
+        window:{moboDeferTourPopup:()=>false},
         // Real frontend depends on these date helpers from custom.js.
         getWebtoonDate:()=>new FakeDate(now),
         formatDate:d=>d.toISOString().slice(0,10),
