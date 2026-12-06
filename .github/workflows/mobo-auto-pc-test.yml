@@ -101,6 +101,13 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Verify production multi-subscriber modules (offline; no FCM)
+        run: |
+          for file in scripts/mobo-auto-production-source.cjs scripts/mobo-auto-production-candidates.cjs scripts/mobo-auto-production-dispatch.cjs; do
+            node --check "$file"
+            node "$file"
+          done
+
       - name: Offline real-frontend return and alert boundary matrix (no network)
         run: |
           node --check scripts/mobo-qa-offline-regression-matrix.cjs
