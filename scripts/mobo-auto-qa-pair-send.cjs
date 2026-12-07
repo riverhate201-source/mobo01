@@ -14,6 +14,11 @@ const {moboSelectScopedQACredential} = require('./mobo-auto-qa-sender-policy.cjs
 const EXPECTED=[['serial','attendance'],['expire']];
 const LABELS=['GALAXY','IPAD'];
 const CLAIMS='qaPairTestClaims';
+const ROUND2_CLAIMS='qaPairTestClaimsRound2';
+function validateRound(round){
+    if(!['1','2'].includes(round))throw Error('PAIR_ROUND_INVALID');
+    return round;
+}
 function pairFrom(raw){
     if(typeof raw!=='string')throw Error('PAIR_REQUIRED');
     const pair=raw.split(',').map(x=>x.trim());
@@ -28,7 +33,8 @@ function assertGate(env,now){
        env.MOBO_QA_PAIR_TEST_DATE!==moboKSTDate(now))throw Error('PAIR_SEND_NOT_AUTHORIZED');
     const pair=pairFrom(env.MOBO_QA_MULTI_TEST_UIDS);
     const account=moboSelectScopedQACredential(env,'LIVE');
-    return {pair,account,date:env.MOBO_QA_PAIR_TEST_DATE};
+    const round=validateRound(env.MOBO_QA_PAIR_TEST_ROUND??'1');
+    return {pair,account,date:env.MOBO_QA_PAIR_TEST_DATE,round};
 }
 async function readPair(db,pair){
     const results=await Promise.all(pair.map(uid=>moboReadScopedSources(db,uid)));
@@ -49,26 +55,39 @@ function plan(record,date,i){
     return kinds;
 }
 // Reuse persistent claim implementation, mapped only to a test collection.
-function claimDB(db){
+function claimDB(db,round){
+    validateRound(round);
     return {collection(name){
         if(name!=='pushDeliveryClaims')throw Error('CLAIM_SCOPE_DENIED');
-        return db.collection(CLAIMS);
+        return db.collection(round==='2'?ROUND2_CLAIMS:CLAIMS);
     }};
 }
-function message(kind,token){
+function message(kind,token,round){
     const t=moboQAPushTargets();
     const names={serial:'연재',expire:'재화 소멸',attendance:'미출석'};
     if(!Object.hasOwn(names,kind))throw Error('PAIR_KIND_INVALID');
-    return {token,notification:{title:'MoBo QA '+names[kind]+' 알림',body:'두 기기 알림 분리 테스트입니다.'},
+    return {token,notification:{title:'MoBo QA '+(round==='2'?'2차 ':'')+names[kind]+' 알림',body:round==='2'?'2차 잠금화면 수신 테스트입니다.':'두 기기 알림 분리 테스트입니다.'},
         webpush:{headers:{TTL:'600',Urgency:'high'},notification:{icon:t.icon,badge:t.badge},fcmOptions:{link:t.link}}};
 }
-async function runPair({db,send,pair,date,clock=Date.now}){
+async function runPair({db,send,pair,date,round='1',clock=Date.now}){
+    validateRound(round);
     pair=pairFrom(pair.join(','));
     if(typeof send!=='function'||moboKSTDate(clock())!==date)throw Error('PAIR_DATE_EXPIRED');
     const records=await readPair(db,pair);
     const plans=records.map((x,i)=>plan(x,date,i));
-    const summary={planned:3,acceptedByFCM:0,alreadyClaimed:0,errors:0,devices:[]};
-    const claims=claimDB(db);
+    // An explicitly approved second test is not an automatic retry.
+    // Require first-round sends to have been recorded as accepted, never
+    // override an uncertain or missing first-round outcome.
+    if(round==='2'){
+        for(let i=0;i<pair.length;i++){
+            for(const kind of plans[i]){
+                const snap=await db.collection(CLAIMS).doc(makeDeliveryKey(pair[i],date,kind)).get();
+                if(!snap?.exists||snap.data()?.status!=='sent')throw Error('PAIR_FIRST_ROUND_NOT_CONFIRMED');
+            }
+        }
+    }
+    const summary={round,planned:3,acceptedByFCM:0,alreadyClaimed:0,errors:0,devices:[]};
+    const claims=claimDB(db,round);
     for(let i=0;i<records.length;i++){
         for(const kind of plans[i]){
             if(moboKSTDate(clock())!==date)throw Error('PAIR_DATE_EXPIRED');
@@ -85,7 +104,7 @@ async function runPair({db,send,pair,date,clock=Date.now}){
                 if(!await claimDeliveryOnce(claims,uid,date,kind)){
                     item.status='ALREADY_CLAIMED';summary.alreadyClaimed++;
                 }else{
-                    await moboCompleteClaimedSend({db:claims,uid,date,kind,send:()=>send(message(kind,latest[i].sub.token))});
+                    await moboCompleteClaimedSend({db:claims,uid,date,kind,send:()=>send(message(kind,latest[i].sub.token,round))});
                     item.status='FCM_ACCEPTED';summary.acceptedByFCM++;
                 }
             }catch(error){
@@ -102,7 +121,7 @@ async function runPair({db,send,pair,date,clock=Date.now}){
 async function handle({env=process.env,clock=Date.now,open,sendFactory}={}){
     moboAssertQANetlifyRuntimeIdentity(env);
     if(!env.MOBO_QA_PAIR_SEND_MODE||env.MOBO_QA_PAIR_SEND_MODE==='OFF')return {status:'QA_PAIR_DISABLED'};
-    const {pair,account,date}=assertGate(env,clock());
+    const {pair,account,date,round}=assertGate(env,clock());
     let app;
     if(!open||!sendFactory){
         const {initializeApp,cert,getApps}=require('firebase-admin/app');
@@ -113,7 +132,7 @@ async function handle({env=process.env,clock=Date.now,open,sendFactory}={}){
         if(app.options.projectId!=='mobo-qa-2026')throw Error('QA_PROJECT_DENIED');
         open=()=>getFirestore(app);sendFactory=()=>msg=>getMessaging(app).send(msg);
     }
-    const result=await runPair({db:await open(account),send:await sendFactory(account),pair,date,clock});
+    const result=await runPair({db:await open(account),send:await sendFactory(account),pair,date,round,clock});
     return {status:result.errors?'QA_PAIR_NEEDS_REVIEW':'QA_PAIR_TEST_COMPLETED',...result};
 }
 async function selfTest(){
@@ -123,17 +142,24 @@ async function selfTest(){
     const subs=[{...shared,token:'SYNTHETIC_GALAXY_TOKEN_A',serial:true,expire:false,attendance:true,attendanceStatus:{date,lezhin:false,bomtoon:false}},
         {...shared,token:'SYNTHETIC_IPAD_TOKEN_B_2',serial:false,expire:true,attendance:false}];
     const schedule={version:2,timezone:'Asia/Seoul',serialTime:'22:00',expireDays:1,days:[date+'~2~1']};
-    const claims=new Map();let sent=[];
+    const claims=new Map(),round2Claims=new Map();let sent=[];
     const db={collection(name){
-        assert.ok(['pushSubscriptions','pushSchedules',CLAIMS].includes(name));
+        assert.ok(['pushSubscriptions','pushSchedules',CLAIMS,ROUND2_CLAIMS].includes(name));
         return {doc(id){
-            if(name===CLAIMS)return {async create(data){if(claims.has(id))throw Object.assign(Error('duplicate'),{code:6});claims.set(id,data);},
-                async update(data){assert.ok(claims.has(id));claims.set(id,{...claims.get(id),...data});}};
+            if(name===CLAIMS||name===ROUND2_CLAIMS){
+                const store=name===CLAIMS?claims:round2Claims;
+                return {async get(){return {exists:store.has(id),data:()=>store.get(id)};},
+                    async create(data){if(store.has(id))throw Object.assign(Error('duplicate'),{code:6});store.set(id,data);},
+                    async update(data){assert.ok(store.has(id));store.set(id,{...store.get(id),...data});}};
+            }
             const i=pair.indexOf(id);assert.ok(i>=0);
             return {async get(){return {id,exists:true,data:()=>name==='pushSubscriptions'?subs[i]:schedule};}};
         }};
     }};
     const input={db,pair,date,clock,send:async msg=>{sent.push(msg);}};
+    await assert.rejects(()=>runPair({...input,round:'2'}),/PAIR_FIRST_ROUND_NOT_CONFIRMED/);
+    await assert.rejects(()=>runPair({...input,round:'3'}),/PAIR_ROUND_INVALID/);
+    assert.equal(sent.length,0);
     const first=await runPair(input);
     assert.equal(first.acceptedByFCM,3);
     assert.deepEqual(sent.map(x=>[x.token,x.notification.title]),[
@@ -142,9 +168,15 @@ async function selfTest(){
     assert.ok(claims.has(makeDeliveryKey(pair[0],date,'serial')));
     const second=await runPair(input);
     assert.equal(second.alreadyClaimed,3);assert.equal(sent.length,3);
+    const next=await runPair({...input,round:'2'});
+    assert.equal(next.round,'2');assert.equal(next.acceptedByFCM,3);
+    assert.equal(claims.size,3);assert.equal(round2Claims.size,3);
+    assert.ok(sent.slice(3).every(x=>x.notification.title.includes('2차')));
+    const repeated=await runPair({...input,round:'2'});
+    assert.equal(repeated.alreadyClaimed,3);assert.equal(sent.length,6);
     subs[1].token=subs[0].token;
     await assert.rejects(()=>runPair(input),/PAIR_TOKEN_DUPLICATE/);
-    assert.equal(sent.length,3);
+    assert.equal(sent.length,6);
     const env={SITE_ID:'b1680059-2ea4-4120-9f29-62c4298f9ef7',SITE_NAME:'mobo-push-qa',URL:'https://mobo-push-qa.netlify.app',
         MOBO_QA_PAIR_SEND_MODE:'OFF'};
     assert.deepEqual(await handle({env,clock,open:()=>{throw Error('NO_READ');}}),{status:'QA_PAIR_DISABLED'});
