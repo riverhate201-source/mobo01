@@ -15,8 +15,9 @@ const EXPECTED=[['serial','attendance'],['expire']];
 const LABELS=['GALAXY','IPAD'];
 const CLAIMS='qaPairTestClaims';
 const ROUND2_CLAIMS='qaPairTestClaimsRound2';
+const PROBE_CLAIMS=Object.freeze({'3':'qaGalaxyNotificationProbeClaims','4':'qaGalaxyDataProbeClaims'});
 function validateRound(round){
-    if(!['1','2'].includes(round))throw Error('PAIR_ROUND_INVALID');
+    if(!['1','2','3','4'].includes(round))throw Error('PAIR_ROUND_INVALID');
     return round;
 }
 function pairFrom(raw){
@@ -59,7 +60,7 @@ function claimDB(db,round){
     validateRound(round);
     return {collection(name){
         if(name!=='pushDeliveryClaims')throw Error('CLAIM_SCOPE_DENIED');
-        return db.collection(round==='2'?ROUND2_CLAIMS:CLAIMS);
+        return db.collection(PROBE_CLAIMS[round]||(round==='2'?ROUND2_CLAIMS:CLAIMS));
     }};
 }
 function message(kind,token,round){
@@ -69,8 +70,46 @@ function message(kind,token,round){
     return {token,notification:{title:'MoBo QA '+(round==='2'?'2차 ':'')+names[kind]+' 알림',body:round==='2'?'2차 잠금화면 수신 테스트입니다.':'두 기기 알림 분리 테스트입니다.'},
         webpush:{headers:{TTL:'600',Urgency:'high'},notification:{icon:t.icon,badge:t.badge},fcmOptions:{link:t.link}}};
 }
+// Separate single-message A/B transport probes. No scheduled candidate or
+// production delivery claim is consumed. Only the approved Galaxy is sent to.
+function probeMessage(token,round){
+    const t=moboQAPushTargets();
+    const common={token,webpush:{headers:{TTL:'600',Urgency:'high'}}};
+    if(round==='3')return {...common,notification:{title:'MoBo QA 알림 방식 테스트',body:'잠금화면 알림 수신 확인용입니다.'},
+        webpush:{...common.webpush,notification:{icon:t.icon,badge:t.badge,tag:'mobo-qa-notification-test',renotify:true},fcmOptions:{link:t.link}}};
+    if(round==='4')return {...common,data:{moboQaProbe:'DATA_TEST'}};
+    throw Error('PROBE_ROUND_INVALID');
+}
+async function runProbe({db,send,pair,date,round,clock=Date.now}){
+    if(!Object.hasOwn(PROBE_CLAIMS,round))throw Error('PROBE_ROUND_INVALID');
+    pair=pairFrom(pair.join(','));
+    if(typeof send!=='function'||moboKSTDate(clock())!==date)throw Error('PAIR_DATE_EXPIRED');
+    const first=await readPair(db,pair);
+    const uid=pair[0];
+    if(first[0].sub.enabled!==true||first[0].sub.serial!==true)throw Error('GALAXY_OPT_IN_REQUIRED');
+    const kind='serial';
+    if(round==='4'){
+        const prior=await db.collection(PROBE_CLAIMS['3']).doc(makeDeliveryKey(uid,date,kind)).get();
+        if(!prior?.exists||prior.data()?.status!=='sent')throw Error('NOTIFICATION_PROBE_NOT_CONFIRMED');
+    }
+    const latest=await readPair(db,pair);
+    if(latest[0].sub.token!==first[0].sub.token||latest[0].sub.enabled!==true||latest[0].sub.serial!==true||
+        moboKSTDate(clock())!==date)throw Error('GALAXY_CHANGED');
+    const claims=claimDB(db,round);
+    const result={round,device:'GALAXY',transport:round==='3'?'NOTIFICATION':'DATA',planned:1,acceptedByFCM:0,alreadyClaimed:0,errors:0};
+    if(!await claimDeliveryOnce(claims,uid,date,kind)){result.alreadyClaimed=1;return result;}
+    try{
+        await moboCompleteClaimedSend({db:claims,uid,date,kind,send:()=>send(probeMessage(latest[0].sub.token,round))});
+        result.acceptedByFCM=1;
+    }catch(error){
+        if(error?.fcmAccepted===true)result.acceptedByFCM=1;
+        result.errors=1;
+    }
+    return result;
+}
 async function runPair({db,send,pair,date,round='1',clock=Date.now}){
     validateRound(round);
+    if(Object.hasOwn(PROBE_CLAIMS,round))return runProbe({db,send,pair,date,round,clock});
     pair=pairFrom(pair.join(','));
     if(typeof send!=='function'||moboKSTDate(clock())!==date)throw Error('PAIR_DATE_EXPIRED');
     const records=await readPair(db,pair);
@@ -142,12 +181,12 @@ async function selfTest(){
     const subs=[{...shared,token:'SYNTHETIC_GALAXY_TOKEN_A',serial:true,expire:false,attendance:true,attendanceStatus:{date,lezhin:false,bomtoon:false}},
         {...shared,token:'SYNTHETIC_IPAD_TOKEN_B_2',serial:false,expire:true,attendance:false}];
     const schedule={version:2,timezone:'Asia/Seoul',serialTime:'22:00',expireDays:1,days:[date+'~2~1']};
-    const claims=new Map(),round2Claims=new Map();let sent=[];
+    const claims=new Map(),round2Claims=new Map(),probe3=new Map(),probe4=new Map();let sent=[];
     const db={collection(name){
-        assert.ok(['pushSubscriptions','pushSchedules',CLAIMS,ROUND2_CLAIMS].includes(name));
+        assert.ok(['pushSubscriptions','pushSchedules',CLAIMS,ROUND2_CLAIMS,...Object.values(PROBE_CLAIMS)].includes(name));
         return {doc(id){
-            if(name===CLAIMS||name===ROUND2_CLAIMS){
-                const store=name===CLAIMS?claims:round2Claims;
+            if([CLAIMS,ROUND2_CLAIMS,...Object.values(PROBE_CLAIMS)].includes(name)){
+                const store=name===CLAIMS?claims:name===ROUND2_CLAIMS?round2Claims:name===PROBE_CLAIMS['3']?probe3:probe4;
                 return {async get(){return {exists:store.has(id),data:()=>store.get(id)};},
                     async create(data){if(store.has(id))throw Object.assign(Error('duplicate'),{code:6});store.set(id,data);},
                     async update(data){assert.ok(store.has(id));store.set(id,{...store.get(id),...data});}};
@@ -158,7 +197,8 @@ async function selfTest(){
     }};
     const input={db,pair,date,clock,send:async msg=>{sent.push(msg);}};
     await assert.rejects(()=>runPair({...input,round:'2'}),/PAIR_FIRST_ROUND_NOT_CONFIRMED/);
-    await assert.rejects(()=>runPair({...input,round:'3'}),/PAIR_ROUND_INVALID/);
+    await assert.rejects(()=>runPair({...input,round:'5'}),/PAIR_ROUND_INVALID/);
+    await assert.rejects(()=>runPair({...input,round:'4'}),/NOTIFICATION_PROBE_NOT_CONFIRMED/);
     assert.equal(sent.length,0);
     const first=await runPair(input);
     assert.equal(first.acceptedByFCM,3);
@@ -174,9 +214,24 @@ async function selfTest(){
     assert.ok(sent.slice(3).every(x=>x.notification.title.includes('2차')));
     const repeated=await runPair({...input,round:'2'});
     assert.equal(repeated.alreadyClaimed,3);assert.equal(sent.length,6);
+    const a=await runPair({...input,round:'3'});
+    assert.equal(a.acceptedByFCM,1);
+    assert.equal(sent[6].token,subs[0].token);
+    assert.ok(sent[6].notification);
+    assert.equal(sent[6].data,undefined);
+    assert.equal((await runPair({...input,round:'3'})).alreadyClaimed,1);
+    const b=await runPair({...input,round:'4'});
+    assert.equal(b.acceptedByFCM,1);
+    assert.equal(sent[7].token,subs[0].token);
+    assert.deepEqual(sent[7].data,{moboQaProbe:'DATA_TEST'});
+    assert.equal(sent[7].notification,undefined);
+    assert.equal(sent[7].webpush.notification,undefined);
+    assert.deepEqual(sent[7].webpush.headers,sent[6].webpush.headers);
+    assert.equal((await runPair({...input,round:'4'})).alreadyClaimed,1);
+    assert.equal(probe3.size,1);assert.equal(probe4.size,1);
     subs[1].token=subs[0].token;
     await assert.rejects(()=>runPair(input),/PAIR_TOKEN_DUPLICATE/);
-    assert.equal(sent.length,6);
+    assert.equal(sent.length,8);
     const env={SITE_ID:'b1680059-2ea4-4120-9f29-62c4298f9ef7',SITE_NAME:'mobo-push-qa',URL:'https://mobo-push-qa.netlify.app',
         MOBO_QA_PAIR_SEND_MODE:'OFF'};
     assert.deepEqual(await handle({env,clock,open:()=>{throw Error('NO_READ');}}),{status:'QA_PAIR_DISABLED'});
