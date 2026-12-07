@@ -1289,235 +1289,251 @@
 
                 <!-- 기존 계산기 및 빠른 차감: 기능 유지 -->
                 <div id="calc-classic-view">
+                    <div class="mobo-modal-scroll" id="mobo-calc-scroll">
+                        <div id="mobo-calc-fields">
 
 
-                    <!-- 기존 정주행 계산기 영역 시작 -->
-                    <div id="calc-standard-section" role="tabpanel" aria-labelledby="calc-mode-calc">
+                            <!-- 기존 정주행 계산기 영역 시작 -->
+                            <div id="calc-standard-section" role="tabpanel" aria-labelledby="calc-mode-calc">
 
-                        <!-- 정주행 계산기의 하위 기능 -->
-
-
-                        <!-- 플랫폼 선택 + 여러 작품 누적 계산 -->
-                        <div class="calc-platform-line">
-
-                            <select id="calc-platform" class="modal-select" style="font-weight: bold;"
-                                onchange="updateCalcLabels()">
-                                <option value="coin">레진 / 봄툰 (코인)</option>
-                                <option value="cash">리디 (캐시)</option>
-                                <option value="won">미블 (머니)</option>
-                            </select>
-
-                            <button type="button" class="mobo-cum-entry-link" onclick="moboCumOpen()"
-                                aria-label="여러 작품 누적 계산 열기">
-                                <span>여러작품</span>
-                                <span>누적계산</span>
-                            </button>
-
-                        </div>
+                                <!-- 정주행 계산기의 하위 기능 -->
 
 
-                        <!-- 총 화수 + 현재 진도 : 가로 2열 -->
-                        <div class="calc-input-pair">
-                            <div class="calc-input-field">
-                                <label for="calc-total">작품 총 화수</label>
-                                <input type="text" id="calc-total" inputmode="numeric" maxlength="6"
-                                    placeholder="예: 100" onfocus="this.dataset.lastValidCalc = this.value"
-                                    oninput="moboLimitCalcInteger(this)">
-                            </div>
+                                <!-- 플랫폼 선택 + 여러 작품 누적 계산 -->
+                                <div class="calc-platform-line">
 
-                            <div class="calc-input-field">
-                                <label for="calc-current">내가 본 화수</label>
-                                <input type="text" id="calc-current" inputmode="numeric" maxlength="6"
-                                    placeholder="예: 15" onfocus="this.dataset.lastValidCalc = this.value"
-                                    oninput="moboLimitCalcInteger(this)">
-                            </div>
-                        </div>
+                                    <select id="calc-platform" class="modal-select" style="font-weight: bold;"
+                                        onchange="updateCalcLabels()">
+                                        <option value="coin">레진 / 봄툰 (코인)</option>
+                                        <option value="cash">리디 (캐시)</option>
+                                        <option value="won">미블 (머니)</option>
+                                    </select>
 
-                        <div style="margin-bottom: 15px;">
-                            <label id="calc-price-label" style="font-size: 13px; color: #666;">1화당
-                                코인</label>
-                            <input type="text" id="calc-price" inputmode="numeric" maxlength="6" placeholder="예: 3"
-                                onfocus="this.dataset.lastValidCalc = this.value" oninput="moboLimitCalcInteger(this)"
-                                style="margin-bottom: 5px; margin-top: 2px; width: 100%; box-sizing: border-box; padding: 8px;">
-                        </div>
+                                    <button type="button" class="mobo-cum-entry-link" onclick="moboCumOpen()"
+                                        aria-label="여러 작품 누적 계산 열기">
+                                        <span>여러작품</span>
+                                        <span>누적계산</span>
+                                    </button>
 
-                        <div class="coinback-box" style="margin-bottom: 15px; padding: 12px; border-radius: 8px;">
-                            <label class="coinback-label"
-                                style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: normal; cursor: pointer;">
-                                <input type="checkbox" id="calc-coinback-toggle" onchange="toggleCoinbackInput()"
-                                    style="margin: 0; width: 16px; height: 16px;">
-                                코인백 / 페이백(이벤트) 적용하기
-                            </label>
-                            <div id="calc-coinback-area" style="display: none; margin-top: 10px;">
-                                <label style="font-size: 12px; color: #666;">몇 퍼센트 돌려받나요? (%)</label>
-                                <input type="text" id="calc-coinback-percent" inputmode="numeric" maxlength="3"
-                                    placeholder="예: 50" onfocus="this.dataset.lastValidPercent = this.value"
-                                    oninput="moboLimitCoinbackPercent(this)"
-                                    style="margin-top: 5px; margin-bottom: 0; width: 100%; box-sizing: border-box; padding: 8px;">
-                            </div>
-                        </div>
-
-
-                        <button id="calc-calculate-btn" onclick="calculateCoins()"
-                            class="save-btn calc-btn-full calc-mb-15">
-                            얼마나 필요할까?
-                        </button>
-
-
-                        <div id="calc-result-box" style="display: none;">
-
-
-                            <!-- 계산 결과 : 가로 2열 -->
-                            <div class="calc-result-summary">
-
-                                <div class="calc-summary-item">
-                                    <span class="calc-summary-label">
-                                        남은 화수
-                                    </span>
-                                    <span class="calc-summary-value">
-                                        <span id="calc-remain-ep">0</span>화
-                                    </span>
                                 </div>
 
-                                <div class="calc-summary-item">
-                                    <span class="calc-summary-label">
-                                        필요한 금액
-                                    </span>
-                                    <span class="calc-summary-value">
-                                        <span id="calc-need-coin">0</span>
-                                    </span>
+
+                                <!-- 총 화수 + 현재 진도 : 가로 2열 -->
+                                <div class="calc-input-pair">
+                                    <div class="calc-input-field">
+                                        <label for="calc-total">작품 총 화수</label>
+                                        <input type="text" id="calc-total" inputmode="numeric" maxlength="6"
+                                            placeholder="예: 100" onfocus="this.dataset.lastValidCalc = this.value"
+                                            oninput="moboLimitCalcInteger(this)">
+                                    </div>
+
+                                    <div class="calc-input-field">
+                                        <label for="calc-current">내가 본 화수</label>
+                                        <input type="text" id="calc-current" inputmode="numeric" maxlength="6"
+                                            placeholder="예: 15" onfocus="this.dataset.lastValidCalc = this.value"
+                                            oninput="moboLimitCalcInteger(this)">
+                                    </div>
                                 </div>
 
-                            </div>
+                                <div style="margin-bottom: 15px;">
+                                    <label id="calc-price-label" style="font-size: 13px; color: #666;">1화당
+                                        코인</label>
+                                    <input type="text" id="calc-price" inputmode="numeric" maxlength="6"
+                                        placeholder="예: 3" onfocus="this.dataset.lastValidCalc = this.value"
+                                        oninput="moboLimitCalcInteger(this)"
+                                        style="margin-bottom: 5px; margin-top: 2px; width: 100%; box-sizing: border-box; padding: 8px;">
+                                </div>
+
+                                <div class="coinback-box"
+                                    style="margin-bottom: 15px; padding: 12px; border-radius: 8px;">
+                                    <label class="coinback-label"
+                                        style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: normal; cursor: pointer;">
+                                        <input type="checkbox" id="calc-coinback-toggle"
+                                            onchange="toggleCoinbackInput()"
+                                            style="margin: 0; width: 16px; height: 16px;">
+                                        코인백 / 페이백(이벤트) 적용하기
+                                    </label>
+                                    <div id="calc-coinback-area" style="display: none; margin-top: 10px;">
+                                        <label style="font-size: 12px; color: #666;">몇 퍼센트 돌려받나요? (%)</label>
+                                        <input type="text" id="calc-coinback-percent" inputmode="numeric" maxlength="3"
+                                            placeholder="예: 50" onfocus="this.dataset.lastValidPercent = this.value"
+                                            oninput="moboLimitCoinbackPercent(this)"
+                                            style="margin-top: 5px; margin-bottom: 0; width: 100%; box-sizing: border-box; padding: 8px;">
+                                    </div>
+                                </div>
+
+
+                                <button id="calc-calculate-btn" onclick="calculateCoins()"
+                                    class="save-btn calc-btn-full calc-mb-15">
+                                    얼마나 필요할까?
+                                </button>
+
+
+                                <div id="calc-result-box" style="display: none;">
+
+
+                                    <!-- 계산 결과 : 가로 2열 -->
+                                    <div class="calc-result-summary">
+
+                                        <div class="calc-summary-item">
+                                            <span class="calc-summary-label">
+                                                남은 화수
+                                            </span>
+                                            <span class="calc-summary-value">
+                                                <span id="calc-remain-ep">0</span>화
+                                            </span>
+                                        </div>
+
+                                        <div class="calc-summary-item">
+                                            <span class="calc-summary-label">
+                                                필요한 금액
+                                            </span>
+                                            <span class="calc-summary-value">
+                                                <span id="calc-need-coin">0</span>
+                                            </span>
+                                        </div>
+
+                                    </div>
 
 
 
-                            <div id="calc-coinback-result" style="display: none;">
-                                <p class="calc-text-coinback">돌려받는 금액: <span id="calc-back-coin">0</span></p>
-                                <p class="calc-text-extra">👉 <span id="calc-extra-ep">0</span>화 더 볼 수
-                                    있어요!</p>
-                            </div>
+                                    <div id="calc-coinback-result" style="display: none;">
+                                        <p class="calc-text-coinback">돌려받는 금액: <span id="calc-back-coin">0</span></p>
+                                        <p class="calc-text-extra">👉 <span id="calc-extra-ep">0</span>화 더 볼 수
+                                            있어요!</p>
+                                    </div>
 
 
 
-                            <div class="calc-deduct-info">
+                                    <div class="calc-deduct-info">
 
-                                <div id="calc-wallet-wrap" class="calc-wallet-wrap" style="display: none;">
+                                        <div id="calc-wallet-wrap" class="calc-wallet-wrap" style="display: none;">
 
-                                    <div class="calc-wallet-row mobo-cum-wallet-row">
+                                            <div class="calc-wallet-row mobo-cum-wallet-row">
 
-                                        <select id="calc-deduct-wallet" class="modal-select calc-wallet-select"
-                                            aria-label="차감할 지갑 선택" onchange="updateCalcBalanceNotice()">
-                                        </select>
+                                                <select id="calc-deduct-wallet" class="modal-select calc-wallet-select"
+                                                    aria-label="차감할 지갑 선택" onchange="updateCalcBalanceNotice()">
+                                                </select>
 
-                                        <button type="button" id="mobo-cum-add-coin" class="mobo-cum-add-from-result"
+                                                <button type="button" id="mobo-cum-add-coin"
+                                                    class="mobo-cum-add-from-result" onclick="moboCumAddFromClassic()"
+                                                    disabled>
+                                                    + 누적 담기
+                                                </button>
+
+                                            </div>
+                                        </div>
+
+                                        <p id="calc-balance-notice" class="calc-balance-notice" role="status"
+                                            aria-live="polite" style="display: none;">
+                                        </p>
+
+                                    </div>
+
+
+                                    <div id="mobo-cum-deduct-actions" class="mobo-cum-deduct-actions">
+
+                                        <button id="calc-deduct-btn" type="button" onclick="deductFromCalculator()">
+                                            지갑에서 바로 차감하기
+                                        </button>
+
+                                        <button type="button" id="mobo-cum-add-other" class="mobo-cum-add-from-result"
                                             onclick="moboCumAddFromClassic()" disabled>
                                             + 누적 담기
                                         </button>
 
                                     </div>
                                 </div>
-
-                                <p id="calc-balance-notice" class="calc-balance-notice" role="status" aria-live="polite"
-                                    style="display: none;">
-                                </p>
-
                             </div>
 
+                            <!-- 빠른 차감 화면 시작 -->
+                            <div id="calc-quick-section" role="tabpanel" aria-labelledby="calc-mode-quick"
+                                style="display: none;">
 
-                            <div id="mobo-cum-deduct-actions" class="mobo-cum-deduct-actions">
+                                <!-- 플랫폼 선택 -->
+                                <div style="margin-bottom: 15px;">
 
-                                <button id="calc-deduct-btn" type="button" onclick="deductFromCalculator()">
-                                    지갑에서 바로 차감하기
-                                </button>
+                                    <div class="calc-platform-line calc-quick-platform-line">
 
-                                <button type="button" id="mobo-cum-add-other" class="mobo-cum-add-from-result"
-                                    onclick="moboCumAddFromClassic()" disabled>
-                                    + 누적 담기
-                                </button>
+                                        <select id="quick-deduct-platform" class="modal-select"
+                                            style="font-weight: bold;" onchange="updateQuickDeductLabel()">
+
+                                            <option value="lezhin">레진코믹스 (코인)</option>
+                                            <option value="bomtoon">봄툰 (코인)</option>
+                                            <option value="ridi">리디 (캐시)</option>
+                                            <option value="mrblue">미블 (머니)</option>
+                                        </select>
+
+                                        <button type="button" class="mobo-cum-entry-link" onclick="moboCumOpen('quick')"
+                                            aria-label="여러 작품 누적 계산 열기">
+                                            <span>여러작품</span>
+                                            <span>누적계산</span>
+                                        </button>
+
+                                    </div>
+
+
+                                </div>
+
+                                <!-- 사용 금액 -->
+                                <div style="margin-bottom: 15px;">
+                                    <label id="quick-deduct-amount-label" class="calc-quick-label"
+                                        for="quick-deduct-amount">
+                                        사용 코인
+                                    </label>
+
+                                    <input type="text" id="quick-deduct-amount" inputmode="numeric" maxlength="16"
+                                        placeholder="차감할 금액을 입력하세요"
+                                        onfocus="this.dataset.lastValidPositiveInteger = this.value"
+                                        oninput="moboLimitPositiveInteger(this)"
+                                        style="margin-top: 5px; margin-bottom: 5px; width: 100%; box-sizing: border-box; padding: 8px;">
+
+                                    <p id="quick-deduct-balance-notice" class="calc-quick-note" role="status"
+                                        aria-live="polite" style="display: none; margin: 6px 0 0; text-align: left;">
+                                    </p>
+
+                                </div>
+
+                                <!-- 작품명 -->
+                                <div style="margin-bottom: 15px;">
+                                    <label class="calc-quick-label" for="quick-deduct-title">
+                                        작품명 (선택)
+                                    </label>
+
+                                    <input type="text" id="quick-deduct-title" maxlength="200"
+                                        placeholder="비워두면 기타 지출로 기록"
+                                        style="margin-top: 5px; margin-bottom: 5px; width: 100%; box-sizing: border-box; padding: 8px;">
+                                </div>
+
+
+                                <div class="mobo-quick-actions">
+                                    <button id="quick-cum-add" type="button" onclick="moboCumAddQuickAmount()"
+                                        class="mobo-cum-add-from-result">
+                                        + 누적 담기
+                                    </button>
+
+                                    <button id="quick-deduct-submit" type="button" onclick="quickDeductFromModal()"
+                                        class="save-btn">
+                                        차감하고 기록하기
+                                    </button>
+                                </div>
+
 
                             </div>
+                            <!-- 빠른 차감 화면 종료 -->
+
+
                         </div>
                     </div>
 
-                    <!-- 빠른 차감 화면 시작 -->
-                    <div id="calc-quick-section" role="tabpanel" aria-labelledby="calc-mode-quick"
-                        style="display: none;">
-
-                        <!-- 플랫폼 선택 -->
-                        <div style="margin-bottom: 15px;">
-
-                            <div class="calc-platform-line calc-quick-platform-line">
-
-                                <select id="quick-deduct-platform" class="modal-select" style="font-weight: bold;"
-                                    onchange="updateQuickDeductLabel()">
-
-                                    <option value="lezhin">레진코믹스 (코인)</option>
-                                    <option value="bomtoon">봄툰 (코인)</option>
-                                    <option value="ridi">리디 (캐시)</option>
-                                    <option value="mrblue">미블 (머니)</option>
-                                </select>
-
-                                <button type="button" class="mobo-cum-entry-link" onclick="moboCumOpen('quick')"
-                                    aria-label="여러 작품 누적 계산 열기">
-                                    <span>여러작품</span>
-                                    <span>누적계산</span>
-                                </button>
-
-                            </div>
-
-
-                        </div>
-
-                        <!-- 사용 금액 -->
-                        <div style="margin-bottom: 15px;">
-                            <label id="quick-deduct-amount-label" class="calc-quick-label" for="quick-deduct-amount">
-                                사용 코인
-                            </label>
-
-                            <input type="text" id="quick-deduct-amount" inputmode="numeric" maxlength="16"
-                                placeholder="차감할 금액을 입력하세요" onfocus="this.dataset.lastValidPositiveInteger = this.value"
-                                oninput="moboLimitPositiveInteger(this)"
-                                style="margin-top: 5px; margin-bottom: 5px; width: 100%; box-sizing: border-box; padding: 8px;">
-
-                            <p id="quick-deduct-balance-notice" class="calc-quick-note" role="status" aria-live="polite"
-                                style="display: none; margin: 6px 0 0; text-align: left;">
-                            </p>
-
-                        </div>
-
-                        <!-- 작품명 -->
-                        <div style="margin-bottom: 15px;">
-                            <label class="calc-quick-label" for="quick-deduct-title">
-                                작품명 (선택)
-                            </label>
-
-                            <input type="text" id="quick-deduct-title" maxlength="200" placeholder="비워두면 기타 지출로 기록"
-                                style="margin-top: 5px; margin-bottom: 5px; width: 100%; box-sizing: border-box; padding: 8px;">
-                        </div>
-
-
-                        <div class="mobo-quick-actions">
-                            <button id="quick-cum-add" type="button" onclick="moboCumAddQuickAmount()"
-                                class="mobo-cum-add-from-result">
-                                + 누적 담기
-                            </button>
-
-                            <button id="quick-deduct-submit" type="button" onclick="quickDeductFromModal()"
-                                class="save-btn">
-                                차감하고 기록하기
-                            </button>
-                        </div>
-
-
+                    <!-- 계산기 하단 고정 영역 -->
+                    <div class="mobo-calc-footer">
+                        <button id="calc-main-close" type="button" onclick="closeCalcModal()"
+                            class="cancel-btn calc-btn-full">
+                            닫기
+                        </button>
                     </div>
-                    <!-- 빠른 차감 화면 종료 -->
 
-                    <!-- 일반 계산기와 빠른 차감에서만 보이는 닫기 버튼 -->
-                    <button id="calc-main-close" type="button" onclick="closeCalcModal()"
-                        class="cancel-btn calc-btn-full calc-mt-15">
-                        닫기
-                    </button>
 
                 </div>
                 <!-- 기존 계산기 화면 끝 -->
@@ -2158,145 +2174,152 @@
                 </button>
             </div>
 
-            <!-- 전체 알림 -->
-            <div class="mobo-noti-line">
-                <div class="mobo-noti-row">
-                    <label for="mobo-noti-enabled" class="mobo-noti-copy">
-                        <strong>전체 알림 받기</strong>
-                    </label>
-
-                    <input type="checkbox" id="mobo-noti-enabled" class="mobo-noti-toggle"
-                        onchange="moboUpdateNotificationUI()">
-                </div>
-            </div>
-
-            <div id="mobo-noti-options">
-
-                <!-- 연재일 알림 -->
-                <section class="mobo-noti-line">
+            <div class="mobo-modal-scroll" id="mobo-noti-scroll">
+                <!-- 전체 알림 -->
+                <div class="mobo-noti-line">
                     <div class="mobo-noti-row">
-                        <label for="mobo-noti-serial" class="mobo-noti-copy">
-                            <strong>연재일 알림</strong>
-                            <small class="mobo-noti-detail">
-                                매일 오후 10:00 · 작품명 최대 3개
-                            </small>
+                        <label for="mobo-noti-enabled" class="mobo-noti-copy">
+                            <strong>전체 알림 받기</strong>
                         </label>
 
-                        <input type="checkbox" id="mobo-noti-serial" class="mobo-noti-toggle"
+                        <input type="checkbox" id="mobo-noti-enabled" class="mobo-noti-toggle"
                             onchange="moboUpdateNotificationUI()">
                     </div>
+                </div>
 
-                    <input type="hidden" id="mobo-noti-serial-time" value="22:00">
+                <div id="mobo-noti-options">
 
-                    <!-- 작품명 표시 설정 -->
-                    <details class="mobo-noti-disclosure">
-                        <summary>
-                            <span>작품명 표시 설정</span>
-                            <i data-lucide="chevron-down" aria-hidden="true"></i>
-                        </summary>
-
-                        <div class="mobo-noti-row mobo-noti-subsetting">
-                            <label for="mobo-noti-serial-titles" class="mobo-noti-copy">
-                                <strong>작품명 표시</strong>
+                    <!-- 연재일 알림 -->
+                    <section class="mobo-noti-line">
+                        <div class="mobo-noti-row">
+                            <label for="mobo-noti-serial" class="mobo-noti-copy">
+                                <strong>연재일 알림</strong>
                                 <small class="mobo-noti-detail">
-                                    잠금 화면에도 작품명이 표시될 수 있어요.
+                                    매일 오후 10:00 · 작품명 최대 3개
                                 </small>
                             </label>
 
-                            <input type="checkbox" id="mobo-noti-serial-titles" class="mobo-noti-toggle">
+                            <input type="checkbox" id="mobo-noti-serial" class="mobo-noti-toggle"
+                                onchange="moboUpdateNotificationUI()">
                         </div>
-                    </details>
-                </section>
 
-                <!-- 미출석 알림 -->
-                <section class="mobo-noti-line">
-                    <div class="mobo-noti-row">
-                        <label for="mobo-noti-attendance" class="mobo-noti-copy">
-                            <strong>미출석 알림</strong>
-                            <small class="mobo-noti-detail">
-                                매일 오후 10:30 · 레진 / 봄툰
-                            </small>
-                        </label>
+                        <input type="hidden" id="mobo-noti-serial-time" value="22:00">
 
-                        <input type="checkbox" id="mobo-noti-attendance" class="mobo-noti-toggle"
-                            onchange="moboUpdateNotificationUI()">
-                    </div>
+                        <!-- 작품명 표시 설정 -->
+                        <details class="mobo-noti-disclosure">
+                            <summary>
+                                <span>작품명 표시 설정</span>
+                                <i data-lucide="chevron-down" aria-hidden="true"></i>
+                            </summary>
 
-                    <input type="hidden" id="mobo-noti-attendance-time" value="22:30">
-                </section>
+                            <div class="mobo-noti-row mobo-noti-subsetting">
+                                <label for="mobo-noti-serial-titles" class="mobo-noti-copy">
+                                    <strong>작품명 표시</strong>
+                                    <small class="mobo-noti-detail">
+                                        잠금 화면에도 작품명이 표시될 수 있어요.
+                                    </small>
+                                </label>
 
-                <!-- 코인·캐시 소멸 알림 -->
-                <section class="mobo-noti-line">
-                    <div class="mobo-noti-row">
-                        <label for="mobo-noti-expire" class="mobo-noti-copy">
-                            <strong>코인·캐시 소멸 알림</strong>
-                            <small class="mobo-noti-detail">
-                                보유 재화 소멸 전 안내
-                            </small>
-                        </label>
+                                <input type="checkbox" id="mobo-noti-serial-titles" class="mobo-noti-toggle">
+                            </div>
+                        </details>
+                    </section>
 
-                        <input type="checkbox" id="mobo-noti-expire" class="mobo-noti-toggle"
-                            onchange="moboUpdateNotificationUI()">
-                    </div>
+                    <!-- 미출석 알림 -->
+                    <section class="mobo-noti-line">
+                        <div class="mobo-noti-row">
+                            <label for="mobo-noti-attendance" class="mobo-noti-copy">
+                                <strong>미출석 알림</strong>
+                                <small class="mobo-noti-detail">
+                                    매일 오후 10:30 · 레진 / 봄툰
+                                </small>
+                            </label>
 
-                    <!-- 기존 드롭다운 방식 유지 -->
-                    <div class="mobo-noti-row mobo-noti-expire-row">
-                        <label for="mobo-noti-expire-days" class="mobo-noti-expire-label">
-                            알림 시점
-                        </label>
+                            <input type="checkbox" id="mobo-noti-attendance" class="mobo-noti-toggle"
+                                onchange="moboUpdateNotificationUI()">
+                        </div>
 
-                        <select id="mobo-noti-expire-days" class="mobo-noti-select">
-                            <option value="1">1일 전</option>
-                            <option value="3">3일 전</option>
-                            <option value="7">7일 전</option>
-                        </select>
-                    </div>
-                </section>
+                        <input type="hidden" id="mobo-noti-attendance-time" value="22:30">
+                    </section>
 
-                <!-- 업데이트 알림 -->
-                <section class="mobo-noti-line mobo-noti-last-line">
-                    <div class="mobo-noti-row">
-                        <label for="mobo-noti-update" class="mobo-noti-copy">
-                            <strong>모보 업데이트 알림</strong>
-                            <small class="mobo-noti-detail">
-                                새로운 기능 및 버그 수정 소식
-                            </small>
-                        </label>
+                    <!-- 코인·캐시 소멸 알림 -->
+                    <section class="mobo-noti-line">
+                        <div class="mobo-noti-row">
+                            <label for="mobo-noti-expire" class="mobo-noti-copy">
+                                <strong>코인·캐시 소멸 알림</strong>
+                                <small class="mobo-noti-detail">
+                                    보유 재화 소멸 전 안내
+                                </small>
+                            </label>
 
-                        <input type="checkbox" id="mobo-noti-update" class="mobo-noti-toggle">
-                    </div>
-                </section>
+                            <input type="checkbox" id="mobo-noti-expire" class="mobo-noti-toggle"
+                                onchange="moboUpdateNotificationUI()">
+                        </div>
+
+                        <!-- 기존 드롭다운 방식 유지 -->
+                        <div class="mobo-noti-row mobo-noti-expire-row">
+                            <label for="mobo-noti-expire-days" class="mobo-noti-expire-label">
+                                알림 시점
+                            </label>
+
+                            <select id="mobo-noti-expire-days" class="mobo-noti-select">
+                                <option value="1">1일 전</option>
+                                <option value="3">3일 전</option>
+                                <option value="7">7일 전</option>
+                            </select>
+                        </div>
+                    </section>
+
+                    <!-- 업데이트 알림 -->
+                    <section class="mobo-noti-line mobo-noti-last-line">
+                        <div class="mobo-noti-row">
+                            <label for="mobo-noti-update" class="mobo-noti-copy">
+                                <strong>모보 업데이트 알림</strong>
+                                <small class="mobo-noti-detail">
+                                    새로운 기능 및 버그 수정 소식
+                                </small>
+                            </label>
+
+                            <input type="checkbox" id="mobo-noti-update" class="mobo-noti-toggle">
+                        </div>
+                    </section>
+                </div>
+
+
+
+                <!-- 자동 알림 정보 전송 동의 -->
+                <div id="mobo-noti-consent-area" hidden>
+
+                    <label class="mobo-noti-consent-label" for="mobo-noti-consent">
+
+                        <input type="checkbox" id="mobo-noti-consent">
+                        <span>자동 알림 정보 전송에 동의해요.</span>
+
+                    </label>
+
+                    <p class="mobo-noti-consent-desc">
+                        알림 발송에 필요한 기기 정보와 일정 요약이
+                        Firebase에 저장돼요. 작품명은 표시를 선택한 경우에만 전송되며,
+                        기기 상태에 따라 알림이 지연되거나 누락될 수 있어요.
+                    </p>
+
+                    <a class="mobo-noti-privacy-link" href="./privacy.html" target="_blank" rel="noopener">
+                        개인정보 처리방침
+                    </a>
+
+                </div>
+
+
             </div>
-
             <!-- 설정 저장 -->
-            <button type="button" class="save-btn mobo-noti-save" onclick="moboSaveNotificationSettings()">
-                설정 저장
-            </button>
-
-            <!-- QA 기능 보존: 실제 출시 전 제거 -->
-            <details id="mobo-noti-qa-tools">
-                <summary>QA 테스트 도구</summary>
-
-                <button type="button" class="menu-item" onclick="moboPreviewTodayNotification()">
-                    오늘의 알림 미리보기
+            <div class="mobo-noti-footer">
+                <button type="button" class="save-btn mobo-noti-save" onclick="moboSaveNotificationSettings()">
+                    설정 저장
                 </button>
-
-                <button type="button" class="menu-item" onclick="moboPreviewNext14Days()">
-                    앞으로 14일 알림 미리보기
-                </button>
-
-                <button type="button" class="menu-item" onclick="moboPreviewServerScheduleData()">
-                    Firebase 저장 예정 데이터 확인
-                </button>
-
-                <button type="button" class="menu-item" onclick="moboSaveScheduleToFirestoreQA()">
-                    Firebase 일정 저장 테스트
-                </button>
-            </details>
+            </div>
 
         </div>
     </div>
-
 
     <div class="sync-btn-wrapper">
         <button class="sync-btn" onclick="window.location.reload()" aria-label="새로고침 버튼">
@@ -2348,7 +2371,16 @@
 
             const messaging = firebase.messaging();
 
+
             messaging.onMessage(async (payload) => {
+
+                if (!moboGetNotificationSettings().enabled) return;
+
+                const qaDaily =
+                    !payload.notification &&
+                    payload.data?.moboQaProbe === 'DAILY_TEST' &&
+                    ['serial', 'expire', 'attendance'].includes(payload.data.kind);
+
                 console.log(
                     '🔔 [MoBo QA] onMessage 수신!',
                     payload.notification || '(알림 내용 없음)'
@@ -2361,14 +2393,17 @@
                         await navigator.serviceWorker.ready;
 
                     await registration.showNotification(
-                        payload.notification?.title || 'MoBo QA 알림',
+                        (qaDaily ? payload.data.title : payload.notification?.title)
+                        || 'MoBo QA 알림',
                         {
                             body:
-                                payload.notification?.body ||
+                                (qaDaily ? payload.data.body : payload.notification?.body) ||
                                 '새로운 알림이 도착했어요.',
                             icon: './icon.png',
                             badge: './notification-badge.png',
-                            tag: 'mobo-qa-foreground',
+                            tag: qaDaily
+                                ? 'mobo-qa-daily-' + payload.data.kind
+                                : 'mobo-qa-foreground',
                             data: {
                                 url: 'https://staging--mobo-demo.netlify.app/'
                             }
@@ -2388,6 +2423,7 @@
         // 기존에 알림 권한을 허용한 사용자도 자동 연결
         window.addEventListener('load', () => {
             if (
+                !moboGetNotificationSettings().enabled ||
                 typeof Notification === 'undefined' ||
                 Notification.permission !== 'granted' ||
                 typeof firebase === 'undefined' ||
@@ -2412,32 +2448,39 @@
         // MoBo 알림 서버 등록 / 해제
         // ==========================================
 
+
         async function moboSyncNotificationSettingsToFirestore(settings) {
+
+            if (
+                settings.enabled &&
+                settings.consentVersion !== MOBO_NOTI_CONSENT_VERSION
+            ) {
+                throw new Error('자동 알림 정보 전송 동의가 필요해요.');
+            }
 
             // 기존 Firebase 프로젝트 사용
             if (!firebase.apps.length) {
                 firebase.initializeApp(moboFirebaseConfig);
             }
 
-            // 익명 인증으로 기기별 사용자 구분
+            // 익명 인증
             const auth = firebase.auth();
 
             const user = auth.currentUser ||
                 (await auth.signInAnonymously()).user;
 
-            // 해당 사용자 자신의 문서만 사용
-            const docRef = firebase.firestore()
+            const db = firebase.firestore();
+
+            const docRef = db
                 .collection('pushSubscriptions')
                 .doc(user.uid);
 
-            // 자동 알림을 끄면 서버 등록 정보 삭제
-            // QA-044D-3D | 알림 OFF 시 구독 + 일정 동시 삭제
-            if (!settings.enabled) {
-                const db = firebase.firestore();
+            const scheduleRef = db
+                .collection('pushSchedules')
+                .doc(user.uid);
 
-                const scheduleRef = db
-                    .collection('pushSchedules')
-                    .doc(user.uid);
+            // 자동 알림 OFF
+            if (!settings.enabled) {
 
                 const batch = db.batch();
 
@@ -2453,6 +2496,7 @@
                 return;
             }
 
+            // 알림 권한 확인
             if (
                 !('Notification' in window) ||
                 Notification.permission !== 'granted'
@@ -2462,7 +2506,7 @@
                 );
             }
 
-            // 기존 MoBo 서비스 워커 활용
+            // 기존 서비스 워커 사용
             const registration =
                 await navigator.serviceWorker.register('./sw.js');
 
@@ -2470,7 +2514,6 @@
 
             const messaging = firebase.messaging();
 
-            // 현재 기기의 FCM 토큰 확인
             const token = await messaging.getToken({
                 vapidKey: MOBO_VAPID_KEY,
                 serviceWorkerRegistration: registration
@@ -2480,16 +2523,20 @@
                 throw new Error('FCM 토큰을 가져오지 못했어요.');
             }
 
-            // 개인 작품·지갑 정보는 전송하지 않음
-            await docRef.set({
+            // 알림 등록 정보
+            const subscriptionData = {
+
                 token: token,
+                consentVersion: MOBO_NOTI_CONSENT_VERSION,
 
                 enabled: true,
-                // QA-046A | 미출석 알림 설정
+
                 attendance: settings.attendance === true,
                 attendanceTime: settings.attendanceTime || '22:30',
+
                 serial: settings.serial === true,
                 serialTitles: settings.serialTitles === true,
+
                 expire: settings.expire === true,
                 update: settings.update === true,
 
@@ -2500,19 +2547,35 @@
 
                 updatedAt:
                     firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true });
+            };
+
+            const batch = db.batch();
+
+            batch.set(docRef, subscriptionData, { merge: true });
+
+            // 작품명 표시 해제 시 기존 서버 일정 제거
+            if (!subscriptionData.serialTitles) {
+                batch.delete(scheduleRef);
+            }
+
+            await batch.commit();
 
             console.log(
                 'MoBo 알림 설정 Firestore 등록 완료'
             );
         }
 
+
         const MOBO_NOTI_STORAGE_KEY = 'moboNotificationSettingsV1';
+
+
+        const MOBO_NOTI_CONSENT_VERSION = 1;
 
         const MOBO_NOTI_DEFAULTS = {
             enabled: false,
             serial: true,
-            serialTitles: true,
+            serialTitles: false,
+            consentVersion: 0,
             attendance: false,
             attendanceTime: '22:30',
             expire: true,
@@ -2521,32 +2584,52 @@
             expireDays: 1
         };
 
-        // 저장된 설정 읽기
+
+
+        function moboNormalizeNotificationSettings(saved) {
+            if (
+                !saved ||
+                typeof saved !== 'object' ||
+                Array.isArray(saved)
+            ) {
+                return { ...MOBO_NOTI_DEFAULTS };
+            }
+
+            const enabled =
+                saved.consentVersion === MOBO_NOTI_CONSENT_VERSION &&
+                saved.enabled === true;
+
+            return {
+                ...MOBO_NOTI_DEFAULTS,
+                enabled,
+                consentVersion: enabled
+                    ? MOBO_NOTI_CONSENT_VERSION
+                    : 0,
+                serial: saved.serial !== false,
+                serialTitles:
+                    enabled &&
+                    saved.serial !== false &&
+                    saved.serialTitles === true,
+                attendance: saved.attendance === true,
+                expire: saved.expire !== false,
+                update: saved.update === true,
+                serialTime: '22:00',
+                attendanceTime: '22:30',
+                expireDays: [1, 3, 7].includes(saved.expireDays)
+                    ? saved.expireDays
+                    : 1
+            };
+        }
+
         function moboGetNotificationSettings() {
             try {
                 const saved = JSON.parse(
                     localStorage.getItem(MOBO_NOTI_STORAGE_KEY)
                 );
 
-                if (!saved || typeof saved !== 'object') {
-                    return { ...MOBO_NOTI_DEFAULTS };
-                }
+                return moboNormalizeNotificationSettings(saved);
 
-
-
-                return {
-                    ...MOBO_NOTI_DEFAULTS,
-                    ...saved,
-                    // 기존 사용자의 작품명 숨김 선택은 유지
-                    serialTitles: saved.serialTitles === true,
-                    serialTime: '22:00',
-                    attendanceTime: '22:30'
-                };
-
-
-
-            } catch (error) {
-                console.warn('알림 설정 읽기 실패:', error);
+            } catch {
                 return { ...MOBO_NOTI_DEFAULTS };
             }
         }
@@ -2641,6 +2724,7 @@
 
                     if (
                         sub.enabled !== true ||
+                        sub.consentVersion !== MOBO_NOTI_CONSENT_VERSION ||
                         sub.attendance !== true
                     ) return;
 
@@ -2720,6 +2804,19 @@
             const enabled =
                 document.getElementById('mobo-noti-enabled').checked;
 
+
+            const consentArea =
+                document.getElementById('mobo-noti-consent-area');
+
+            const consent =
+                document.getElementById('mobo-noti-consent');
+
+            consentArea.hidden = !enabled;
+
+            if (!enabled) {
+                consent.checked = false;
+            }
+
             const options = document.getElementById('mobo-noti-options');
 
             options.style.opacity = enabled ? '1' : '0.30';
@@ -2760,6 +2857,10 @@
 
             document.getElementById('mobo-noti-enabled').checked =
                 settings.enabled === true;
+
+            document.getElementById('mobo-noti-consent').checked =
+                settings.enabled &&
+                settings.consentVersion === MOBO_NOTI_CONSENT_VERSION;
 
             document.getElementById('mobo-noti-serial').checked =
                 settings.serial === true;
@@ -2873,6 +2974,24 @@
                         document.getElementById('mobo-noti-expire-days').value
                     )
             };
+
+
+            if (
+                settings.enabled &&
+                !document.getElementById('mobo-noti-consent').checked
+            ) {
+                alert('자동 알림 정보 전송 안내를 읽고 동의해 주세요.');
+                return;
+            }
+
+            settings.consentVersion = settings.enabled
+                ? MOBO_NOTI_CONSENT_VERSION
+                : 0;
+
+            if (!settings.enabled) {
+                settings.serialTitles = false;
+            }
+
 
             moboNotificationSaving = true;
 
@@ -4146,6 +4265,10 @@
 
 
                 let sub = subscription.data();
+
+                if (
+                    sub.consentVersion !== MOBO_NOTI_CONSENT_VERSION
+                ) return;
 
                 // QA-046O | 고정 알림 시간 설정 확인
                 if (

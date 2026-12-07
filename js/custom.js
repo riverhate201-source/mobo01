@@ -13420,7 +13420,16 @@ function handleImport(event) {
             MOBO_RETURN_LEGACY_SOURCE_KEY,
             'mobo_hide_works_plt',
 
-            'moboAutoPlatformPriority'
+            'moboAutoPlatformPriority',
+            'bomtoonLink',
+            'lezhinLink',
+            'lezhinExpire',
+            'bomtoonExpire',
+            'ridiExpire',
+            'mrblueExpire',
+            'lastAttendDate',
+            'lezhinAttend',
+            'bomtoonAttend'
         ];
 
 
@@ -13525,6 +13534,45 @@ function handleImport(event) {
 
                 saveStarted = true;
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(parsedData));
+
+
+                // 백업에서 명시적으로 비워진 값 복원
+                const hasBackupKey = key =>
+                    Object.prototype.hasOwnProperty.call(parsedData, key);
+
+                // 비어 있는 링크 및 출석 날짜 처리
+                for (const key of [
+                    'bomtoonLink',
+                    'lezhinLink',
+                    'lastAttendDate'
+                ]) {
+                    if (hasBackupKey(key) && parsedData[key] === '') {
+                        localStorage.removeItem(key);
+                    }
+                }
+
+                // 소멸 재화가 없는 경우 기존 정보 삭제
+                for (const key of [
+                    'lezhinExpire',
+                    'bomtoonExpire',
+                    'ridiExpire',
+                    'mrblueExpire'
+                ]) {
+                    if (hasBackupKey(key) && parsedData[key] === null) {
+                        localStorage.removeItem(key);
+                    }
+                }
+
+                // 출석하지 않은 상태 복원
+                for (const key of [
+                    'lezhinAttend',
+                    'bomtoonAttend'
+                ]) {
+                    if (hasBackupKey(key) && parsedData[key] === false) {
+                        localStorage.setItem(key, 'false');
+                    }
+                }
+
 
 
                 // 백업 파일의 플랫폼별 숨김 설정 복원
@@ -14249,6 +14297,13 @@ async function checkRemoteUpdate() {
         if (!response.ok) return;
 
         const data = await response.json();
+        // 기존 사용자 전용 업데이트 공지
+        if (
+            data.audience === 'existing' &&
+            window.moboReleaseAudience !== 'existing'
+        ) {
+            return;
+        }
         const lastSeenUpdate = localStorage.getItem('lastSeenUpdateId') || 0;
 
         // 새로운 소식 발견!
@@ -17410,26 +17465,31 @@ function clearBreakDate(btnElement) {
     showToast("복귀 일정이 없는 장기 휴재로 설정됩니다.");
 }
 
-// 작품 모달 스크롤 경계 관리
-function moboInitWorkScroll() {
 
-    const modal =
-        document.getElementById('custom-modal');
 
-    const scroll =
-        document.getElementById('mobo-work-scroll');
 
-    const fields =
-        document.getElementById('mobo-work-fields');
+// =========================================
+// MOBO 공통 모달 스크롤 경계 관리
+// =========================================
 
-    if (!modal || !scroll || !fields) return;
+function moboInitModalScroll(modalId, scrollId, fieldsId) {
+
+    const modal = document.getElementById(modalId);
+    const scroll = document.getElementById(scrollId);
+
+    const fields = fieldsId
+        ? document.getElementById(fieldsId)
+        : null;
+
+    if (!modal || !scroll) return;
 
     let wasVisible = false;
 
     function updateScrollState() {
 
         const visible =
-            modal.getClientRects().length > 0;
+            modal.getClientRects().length > 0 &&
+            scroll.getClientRects().length > 0;
 
         if (!visible) {
 
@@ -17444,7 +17504,7 @@ function moboInitWorkScroll() {
             return;
         }
 
-        // 모달 높이가 변하는 도중에는 재계산하지 않음
+        // 기존 모달 애니메이션 보호
         if (modal.classList.contains('is-mode-switching')) {
             return;
         }
@@ -17455,22 +17515,20 @@ function moboInitWorkScroll() {
 
         wasVisible = true;
 
-        // 스크롤 전용 여백을 제외한 실제 공간 계산
-        const extraPadding =
-            modal.classList.contains('has-work-scroll')
-                ? 20
-                : 0;
+
+
+        const contentHeight = fields
+            ? fields.getBoundingClientRect().height
+            : scroll.scrollHeight;
 
         const needsScroll =
-            fields.getBoundingClientRect().height >
-            scroll.clientHeight + extraPadding + 2;
+            contentHeight > scroll.clientHeight + 2;
 
         modal.classList.toggle(
             'has-work-scroll',
             needsScroll
         );
 
-        // 여백 변경 후 스크롤 상태 확인
         const remaining =
             scroll.scrollHeight -
             scroll.clientHeight -
@@ -17503,9 +17561,37 @@ function moboInitWorkScroll() {
     );
 
     observer.observe(scroll);
-    observer.observe(fields);
+
+    if (fields) {
+        observer.observe(fields);
+    } else {
+        for (const child of scroll.children) {
+            observer.observe(child);
+        }
+    }
 
     updateScrollState();
+}
+
+// 공통 모달 초기화
+function moboInitWorkScroll() {
+
+    moboInitModalScroll(
+        'custom-modal',
+        'mobo-work-scroll',
+        'mobo-work-fields'
+    );
+
+    moboInitModalScroll(
+        'mobo-noti-modal',
+        'mobo-noti-scroll'
+    );
+
+    moboInitModalScroll(
+        'calc-modal',
+        'mobo-calc-scroll',
+        'mobo-calc-fields'
+    );
 }
 
 if (document.readyState === 'loading') {
@@ -17516,6 +17602,184 @@ if (document.readyState === 'loading') {
     );
 } else {
     moboInitWorkScroll();
+}
+
+
+// =========================================
+// MOBO 나머지 모달 공통 구조 연결
+// =========================================
+
+function moboConnectExtraModals() {
+
+    // 모달 ID, 본문 시작 요소, 하단 시작 요소
+    const configs = [
+        ['deduction-modal', '#deduction-msg', '.modal-btns'],
+        ['search-modal', '#search-result-list'],
+        ['drawer-modal', '#drawer-list'],
+        ['reorder-modal', '#reorder-list'],
+
+        ['finished-cleanup-modal',
+            '.cleanup-select-toolbar',
+            '#finished-cleanup-count'],
+
+        ['mobo-pending-schedule-modal',
+            '.mobo-pending-schedule-description'],
+
+        ['coin-update-modal', 'div', 'button.save-btn'],
+        ['link-setting-modal', 'p', 'button.save-btn'],
+        ['platform-setting-modal', 'p', 'button.save-btn'],
+
+        ['action-modal',
+            '.action-btns-container',
+            'button.cancel-btn'],
+
+        ['add-deduct-modal', 'p', '.modal-btns'],
+
+        ['mobo-return-modal',
+            '.mobo-return-description',
+            '.mobo-return-actions']
+    ];
+
+    for (const [id, start, end] of configs) {
+
+        const modal = document.getElementById(id);
+
+        const panel = modal?.querySelector(
+            ':scope > .modal-content'
+        );
+
+        // 중복 적용 방지
+        if (
+            !panel ||
+            modal.classList.contains('mobo-extra-modal')
+        ) continue;
+
+        const children = [...panel.children].filter(
+            el => !el.matches('button.mobo-modal-close')
+        );
+
+        const first = children.findIndex(
+            el => el.matches(start)
+        );
+
+        const last = end
+            ? children.findIndex(el => el.matches(end))
+            : children.length;
+
+        // HTML 구조가 달라졌으면 기존 모달 유지
+        if (first < 1 || last <= first) {
+            console.warn('모보 모달 구조 확인 필요:', id);
+            continue;
+        }
+
+        const make = className => {
+            const el = document.createElement('div');
+            el.className = className;
+            return el;
+        };
+
+        const header = make('mobo-extra-header');
+        const scroll = make('mobo-modal-scroll');
+        const fields = make('mobo-extra-fields');
+        const footer = make('mobo-extra-footer');
+
+        scroll.id = id + '-shared-scroll';
+        fields.id = id + '-shared-fields';
+
+        // 기존 요소를 삭제하지 않고 이동
+        for (const el of children.slice(0, first)) {
+            header.append(el);
+        }
+
+        for (const el of children.slice(first, last)) {
+            fields.append(el);
+        }
+
+        for (const el of children.slice(last)) {
+            footer.append(el);
+        }
+
+        scroll.append(fields);
+        panel.append(header, scroll, footer);
+
+        modal.classList.add('mobo-extra-modal');
+
+        // 기존 모달의 실제 좌우 패딩 사용
+        modal.style.setProperty(
+            '--modal-edge',
+            getComputedStyle(panel).paddingLeft
+        );
+
+        // 기존 공통 스크롤 함수 재사용
+        moboInitModalScroll(
+            id,
+            scroll.id,
+            fields.id
+        );
+    }
+
+    // 월말정산: 기존 영수증 구조 유지
+    const report = document.getElementById(
+        'monthly-report-modal'
+    );
+
+    if (
+        report &&
+        !report.classList.contains('mobo-extra-modal')
+    ) {
+
+        const panel = report.querySelector(
+            ':scope > .modal-content'
+        );
+
+        const header = panel?.querySelector(
+            ':scope > .report-header'
+        );
+
+        const scroll = panel?.querySelector(
+            ':scope > .report-body'
+        );
+
+        const footer = panel?.querySelector(
+            ':scope > .report-footer'
+        );
+
+        if (header && scroll && footer) {
+
+            report.classList.add('mobo-extra-modal');
+
+            header.classList.add('mobo-extra-header');
+            scroll.classList.add('mobo-modal-scroll');
+            footer.classList.add('mobo-extra-footer');
+
+            moboInitModalScroll(
+                report.id,
+                scroll.id
+            );
+
+            // 정산 내용이 갱신되면 스크롤 상태 재확인
+            const observer = new MutationObserver(() => {
+                scroll.dispatchEvent(
+                    new Event('mobo-work-layout')
+                );
+            });
+
+            observer.observe(scroll, {
+                childList: true,
+                subtree: true
+            });
+        }
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener(
+        'DOMContentLoaded',
+        moboConnectExtraModals,
+        { once: true }
+    );
+} else {
+    moboConnectExtraModals();
 }
 
 

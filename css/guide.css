@@ -10,7 +10,7 @@
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 24px;
 }
 
 .mobo-guide .mobo-guide-back {
@@ -79,4 +79,194 @@
 .mobo-guide :is(a, summary):focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -2px;
+}
+
+
+/* 첫 번째 가이드 항목 상단 여백 제거 */
+.mobo-guide .topics>details:first-child>summary {
+    padding-top: 0;
+    min-height: 36px;
+}
+
+/* 화살표 아이콘 크기 및 회전 효과 */
+.mobo-guide summary>svg,
+.mobo-guide .mobo-guide-back svg {
+    width: 24px;
+    height: 24px;
+}
+
+.mobo-guide summary>svg {
+    transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 닫히는 중에는 화살표도 함께 회전 */
+.mobo-guide details.is-guide-closing>summary svg {
+    transform: rotate(0deg);
+}
+
+/* 아코디언 본문 */
+.mobo-guide .guide-detail-body {
+    display: flow-root;
+    min-width: 0;
+}
+
+/* 모션 최소화 설정 대응 */
+@media (prefers-reduced-motion: reduce) {
+    .mobo-guide summary>svg {
+        transition: none;
+    }
+}
+
+
+/* 가이드 이미지 가로 슬라이드 */
+.mobo-guide .guide-gallery {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(88%, 320px);
+
+    gap: 12px;
+    padding-bottom: 16px;
+
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.mobo-guide .guide-gallery::-webkit-scrollbar {
+    display: none;
+}
+
+.mobo-guide .guide-gallery img {
+    display: block;
+    width: 100%;
+    height: auto;
+
+    border-radius: 12px;
+    scroll-snap-align: start;
+}
+
+/* 포스타입 상세 가이드 연결 */
+.mobo-guide .guide-more-area {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+}
+
+.mobo-guide .guide-more-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 0;
+
+    font-size: 12px;
+    font-weight: 400;
+    color: #888;
+}
+
+.mobo-guide .guide-more-link span {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.mobo-guide .guide-more-link svg {
+    width: 16px;
+    height: 16px;
+}
+
+.mobo-guide.dark-mode .guide-more-link {
+    color: #aaa;
+}
+
+
+/* =========================================
+   모보 사용 가이드 - 설명 콘텐츠
+========================================= */
+
+/* 메뉴 이동 경로 */
+.mobo-guide .guide-path {
+    padding: 8px 12px;
+    margin-bottom: 16px;
+    border-radius: 8px;
+
+    background: #f4f4f5;
+    color: #666;
+
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+/* 개별 기능 설명 */
+.mobo-guide .guide-section {
+    margin-bottom: 16px;
+}
+
+/* 기능 이름 */
+.mobo-guide .guide-section h3 {
+    margin: 0 0 4px;
+    padding: 0;
+
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+/* 기능 사용 방법 */
+.mobo-guide .guide-section p {
+    margin: 0;
+    padding: 0;
+
+    font-size: 13px;
+    line-height: 1.7;
+    color: #666;
+
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+/* 실제 설정값과 예시 구분 */
+.mobo-guide .guide-example {
+    display: block;
+    margin-top: 8px;
+
+    font-size: 12px;
+    line-height: 1.6;
+    color: #858585;
+
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+/* 주의 및 참고 사항 */
+.mobo-guide .guide-note {
+    margin: 0 0 12px;
+    padding: 12px;
+
+    border-radius: 8px;
+    background: #f4f4f5;
+
+    font-size: 12px;
+    line-height: 1.7;
+    color: #777;
+
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+/* 다크모드 */
+.mobo-guide.dark-mode .guide-path,
+.mobo-guide.dark-mode .guide-note {
+    background: rgba(255, 255, 255, 0.06);
+    color: #c2c2c6;
+}
+
+.mobo-guide.dark-mode .guide-section p {
+    color: #c2c2c6;
+}
+
+.mobo-guide.dark-mode .guide-example {
+    color: #aaa;
 }

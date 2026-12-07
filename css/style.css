@@ -6244,15 +6244,24 @@ body.dark-mode #calc-modal #quick-cum-add:active:not(:disabled) {
 
 /* QA-046R | MoBo 알림 설정 최종 디자인 방향 */
 
+
 #mobo-noti-modal .mobo-noti-panel {
     width: 100%;
     max-width: 400px;
+
+    max-height: calc(100vh - 32px);
     max-height: calc(100dvh - 32px);
-    overflow-y: auto;
+
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+
     box-sizing: border-box;
     padding: 24px 22px 22px;
     border-radius: 24px;
 }
+
 
 /* 상단 제목 + 권한 배지 */
 #mobo-noti-modal .mobo-noti-header {
@@ -6306,7 +6315,7 @@ body.dark-mode #calc-modal #quick-cum-add:active:not(:disabled) {
 #mobo-noti-modal .mobo-noti-close {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: right;
     flex: 0 0 28px;
     width: 28px;
     height: 28px;
@@ -8669,8 +8678,36 @@ body.dark-mode .mrblue-card {
    작품 모달 - 연재 일정 및 업로드 시간 통합
 ========================================= */
 
-/* 작품 모달 헤더 */
-#custom-modal .mobo-work-header {
+
+
+/* =========================================
+   MOBO 공통 모달 레이아웃 및 스크롤 그림자
+========================================= */
+
+#custom-modal,
+#mobo-noti-modal,
+#calc-modal {
+    --modal-edge: 20px;
+    --modal-bottom: 20px;
+    --work-scroll-shadow: rgba(0, 0, 0, 0.07);
+}
+
+#mobo-noti-modal {
+    --modal-edge: 22px;
+    --modal-bottom: 22px;
+}
+
+@media (max-width: 360px) {
+    #mobo-noti-modal {
+        --modal-edge: 16px;
+        --modal-bottom: 20px;
+    }
+}
+
+/* 공통 헤더 */
+#custom-modal .mobo-work-header,
+#mobo-noti-modal .mobo-noti-header,
+#calc-modal:not(.mobo-cum-contained) .calc-main-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -8680,38 +8717,37 @@ body.dark-mode .mrblue-card {
     position: relative;
 }
 
-/* 하단 저장 영역 */
-#custom-modal .mobo-work-footer {
+/* 공통 하단 저장 영역 */
+#custom-modal .mobo-work-footer,
+#mobo-noti-modal .mobo-noti-footer,
+#calc-modal:not(.mobo-cum-contained) .mobo-calc-footer {
     position: relative;
     flex-shrink: 0;
 
-    margin: 0 -20px -20px;
-    padding: 0 20px 20px;
+    margin: 0 calc(-1 * var(--modal-edge)) calc(-1 * var(--modal-bottom));
+
+    padding: 0 var(--modal-edge) var(--modal-bottom);
 }
 
-/* 내부 스크롤이 필요한 경우에만 여백 및 배경 적용 */
-#custom-modal.has-work-scroll .mobo-work-footer {
-    padding-top: 20px;
+
+/* 공통 하단 영역 배경 유지 */
+#custom-modal.has-work-scroll .mobo-work-footer,
+#mobo-noti-modal.has-work-scroll .mobo-noti-footer,
+#calc-modal.has-work-scroll:not(.mobo-cum-contained) .mobo-calc-footer {
     background: var(--work-panel, #fff);
 }
 
-/* 내부 스크롤이 필요한 경우에만 여백 추가 */
-#custom-modal.has-work-scroll .mobo-work-footer {
-    padding-top: 20px;
-}
-
-/* 작품 모달 - 스크롤 경계 그림자 */
-
-#custom-modal {
-    --work-scroll-shadow: rgba(0, 0, 0, 0.07);
-}
-
 /* 상하단 그림자 공통 */
+.mobo-extra-modal .mobo-extra-header::after,
+.mobo-extra-modal .mobo-extra-footer::before,
 #custom-modal .mobo-work-header::after,
-#custom-modal .mobo-work-footer::before {
+#mobo-noti-modal .mobo-noti-header::after,
+#calc-modal:not(.mobo-cum-contained) .calc-main-header::after,
+#custom-modal .mobo-work-footer::before,
+#mobo-noti-modal .mobo-noti-footer::before,
+#calc-modal:not(.mobo-cum-contained) .mobo-calc-footer::before {
     content: '';
     position: absolute;
-
     height: 18px;
     opacity: 0;
 
@@ -8722,9 +8758,12 @@ body.dark-mode .mrblue-card {
 }
 
 /* 상단 그림자 */
-#custom-modal .mobo-work-header::after {
-    left: -20px;
-    right: -20px;
+.mobo-extra-modal .mobo-extra-header::after,
+#custom-modal .mobo-work-header::after,
+#mobo-noti-modal .mobo-noti-header::after,
+#calc-modal:not(.mobo-cum-contained) .calc-main-header::after {
+    left: calc(-1 * var(--modal-edge));
+    right: calc(-1 * var(--modal-edge));
     top: calc(100% + 16px);
 
     background: linear-gradient(to bottom,
@@ -8732,38 +8771,60 @@ body.dark-mode .mrblue-card {
             transparent);
 }
 
-/* 하단 그림자 */
-#custom-modal .mobo-work-footer::before {
+/* 하단 그림자 및 시각적 여백 */
+.mobo-extra-modal .mobo-extra-footer::before,
+#custom-modal .mobo-work-footer::before,
+#mobo-noti-modal .mobo-noti-footer::before,
+#calc-modal:not(.mobo-cum-contained) .mobo-calc-footer::before {
     left: 0;
     right: 0;
     bottom: 100%;
+    height: 38px;
 
     background: linear-gradient(to top,
-            var(--work-scroll-shadow),
-            transparent);
+            var(--work-panel, #fff) 0px,
+            var(--work-panel, #fff) 20px,
+            var(--work-scroll-shadow) 20px,
+            transparent 38px);
 }
 
 /* 스크롤 위치에 따른 그림자 표시 */
-/* 실제 스크롤이 필요한 경우에만 그림자 표시 */
+.mobo-extra-modal.has-work-scroll.can-scroll-up .mobo-extra-header::after,
+.mobo-extra-modal.has-work-scroll.can-scroll-down .mobo-extra-footer::before,
 #custom-modal.has-work-scroll.can-scroll-up .mobo-work-header::after,
-
-#custom-modal.has-work-scroll.can-scroll-down .mobo-work-footer::before {
+#mobo-noti-modal.has-work-scroll.can-scroll-up .mobo-noti-header::after,
+#calc-modal.has-work-scroll.can-scroll-up:not(.mobo-cum-contained) .calc-main-header::after,
+#custom-modal.has-work-scroll.can-scroll-down .mobo-work-footer::before,
+#mobo-noti-modal.has-work-scroll.can-scroll-down .mobo-noti-footer::before,
+#calc-modal.has-work-scroll.can-scroll-down:not(.mobo-cum-contained) .mobo-calc-footer::before {
     opacity: 1;
 }
 
 /* 다크모드 */
-body.dark-mode #custom-modal {
+body.dark-mode #custom-modal,
+body.dark-mode #mobo-noti-modal,
+body.dark-mode #calc-modal {
     --work-scroll-shadow: rgba(0, 0, 0, 0.16);
+}
+
+body.dark-mode #mobo-noti-modal,
+body.dark-mode #calc-modal {
+    --work-panel: #2c2c2e;
 }
 
 @media (prefers-reduced-motion: reduce) {
 
     #custom-modal .mobo-work-header::after,
-    #custom-modal .mobo-work-footer::before {
+    #custom-modal .mobo-work-footer::before,
+    #mobo-noti-modal .mobo-noti-header::after,
+    #mobo-noti-modal .mobo-noti-footer::before,
+    #calc-modal .calc-main-header::after,
+    #calc-modal .mobo-calc-footer::before {
         transition: none;
     }
 }
 
+/* 기존 작품 모달 제목 복구 */
 #custom-modal #modal-title-label {
     margin: 0;
     font-size: 20px;
@@ -8772,7 +8833,7 @@ body.dark-mode #custom-modal {
     text-align: left;
 }
 
-/* 공통 닫기 버튼 위치 조정 */
+/* 기존 작품 모달 닫기 버튼 복구 */
 #custom-modal .mobo-work-header .mobo-modal-close {
     position: static;
     width: 32px;
@@ -8785,16 +8846,15 @@ body.dark-mode #custom-modal {
     height: 22px;
 }
 
-/* 작품 저장 버튼 */
+/* 기존 작품 저장 버튼 */
 #custom-modal .mobo-work-footer .save-btn {
     width: 100%;
     min-height: 44px;
-
     border-radius: 12px;
-
     font-size: 15px;
     font-weight: 600;
 }
+
 
 /* 작품 링크 전체 너비 */
 #custom-modal .work-link-time-row {
@@ -10171,6 +10231,302 @@ body.dark-mode #mobo-work-discard-dialog .cancel-btn {
 .webtoon-container.no-release-today .total-coin-banner {
     margin-bottom: 5PX;
 }
+
+
+/* 자동 알림 정보 전송 동의 */
+#mobo-noti-consent-area {
+    margin-top: 4px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #f5f5f6;
+    margin-bottom: 16px;
+}
+
+#mobo-noti-consent-area[hidden] {
+    display: none !important;
+}
+
+#mobo-noti-consent-area .mobo-noti-consent-label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+#mobo-noti-modal #mobo-noti-consent {
+    appearance: auto;
+    -webkit-appearance: checkbox;
+    flex: 0 0 17px;
+    width: 17px;
+    min-width: 17px;
+    height: 17px;
+    margin: 0;
+    padding: 0;
+    accent-color: #ffa6aa;
+    cursor: pointer;
+}
+
+#mobo-noti-consent-area .mobo-noti-consent-desc {
+    margin: 7px 0 0 26px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: #777;
+    word-break: keep-all;
+}
+
+#mobo-noti-consent-area .mobo-noti-privacy-link {
+    display: inline-block;
+    margin: 7px 0 0 26px;
+    font-size: 11px;
+    color: #777;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* 다크모드 */
+body.dark-mode #mobo-noti-consent-area {
+    background: #38383b;
+}
+
+body.dark-mode #mobo-noti-consent-area .mobo-noti-consent-desc,
+body.dark-mode #mobo-noti-consent-area .mobo-noti-privacy-link {
+    color: #b5b5ba;
+}
+
+
+/* =========================================
+   MoBo 공통 모달 스크롤바 숨김
+========================================= */
+
+.modal-overlay>.modal-content,
+.mobo-modal-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.modal-overlay>.modal-content::-webkit-scrollbar,
+.mobo-modal-scroll::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+/* 공통 모달 본문 스크롤 */
+.mobo-modal-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+#mobo-noti-modal .mobo-noti-save {
+    margin-top: 0;
+}
+
+
+/* 모든 작품 정산 - 컴팩트 버튼 */
+#deduction-modal .modal-btns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 8px;
+}
+
+#deduction-modal .modal-btns>button {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 6px;
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+@media (max-width: 375px) {
+    #deduction-modal .modal-btns>button {
+        font-size: 12px;
+        padding: 10px 4px;
+    }
+}
+
+
+/* 계산기 - 공통 모달 레이아웃 연결 */
+#calc-modal {
+    --modal-edge: 20px;
+    --modal-bottom: 20px;
+}
+
+body.dark-mode #calc-modal {
+    --work-panel: #2c2c2e;
+}
+
+#calc-modal:not(.mobo-cum-contained)>.modal-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 20px;
+}
+
+#calc-modal:not(.mobo-cum-contained) #calc-classic-view {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+}
+
+#mobo-calc-fields {
+    display: flow-root;
+    min-width: 0;
+}
+
+#calc-modal #calc-main-close {
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 8px;
+    line-height: 1.4;
+}
+
+
+/* MoBo 공통 모달 스크롤바 숨김 */
+.modal-overlay>.modal-content,
+.mobo-modal-scroll,
+.mobo-cum-work-scroll,
+#mobo-cum-editor-screen {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.modal-overlay>.modal-content::-webkit-scrollbar,
+.mobo-modal-scroll::-webkit-scrollbar,
+.mobo-cum-work-scroll::-webkit-scrollbar,
+#mobo-cum-editor-screen::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+
+/* =========================================
+   MOBO 나머지 모달 공통 레이아웃 연결
+========================================= */
+
+.mobo-extra-modal {
+    --modal-edge: 25px;
+    --work-panel: #fff;
+    --work-scroll-shadow: rgba(0, 0, 0, 0.07);
+}
+
+.mobo-extra-modal>.modal-content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+    min-height: 0;
+
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+
+    overflow: hidden !important;
+}
+
+/* 상하단 고정 영역 */
+.mobo-extra-modal .mobo-extra-header,
+.mobo-extra-modal .mobo-extra-footer {
+    position: relative;
+    display: flow-root;
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+/* 기존 본문 여백 유지 */
+.mobo-extra-modal .mobo-extra-header::after {
+    top: 100%;
+}
+
+.mobo-extra-modal .mobo-extra-footer {
+    margin-inline: calc(-1 * var(--modal-edge));
+    padding-inline: var(--modal-edge);
+}
+
+.mobo-extra-modal .mobo-extra-fields {
+    display: flow-root;
+    min-width: 0;
+}
+
+/* 중첩 스크롤 제거 */
+.mobo-extra-modal .mobo-extra-fields :is(#deduction-list,
+    #search-result-list,
+    #drawer-list,
+    #reorder-list,
+    #finished-cleanup-list,
+    #mobo-pending-schedule-list) {
+    max-height: none !important;
+    overflow: visible !important;
+}
+
+/* 닫기 버튼 위치 유지 */
+.mobo-extra-modal>.modal-content>.mobo-modal-close {
+    z-index: 3;
+}
+
+/* 월말정산 영수증 디자인 유지 */
+#monthly-report-modal.mobo-extra-modal {
+    --modal-edge: 0px;
+    --work-panel: #fdfdfd;
+}
+
+#monthly-report-modal.mobo-extra-modal .report-footer {
+    padding-inline: 20px;
+}
+
+/* 다크모드 */
+body.dark-mode .mobo-extra-modal,
+body.dark-mode #monthly-report-modal.mobo-extra-modal {
+    --work-panel: #2c2c2e;
+    --work-scroll-shadow: rgba(0, 0, 0, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .mobo-extra-modal .mobo-extra-header::after,
+    .mobo-extra-modal .mobo-extra-footer::before {
+        transition: none;
+    }
+}
+
+
+/* 알림 설정 모달 기본 여백 정리 */
+#mobo-noti-modal .mobo-noti-header {
+    margin-bottom: 0;
+}
+
+/* 헤더와 첫 번째 설정 항목 사이 기본 여백 */
+#mobo-noti-scroll>.mobo-noti-line:first-child {
+    padding-top: 12px;
+}
+
+/* 상단도 하단과 동일한 시각적 여백 효과 */
+#mobo-noti-modal .mobo-noti-header::after {
+    top: 100%;
+    height: 38px;
+
+    background: linear-gradient(to bottom,
+            var(--work-panel, #fff) 0px,
+            var(--work-panel, #fff) 20px,
+            var(--work-scroll-shadow) 20px,
+            transparent 38px);
+}
+
 
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */

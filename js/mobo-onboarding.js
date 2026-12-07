@@ -212,6 +212,45 @@
         window.matchMedia('(display-mode: standalone)').matches ||
         navigator.standalone === true;
 
+
+    // 기존 사용자와 신규 사용자 구분
+    const audienceKey = 'moboReleaseAudienceV1';
+
+    let releaseAudience = localStorage.getItem(audienceKey);
+
+    if (!['existing', 'new'].includes(releaseAudience)) {
+
+        const hasTourHistory = [
+            'moboWebWelcomeSeenV1',
+            'moboAppWelcomeSeenV1',
+            'moboTourCompletedV1',
+            'moboTourProgressV1',
+            'moboTourLaterV1'
+        ].some(key => localStorage.getItem(key) !== null);
+
+        const hasOldRecords = [
+            'WEBTOON_APP_STABLE_V1',
+            'lastCheckDate',
+            'lastBackupDate',
+            'lastSeenUpdateId'
+        ].some(key => localStorage.getItem(key) !== null);
+
+        releaseAudience =
+            !hasTourHistory && hasOldRecords
+                ? 'existing'
+                : 'new';
+
+        localStorage.setItem(
+            audienceKey,
+            releaseAudience
+        );
+    }
+
+    window.moboReleaseAudience = releaseAudience;
+
+    const isExistingUser =
+        releaseAudience === 'existing';
+
     const firstWebVisit =
         !launchedAsApp &&
         !localStorage.getItem('moboWebWelcomeSeenV1') &&
@@ -226,6 +265,7 @@
         new URL(location.href).searchParams.get('moboTour') === '1';
 
     let entryPending = tourRequested || (
+        !isExistingUser &&
         !localStorage.getItem('moboTourCompletedV1') &&
         (firstWebVisit || firstAppVisit)
     );
