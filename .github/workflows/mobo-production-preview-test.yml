@@ -1,7 +1,7 @@
 name: MoBo Production Preview Offline
 on:
   push:
-    branches: [production-preview-prep]
+    branches: [production-preview-prep, production-consent-review]
   pull_request:
     branches: [main]
     paths:

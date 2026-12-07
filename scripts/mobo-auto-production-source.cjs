@@ -5,10 +5,12 @@
 // No Firebase initialization, writes, or FCM sends in this module.
 const assert = require('node:assert/strict');
 const MAX_SUBSCRIBERS = 50;
+const REQUIRED_CONSENT_VERSION = 1;
 
 function moboIsEligibleSubscriber(sub) {
     return !!sub &&
         sub.enabled === true &&
+        sub.consentVersion === REQUIRED_CONSENT_VERSION &&
         sub.timezone === 'Asia/Seoul' &&
         typeof sub.token === 'string' &&
         sub.token.trim().length >= 20 &&
@@ -56,6 +58,7 @@ async function moboReadProductionSubscribers(
 async function runSelfTest() {
     const base = {
         enabled: true,
+        consentVersion: 1,
         timezone: 'Asia/Seoul',
         token: 'SYNTHETIC_TEST_TOKEN_ONLY',
         serial: true,
@@ -107,6 +110,10 @@ async function runSelfTest() {
         ['test-user-A', 'test-user-B']);
 
     assert.equal(moboIsEligibleSubscriber(null), false);
+    for (const version of [undefined, null, 0, '1', 2, true]) {
+        assert.equal(moboIsEligibleSubscriber({...base, consentVersion: version}), false);
+    }
+    console.log('PASS: exact current consent version required');
     assert.equal(moboIsEligibleSubscriber({ ...base, timezone: 'UTC' }), false);
     assert.equal(moboIsEligibleSubscriber({ ...base, token: ' '.repeat(30) }), false);
     assert.equal(moboIsEligibleSubscriber({

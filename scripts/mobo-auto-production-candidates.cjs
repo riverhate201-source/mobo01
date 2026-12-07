@@ -102,7 +102,7 @@ function runSelfTest() {
     const date = '2026-12-06';
     const at = time => Date.parse(date + 'T' + time + ':00+09:00');
     const sub = {
-        enabled: true, timezone: 'Asia/Seoul',
+        enabled: true, consentVersion: 1, timezone: 'Asia/Seoul',
         token: 'SYNTHETIC_TOKEN_TEST_ONLY',
         serial: true, expire: true, attendance: true,
         serialTime: '22:00', attendanceTime: '22:30', expireDays: 1,
@@ -130,6 +130,9 @@ function runSelfTest() {
     }
     assert.equal(plan({ now: at('22:19') }).length, 2);
     assert.deepEqual(plan({ sub: { ...sub, enabled: false } }), []);
+    for (const version of [undefined, null, 0, '1', 2, true]) {
+        assert.deepEqual(plan({ sub: { ...sub, consentVersion: version } }), []);
+    }
     assert.deepEqual(plan({ sub: { ...sub, token: '' } }), []);
     assert.deepEqual(plan({ sub: { ...sub, timezone: 'UTC' } }), []);
     assert.deepEqual(plan({ uid: 'bad/uid' }), []);
@@ -162,6 +165,8 @@ function runSelfTest() {
         missingLezhin: false, missingBomtoon: true
     }]);
     assert.deepEqual(attend({ sub: { ...sub, attendance: false } }), []);
+    assert.deepEqual(attend({ sub: { ...sub, consentVersion: undefined } }), []);
+    assert.deepEqual(attend({ sub: { ...sub, consentVersion: 0 } }), []);
     assert.deepEqual(attend({ sub: { ...sub, attendanceTime: '21:30' } }), []);
     assert.deepEqual(attend({ sub: { ...sub, attendanceStatus: null } }), []);
     assert.deepEqual(attend({ sub: { ...sub, attendanceStatus: {

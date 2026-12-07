@@ -4,7 +4,7 @@
 // No Firebase initialization or automatic execution. LIVE requires a future
 // trusted server-side authorization policy and explicit per-user consent.
 const assert = require('node:assert/strict');
-const {moboReadProductionSubscribers} =
+const {moboReadProductionSubscribers, moboIsEligibleSubscriber} =
     require('./mobo-auto-production-source.cjs');
 const {moboPlanProductionCandidates} =
     require('./mobo-auto-production-candidates.cjs');
@@ -178,7 +178,7 @@ async function moboRunProductionDispatch({
                         slot === 'ATTENDANCE' ? null :
                             readDoc(db, 'pushSchedules', uid)
                     ]);
-                    if (!latestSub || latestSub.token !== sub.token ||
+                    if (!moboIsEligibleSubscriber(latestSub) || latestSub.token !== sub.token ||
                         !approved(uid, latestSub)) {
                         stats.skippedAfterRecheck++;
                         continue;
@@ -249,7 +249,7 @@ async function runSelfTest() {
     const date = '2026-12-06';
     const clock = () => Date.parse(date + 'T22:05:00+09:00');
     const base = {
-        enabled: true, timezone: 'Asia/Seoul',
+        enabled: true, consentVersion: 1, timezone: 'Asia/Seoul',
         serial: true, expire: true, attendance: true, serialTitles: false,
         serialTime: '22:00', attendanceTime: '22:30', expireDays: 1,
         attendanceStatus: {date, lezhin: true, bomtoon: false},
@@ -266,6 +266,7 @@ async function runSelfTest() {
         serialTitlesByDate: {[date]: ['private fake title']}
     };
     const claims = new Map();
+    let beforeRead = () => {};
     const db = {
         async runTransaction(callback) {
             return callback({
@@ -289,6 +290,7 @@ async function runSelfTest() {
                 },
                 doc(id) {return {
                     async get() {
+                        beforeRead(name, id);
                         return {id, exists: table.has(id), data: () => table.get(id)};
                     },
                     async create(data) {
@@ -326,6 +328,34 @@ async function runSelfTest() {
     await assert.rejects(() => moboRunProductionDispatch({
         ...live, authorizeLive: () => false
     }), /not authorized/);
+    // Legacy registrations and revoked/malformed consent never reach send or claims.
+    const initialA = subs.get(a), initialB = subs.get(b);
+    for (const version of [undefined, 0, '1', 2]) {
+        subs.set(a, {...initialA, consentVersion: version});
+        subs.set(b, {...initialB, consentVersion: version});
+        const denied = await moboRunProductionDispatch(live);
+        assert.equal(denied.eligible, 0);
+        assert.equal(denied.candidates, 0);
+        assert.equal(messages.length, 0);
+        assert.equal(claims.size, 0);
+    }
+    subs.set(a, initialA); subs.set(b, initialB);
+    // Revoke after the initial query, before the individual fresh check.
+    beforeRead = (collection, uid) => {
+        if (collection === 'pushSubscriptions' && uid === a) {
+            subs.set(a, {...initialA, consentVersion: 0});
+        }
+    };
+    const revoked = await moboRunProductionDispatch(live);
+    assert.equal(revoked.skippedAfterRecheck, 2);
+    assert.equal(revoked.acceptedByFCM, 1);
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].token, initialB.token);
+    assert.equal(claims.size, 1);
+    beforeRead = () => {};
+    subs.set(a, initialA); subs.set(b, initialB);
+    claims.clear(); messages.length = 0;
+    console.log('PASS: unconsented and revoked registrations excluded before claim/send');
     const sent = await moboRunProductionDispatch(live);
     assert.equal(sent.acceptedByFCM, 3);
     assert.equal(messages.length, 3);
