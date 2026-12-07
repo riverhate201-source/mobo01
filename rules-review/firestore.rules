@@ -69,21 +69,19 @@ service cloud.firestore {
           && joined.split(';') == items
         );
       }
-      function validTitle(value) {
-        return value is string && value.size() >= 1 && value.size() <= 300;
-      }
       function validTitleList(items) {
-        let n = items.size();
-        return items is list && n >= 1 && n <= 3
-          && validTitle(items[0])
-          && (n < 2 || validTitle(items[1]))
-          && (n < 3 || validTitle(items[2]));
-      }
-      function validTitleEntry(titles, key) {
-        return validDate(key) && validTitleList(titles[key]);
+        let joined = items.join('\n');
+        return items is list && items.size() <= 3
+          && joined.matches('^[^\n]{1,300}(\n[^\n]{1,300}){0,2}$')
+          && joined.split('\n') == items;
       }
       function validTitlesAt(titles, keys, i) {
-        return keys.size() <= i || validTitleEntry(titles, keys[i]);
+        return keys.size() <= i || validTitleList(titles[keys[i]]);
+      }
+      function validTitleDates(keys) {
+        return keys.size() == 0 || keys.join(';').matches(
+          '^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(;20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])){0,13}$'
+        ) && keys.join(';').split(';') == keys;
       }
       function matchesSubscription(d, titles) {
         let sub = get(/databases/$(database)/documents/pushSubscriptions/$(userId)).data;
@@ -105,6 +103,7 @@ service cloud.firestore {
           && d.days is list && d.days.size() <= 14
           && validDays(d.days)
           && titles is map && titles.size() <= 14
+          && validTitleDates(keys)
           && validTitlesAt(titles, keys, 0)
           && validTitlesAt(titles, keys, 1)
           && validTitlesAt(titles, keys, 2)

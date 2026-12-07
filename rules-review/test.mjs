@@ -35,6 +35,10 @@ try{
   const days=Array.from({length:14},(_,i)=>'2026-12-'+String(i+7).padStart(2,'0')+'~3~0');
   const titles=Object.fromEntries(days.map(s=>[s.slice(0,10),['가상 작품 A','가상 작품 B','가상 작품 C']]));
   await assertSucceeds(setDoc(sched(alice),{...schedule(),days,serialTitlesByDate:titles}));
+  await assertFails(setDoc(sched(alice),{...schedule(),days,serialTitlesByDate:{...titles,'2026-12-20':['a','b',123]}}));
+  await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['a\nb']}}));
+  await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['']}}));
+  await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['가'.repeat(301)]}}));
   await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{bad:['x']}}));
   await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':[1]}}));
   await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['a','b','c','d']}}));
