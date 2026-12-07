@@ -17,11 +17,14 @@ jobs:
         run: |
           node --check netlify/functions/mobo-qa-pair-test.mjs
           node scripts/mobo-auto-qa-pair-send.cjs
+          node --check netlify/functions/mobo-qa-daily-serial-expire.mjs
+          node --check netlify/functions/mobo-qa-daily-attendance.mjs
+          node scripts/mobo-auto-qa-daily.cjs
           node scripts/mobo-auto-qa-pair-preview.cjs
           node scripts/mobo-build-qa-pair-public.cjs
           test -f dist/index.html
           test -f dist/_headers
           test "$(find dist -type f | wc -l)" -eq 2
-          test "$(find netlify/functions -type f | wc -l)" -eq 1
+          test "$(find netlify/functions -type f | wc -l)" -eq 3
           test ! -e dist/sw.js
           test ! -e dist/scripts
