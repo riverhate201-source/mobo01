@@ -1,0 +1,54 @@
+import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
+import {doc,setDoc,updateDoc,getDoc,getDocs,collection,deleteDoc,writeBatch,serverTimestamp,Timestamp} from 'firebase/firestore';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+
+const env=await initializeTestEnvironment({projectId:'demo-mobo-rules-test',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+const alice=env.authenticatedContext('synthetic-alice').firestore();
+const bob=env.authenticatedContext('synthetic-bob').firestore();
+const anon=env.unauthenticatedContext().firestore();
+const sub=(db,id='synthetic-alice')=>doc(db,'pushSubscriptions',id);
+const sched=(db,id='synthetic-alice')=>doc(db,'pushSchedules',id);
+const old=()=>({token:'SYNTHETIC_FCM_TOKEN_ONLY',enabled:true,serial:true,expire:true,update:false,serialTime:'20:00',expireDays:1,timezone:'Asia/Seoul',updatedAt:serverTimestamp()});
+const newer=()=>({...old(),serialTime:'22:00',attendance:true,attendanceTime:'22:30',serialTitles:true});
+const schedule=(time='22:00')=>({version:2,timezone:'Asia/Seoul',serialTime:time,expireDays:1,days:['2026-12-07~2~1'],updatedAt:serverTimestamp()});
+try{
+  await assertSucceeds(setDoc(sub(alice),old()));
+  await assertSucceeds(setDoc(sched(alice),schedule('20:00')));
+  await assertSucceeds(getDoc(sub(alice)));
+  await assertFails(getDoc(sub(bob)));
+  await assertFails(getDoc(sub(anon)));
+  await assertFails(getDocs(collection(alice,'pushSubscriptions')));
+  await assertFails(getDocs(collection(alice,'pushSchedules')));
+  await assertFails(setDoc(sub(bob),old()));
+  await assertFails(setDoc(sub(anon),old()));
+  await assertFails(setDoc(sched(bob),schedule('20:00')));
+  await assertSucceeds(setDoc(sub(alice),newer(),{merge:true}));
+  await assertSucceeds(updateDoc(sub(alice),{attendanceStatus:{date:'2026-12-07',lezhin:true,bomtoon:false}}));
+  await assertFails(updateDoc(sub(alice),{attendanceStatus:{date:'2026-12-07',lezhin:'yes',bomtoon:false}}));
+  await assertFails(updateDoc(sub(alice),{token:'OTHER_SYNTHETIC_FCM_TOKEN'}));
+  await assertFails(updateDoc(sub(alice),{attendance:'yes',updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(sub(alice),{unknown:true,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(sub(alice),{serial:true,updatedAt:Timestamp.fromMillis(0)}));
+  await assertSucceeds(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['레진 · 예시 작품','봄툰 · 가상 작품']}}));
+  // Max supported number of dates and titles, to catch rule expression limits.
+  const days=Array.from({length:14},(_,i)=>'2026-12-'+String(i+7).padStart(2,'0')+'~3~0');
+  const titles=Object.fromEntries(days.map(s=>[s.slice(0,10),['가상 작품 A','가상 작품 B','가상 작품 C']]));
+  await assertSucceeds(setDoc(sched(alice),{...schedule(),days,serialTitlesByDate:titles}));
+  await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{bad:['x']}}));
+  await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':[1]}}));
+  await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['a','b','c','d']}}));
+  await assertFails(setDoc(sched(alice),{...schedule(),days:['2026-12-07~0~0']}));
+  await assertFails(setDoc(sched(alice),schedule('20:00')));
+  await assertSucceeds(updateDoc(sub(alice),{serialTitles:false,updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['x']}}));
+  await assertSucceeds(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{}}));
+  await assertFails(setDoc(doc(alice,'pushDeliveryClaims','fake'),{status:'sent'}));
+  await assertFails(setDoc(doc(alice,'qaDailyDeliveryClaims','fake'),{status:'sent'}));
+  await assertFails(deleteDoc(sub(bob)));
+  const batch=writeBatch(alice);batch.delete(sub(alice));batch.delete(sched(alice));
+  await assertSucceeds(batch.commit());
+  assert.equal((await getDoc(sub(alice))).exists(),false);
+  await assertFails(setDoc(sched(alice),schedule()));
+  console.log('Firestore rules emulator: legacy/new, opt-in title validation, attendance-only update, ownership, list deny, claims deny, delete PASS');
+}finally{await env.cleanup();}

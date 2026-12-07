@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Candidate only. Preserve legacy clients; do not publish before tests.
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    function validDate(s) {
+      return s is string && s.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+    function validClock(s) {
+      return s is string && s.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+    function validAttendance(s) {
+      return s is map
+        && s.keys().hasAll(['date', 'lezhin', 'bomtoon'])
+        && s.keys().hasOnly(['date', 'lezhin', 'bomtoon'])
+        && validDate(s.date)
+        && s.lezhin is bool && s.bomtoon is bool;
+    }
+
+    match /pushSubscriptions/{userId} {
+      function validSubscription(d) {
+        return d.keys().hasAll([
+          'token', 'enabled', 'serial', 'expire', 'update',
+          'serialTime', 'expireDays', 'timezone', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'token', 'enabled', 'serial', 'expire', 'update',
+          'serialTime', 'expireDays', 'timezone', 'updatedAt',
+          'attendance', 'attendanceTime', 'attendanceStatus', 'serialTitles'
+        ])
+        && d.token is string && d.token.size() >= 20 && d.token.size() <= 4096
+        && d.enabled == true
+        && d.serial is bool && d.expire is bool && d.update is bool
+        && validClock(d.serialTime)
+        && d.expireDays is int && d.expireDays in [1, 3, 7]
+        && d.timezone == 'Asia/Seoul'
+        && d.updatedAt is timestamp
+        && d.get('attendance', false) is bool
+        && validClock(d.get('attendanceTime', '22:30'))
+        && d.get('serialTitles', false) is bool
+        && (!('attendanceStatus' in d) || validAttendance(d.attendanceStatus));
+      }
+      function attendanceOnlyUpdate(d) {
+        return d.get('attendance', false) == true
+          && 'attendanceStatus' in d
+          && d.diff(resource.data).affectedKeys().hasOnly(['attendanceStatus']);
+      }
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && validSubscription(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && validSubscription(request.resource.data)
+        && (request.resource.data.updatedAt == request.time
+          || attendanceOnlyUpdate(request.resource.data));
+      allow delete: if isOwner(userId);
+    }
+
+    match /pushSchedules/{userId} {
+      function validDayAt(items, i) {
+        return items.size() <= i || (
+          items[i] is string && items[i].matches(
+            '^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])~(?:(?:[1-9][0-9]{0,3}|10000)~[0-4]|0~[1-4])$'
+          )
+        );
+      }
+      function validTitleAt(items, i) {
+        return items.size() <= i || (
+          items[i] is string && items[i].size() >= 1 && items[i].size() <= 300
+        );
+      }
+      function validTitlesAt(titles, i) {
+        let keys = titles.keys();
+        return keys.size() <= i || (
+          validDate(keys[i])
+          && titles[keys[i]] is list
+          && titles[keys[i]].size() >= 1
+          && titles[keys[i]].size() <= 3
+          && validTitleAt(titles[keys[i]], 0)
+          && validTitleAt(titles[keys[i]], 1)
+          && validTitleAt(titles[keys[i]], 2)
+        );
+      }
+      function matchesSubscription(d, titles) {
+        let sub = get(/databases/$(database)/documents/pushSubscriptions/$(userId)).data;
+        return sub.enabled == true
+          && sub.serialTime == d.serialTime
+          && sub.expireDays == d.expireDays
+          && (titles.size() == 0 || (
+            sub.serial == true && sub.get('serialTitles', false) == true
+          ));
+      }
+      function validSchedule(d) {
+        let titles = d.get('serialTitlesByDate', {});
+        return d.keys().hasAll(['version', 'timezone', 'serialTime', 'expireDays', 'days', 'updatedAt'])
+          && d.keys().hasOnly(['version', 'timezone', 'serialTime', 'expireDays', 'days', 'updatedAt', 'serialTitlesByDate'])
+          && d.version == 2 && d.timezone == 'Asia/Seoul'
+          && validClock(d.serialTime)
+          && d.expireDays is int && d.expireDays in [1, 3, 7]
+          && d.days is list && d.days.size() <= 14
+          && validDayAt(d.days, 0)
+          && validDayAt(d.days, 1)
+          && validDayAt(d.days, 2)
+          && validDayAt(d.days, 3)
+          && validDayAt(d.days, 4)
+          && validDayAt(d.days, 5)
+          && validDayAt(d.days, 6)
+          && validDayAt(d.days, 7)
+          && validDayAt(d.days, 8)
+          && validDayAt(d.days, 9)
+          && validDayAt(d.days, 10)
+          && validDayAt(d.days, 11)
+          && validDayAt(d.days, 12)
+          && validDayAt(d.days, 13)
+          && titles is map && titles.size() <= 14
+          && validTitlesAt(titles, 0)
+          && validTitlesAt(titles, 1)
+          && validTitlesAt(titles, 2)
+          && validTitlesAt(titles, 3)
+          && validTitlesAt(titles, 4)
+          && validTitlesAt(titles, 5)
+          && validTitlesAt(titles, 6)
+          && validTitlesAt(titles, 7)
+          && validTitlesAt(titles, 8)
+          && validTitlesAt(titles, 9)
+          && validTitlesAt(titles, 10)
+          && validTitlesAt(titles, 11)
+          && validTitlesAt(titles, 12)
+          && validTitlesAt(titles, 13)
+          && d.updatedAt == request.time
+          && matchesSubscription(d, titles);
+      }
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId) && validSchedule(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // No browser access to delivery claims or other collections.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
