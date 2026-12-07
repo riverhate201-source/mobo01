@@ -39,6 +39,9 @@ try{
   await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':[1]}}));
   await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['a','b','c','d']}}));
   await assertFails(setDoc(sched(alice),{...schedule(),days:['2026-12-07~0~0']}));
+  await assertFails(setDoc(sched(alice),{...schedule(),days:['2026-12-07~2~1;2026-12-08~2~1']}));
+  await assertFails(setDoc(sched(alice),{...schedule(),days:[123]}));
+  await assertSucceeds(setDoc(sched(alice),{...schedule(),days:[],serialTitlesByDate:{}}));
   await assertFails(setDoc(sched(alice),schedule('20:00')));
   await assertSucceeds(updateDoc(sub(alice),{serialTitles:false,updatedAt:serverTimestamp()}));
   await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['x']}}));
