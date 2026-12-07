@@ -158,16 +158,35 @@ firebase.initializeApp({
 const moboFirebaseMessaging = firebase.messaging();
 
 
-moboFirebaseMessaging.onBackgroundMessage(payload => {
-    return moboRecordPushArrival({
+moboFirebaseMessaging.onBackgroundMessage(async payload => {
+
+    // QA 데이터 메시지 수신 비교 테스트
+    if (
+        !payload.notification &&
+        payload.data?.moboQaProbe === 'DATA_TEST'
+    ) {
+        await self.registration.showNotification(
+            'MoBo QA 데이터 방식 테스트',
+            {
+                body: '잠금화면 알림 수신 확인용입니다.',
+                icon: './icon.png',
+                badge: './notification-badge.png',
+                tag: 'mobo-qa-data-test',
+                renotify: true
+            }
+        );
+    }
+
+    await moboRecordPushArrival({
         stage: 'fcm-background',
-        hasNotification: Boolean(payload.notification)
+        hasNotification: Boolean(payload.notification),
+        hasData: Boolean(payload.data)
     });
 });
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v71';
+const CACHE_NAME = 'mobo-qa-cache-v72';
 const DYNAMIC_CACHE = 'mobo-dynamic-v13'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
