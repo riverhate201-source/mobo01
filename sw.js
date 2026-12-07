@@ -206,26 +206,34 @@ moboFirebaseMessaging.onBackgroundMessage(async payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v74';
-const DYNAMIC_CACHE = 'mobo-dynamic-v13'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
+const CACHE_NAME = 'mobo-qa-cache-v75';
+const DYNAMIC_CACHE = 'mobo-dynamic-v14'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
 const urlsToCache = [
     './',
     './index.html',
+    './guide.html',
+    './privacy.html',
+
     './css/reset.css',
     './css/style.css',
     './css/mobo-onboarding.css',
+    './css/guide.css',
+
     './js/custom.js',
     './js/mobo-onboarding.js',
+
     './manifest.json',
-    './privacy.html',
+
     './images/bomtoon_bg.png',
     './images/lezhin_bg.png',
     './images/mrblue_bg.png',
     './images/ridi_bg.png',
+
     './icon.png',
     './notification-badge.png',
+
     'https://unpkg.com/lucide@latest'
 ];
 
