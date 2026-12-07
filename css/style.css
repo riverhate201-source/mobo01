@@ -10603,3 +10603,14 @@ textarea {
     min-width: 0;
     padding: 0;
 }
+
+/* iOS / iPadOS 입력창 자동 확대 방지 */
+@supports (-webkit-touch-callout: none) {
+
+    body input:not([type="checkbox"]) :not([type="radio"]) :not([type="file"]) :not([type="hidden"]) :not([type="range"]) :not([type="button"]) :not([type="submit"]),
+    body textarea,
+    body select {
+        font-size: 16px !important;
+    }
+
+}
