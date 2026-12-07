@@ -2268,6 +2268,18 @@
                 </section>
             </div>
 
+            <div class="mobo-noti-line" id="mobo-noti-consent-area" hidden>
+                <label for="mobo-noti-consent">
+                    <input type="checkbox" id="mobo-noti-consent">
+                    자동 알림을 위한 서버 정보 전송에 동의해요.
+                </label>
+                <p class="mobo-noti-detail">
+                    기기 식별 정보, 알림 토큰, 설정 및 최대 14일의 일정 요약이 Firebase에 저장돼요.
+                    미출석 알림을 선택하면 출석 상태가, 작품명 표시를 선택하면 날짜별 최대 3개의 작품명이 전송돼요.
+                    자동 알림은 선택 사항이며 기기 상태에 따라 지연되거나 누락될 수 있어요.
+                    <a href="./privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>
+                </p>
+            </div>
             <!-- 설정 저장 -->
             <button type="button" class="save-btn mobo-noti-save" onclick="moboSaveNotificationSettings()">
                 설정 저장
@@ -2385,9 +2397,10 @@
             moboForegroundListenerReady = true;
         }
 
-        // 기존에 알림 권한을 허용한 사용자도 자동 연결
+        // Browser permission alone does not authorize server notifications.
         window.addEventListener('load', () => {
             if (
+                !moboGetNotificationSettings().enabled ||
                 typeof Notification === 'undefined' ||
                 Notification.permission !== 'granted' ||
                 typeof firebase === 'undefined' ||
@@ -2413,6 +2426,9 @@
         // ==========================================
 
         async function moboSyncNotificationSettingsToFirestore(settings) {
+            if (settings.enabled && settings.consentVersion !== MOBO_NOTI_CONSENT_VERSION) {
+                throw new Error('자동 알림 정보 전송 동의가 필요해요.');
+            }
 
             // 기존 Firebase 프로젝트 사용
             if (!firebase.apps.length) {
@@ -2481,8 +2497,9 @@
             }
 
             // 개인 작품·지갑 정보는 전송하지 않음
-            await docRef.set({
+            const subscriptionData = {
                 token: token,
+                consentVersion: MOBO_NOTI_CONSENT_VERSION,
 
                 enabled: true,
                 // QA-046A | 미출석 알림 설정
@@ -2500,7 +2517,14 @@
 
                 updatedAt:
                     firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true });
+            };
+            // Remove previously uploaded titles on opt-out. Rebuild schedule after save.
+            const batch = firebase.firestore().batch();
+            batch.set(docRef, subscriptionData, { merge: true });
+            if (!subscriptionData.serialTitles) {
+                batch.delete(firebase.firestore().collection('pushSchedules').doc(user.uid));
+            }
+            await batch.commit();
 
             console.log(
                 'MoBo 알림 설정 Firestore 등록 완료'
@@ -2508,11 +2532,13 @@
         }
 
         const MOBO_NOTI_STORAGE_KEY = 'moboNotificationSettingsV1';
+        const MOBO_NOTI_CONSENT_VERSION = 1;
 
         const MOBO_NOTI_DEFAULTS = {
             enabled: false,
             serial: true,
-            serialTitles: true,
+            serialTitles: false,
+            consentVersion: 0,
             attendance: false,
             attendanceTime: '22:30',
             expire: true,
@@ -2521,32 +2547,27 @@
             expireDays: 1
         };
 
-        // 저장된 설정 읽기
+        function moboNormalizeNotificationSettings(saved) {
+            if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return { ...MOBO_NOTI_DEFAULTS };
+            const enabled = saved.consentVersion === MOBO_NOTI_CONSENT_VERSION && saved.enabled === true;
+            return {
+                ...MOBO_NOTI_DEFAULTS,
+                enabled,
+                consentVersion: enabled ? MOBO_NOTI_CONSENT_VERSION : 0,
+                serial: saved.serial !== false,
+                serialTitles: enabled && saved.serial !== false && saved.serialTitles === true,
+                attendance: saved.attendance === true,
+                expire: saved.expire !== false,
+                update: saved.update === true,
+                serialTime: '22:00',
+                attendanceTime: '22:30',
+                expireDays: [1, 3, 7].includes(saved.expireDays) ? saved.expireDays : 1
+            };
+        }
         function moboGetNotificationSettings() {
             try {
-                const saved = JSON.parse(
-                    localStorage.getItem(MOBO_NOTI_STORAGE_KEY)
-                );
-
-                if (!saved || typeof saved !== 'object') {
-                    return { ...MOBO_NOTI_DEFAULTS };
-                }
-
-
-
-                return {
-                    ...MOBO_NOTI_DEFAULTS,
-                    ...saved,
-                    // 기존 사용자의 작품명 숨김 선택은 유지
-                    serialTitles: saved.serialTitles === true,
-                    serialTime: '22:00',
-                    attendanceTime: '22:30'
-                };
-
-
-
-            } catch (error) {
-                console.warn('알림 설정 읽기 실패:', error);
+                return moboNormalizeNotificationSettings(JSON.parse(localStorage.getItem(MOBO_NOTI_STORAGE_KEY)));
+            } catch {
                 return { ...MOBO_NOTI_DEFAULTS };
             }
         }
@@ -2641,6 +2662,7 @@
 
                     if (
                         sub.enabled !== true ||
+                        sub.consentVersion !== MOBO_NOTI_CONSENT_VERSION ||
                         sub.attendance !== true
                     ) return;
 
@@ -2720,6 +2742,10 @@
             const enabled =
                 document.getElementById('mobo-noti-enabled').checked;
 
+            const consentArea = document.getElementById('mobo-noti-consent-area');
+            const consent = document.getElementById('mobo-noti-consent');
+            consentArea.hidden = !enabled;
+            if (!enabled) consent.checked = false;
             const options = document.getElementById('mobo-noti-options');
 
             options.style.opacity = enabled ? '1' : '0.30';
@@ -2760,6 +2786,8 @@
 
             document.getElementById('mobo-noti-enabled').checked =
                 settings.enabled === true;
+            document.getElementById('mobo-noti-consent').checked =
+                settings.enabled && settings.consentVersion === MOBO_NOTI_CONSENT_VERSION;
 
             document.getElementById('mobo-noti-serial').checked =
                 settings.serial === true;
@@ -2873,6 +2901,13 @@
                         document.getElementById('mobo-noti-expire-days').value
                     )
             };
+
+            if (settings.enabled && !document.getElementById('mobo-noti-consent').checked) {
+                alert('자동 알림 정보 전송 안내를 읽고 동의해 주세요.');
+                return;
+            }
+            settings.consentVersion = settings.enabled ? MOBO_NOTI_CONSENT_VERSION : 0;
+            if (!settings.enabled) settings.serialTitles = false;
 
             moboNotificationSaving = true;
 
@@ -4146,6 +4181,7 @@
 
 
                 let sub = subscription.data();
+                if (sub.consentVersion !== MOBO_NOTI_CONSENT_VERSION) return;
 
                 // QA-046O | 고정 알림 시간 설정 확인
                 if (

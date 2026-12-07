@@ -28,7 +28,7 @@ service cloud.firestore {
         && d.keys().hasOnly([
           'token', 'enabled', 'serial', 'expire', 'update',
           'serialTime', 'expireDays', 'timezone', 'updatedAt',
-          'attendance', 'attendanceTime', 'attendanceStatus', 'serialTitles'
+          'attendance', 'attendanceTime', 'attendanceStatus', 'serialTitles', 'consentVersion'
         ])
         && d.token is string && d.token.size() >= 20 && d.token.size() <= 4096
         && d.enabled == true
@@ -40,6 +40,8 @@ service cloud.firestore {
         && d.get('attendance', false) is bool
         && validClock(d.get('attendanceTime', '22:30'))
         && d.get('serialTitles', false) is bool
+        && d.get('consentVersion', 0) is int
+        && d.get('consentVersion', 0) in [0, 1]
         && (!('attendanceStatus' in d) || validAttendance(d.attendanceStatus));
       }
       function attendanceOnlyUpdate(d) {
@@ -90,6 +92,7 @@ service cloud.firestore {
           && sub.expireDays == d.expireDays
           && (titles.size() == 0 || (
             sub.serial == true && sub.get('serialTitles', false) == true
+            && sub.get('consentVersion', 0) == 1
           ));
       }
       function validSchedule(d) {

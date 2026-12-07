@@ -17,6 +17,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Check client consent candidate offline
+        working-directory: rules-review
+        run: node client-consent-test.mjs
       - name: Install emulator tools (no production credentials)
         working-directory: rules-review
         run: npm install --no-audit --no-fund

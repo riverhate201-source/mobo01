@@ -10,7 +10,7 @@ const anon=env.unauthenticatedContext().firestore();
 const sub=(db,id='synthetic-alice')=>doc(db,'pushSubscriptions',id);
 const sched=(db,id='synthetic-alice')=>doc(db,'pushSchedules',id);
 const old=()=>({token:'SYNTHETIC_FCM_TOKEN_ONLY',enabled:true,serial:true,expire:true,update:false,serialTime:'20:00',expireDays:1,timezone:'Asia/Seoul',updatedAt:serverTimestamp()});
-const newer=()=>({...old(),serialTime:'22:00',attendance:true,attendanceTime:'22:30',serialTitles:true});
+const newer=()=>({...old(),serialTime:'22:00',attendance:true,attendanceTime:'22:30',serialTitles:true,consentVersion:1});
 const schedule=(time='22:00')=>({version:2,timezone:'Asia/Seoul',serialTime:time,expireDays:1,days:['2026-12-07~2~1'],updatedAt:serverTimestamp()});
 try{
   await assertSucceeds(setDoc(sub(alice),old()));
@@ -24,6 +24,11 @@ try{
   await assertFails(setDoc(sub(anon),old()));
   await assertFails(setDoc(sched(bob),schedule('20:00')));
   await assertSucceeds(setDoc(sub(alice),newer(),{merge:true}));
+  await assertFails(updateDoc(sub(alice),{consentVersion:'1',updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(sub(alice),{consentVersion:2,updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(sub(alice),{consentVersion:0,updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(sched(alice),{...schedule(),serialTitlesByDate:{'2026-12-07':['x']}}));
+  await assertSucceeds(updateDoc(sub(alice),{consentVersion:1,updatedAt:serverTimestamp()}));
   await assertSucceeds(updateDoc(sub(alice),{attendanceStatus:{date:'2026-12-07',lezhin:true,bomtoon:false}}));
   await assertFails(updateDoc(sub(alice),{attendanceStatus:{date:'2026-12-07',lezhin:'yes',bomtoon:false}}));
   await assertFails(updateDoc(sub(alice),{token:'OTHER_SYNTHETIC_FCM_TOKEN'}));
