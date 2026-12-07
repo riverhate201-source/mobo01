@@ -279,6 +279,7 @@
     };
 
     let tourFullViewportHeight = 0;
+    let tourLayoutSettleTimer = 0;
     let miniGuide = null;
 
     let focus = null, masks = [];
@@ -1272,6 +1273,7 @@
         document.body.classList.remove('mobo-tour-overview');
         window.clearTimeout(timer);
         window.cancelAnimationFrame(frame);
+        window.clearTimeout(tourLayoutSettleTimer);
         window.removeEventListener('scroll', scheduleLayout, true);
         window.removeEventListener('resize', scheduleLayout);
         window.visualViewport?.removeEventListener('resize', scheduleLayout);
@@ -3704,9 +3706,22 @@
     document.querySelectorAll('#mobo-schedule-card, #mobo-work-scroll')
         .forEach(element => tourWorkObserver.observe(element));
     function scheduleLayout() {
+
         if (!active || !card || !current || current === 'done') return;
+
         window.cancelAnimationFrame(frame);
+
         frame = window.requestAnimationFrame(layout);
+
+        window.clearTimeout(tourLayoutSettleTimer);
+
+        tourLayoutSettleTimer = window.setTimeout(() => {
+
+            if (active && card && current && current !== 'done') {
+                layout();
+            }
+
+        }, 320);
     }
     function layout() {
         const target = getTarget();
@@ -3758,30 +3773,19 @@
         }
 
 
+
         const w = window.innerWidth;
         const h = window.innerHeight;
-        const pad = current === 'overview' ? 0 : 5;
 
-        const left = Math.max(0, Math.min(w, raw.left - pad));
-        const top = Math.max(0, Math.min(h, raw.top - pad));
-        const right = Math.max(left, Math.min(w, raw.right + pad));
-        const bottom = Math.max(top, Math.min(h, raw.bottom + pad));
-        const setMask = (el, x, y, width, height) => {
-            Object.assign(el.style, { left: x + 'px', top: y + 'px', width: Math.max(0, width) + 'px', height: Math.max(0, height) + 'px' });
-        };
-        setMask(masks[0], 0, 0, w, top);
-        setMask(masks[1], 0, top, left, bottom - top);
-        setMask(masks[2], right, top, w - right, bottom - top);
-        setMask(masks[3], 0, bottom, w, h - bottom);
-        Object.assign(focus.style, {
-            display: 'block', left: left + 'px', top: top + 'px',
-            width: (right - left) + 'px', height: (bottom - top) + 'px'
-        });
         const vw = window.visualViewport;
-        const visibleTop = vw ? vw.offsetTop : 0;
-        const visibleBottom = vw ? vw.height + visibleTop : h;
 
-        // 모바일 키보드와 온보딩 안내 겹침 방지
+        const visibleTop = vw?.offsetTop || 0;
+        const visibleBottom = visibleTop + (vw?.height || h);
+
+        const visibleLeft = vw?.offsetLeft || 0;
+        const visibleRight = visibleLeft + (vw?.width || w);
+
+        // 키보드 표시 상태 확인
         const isInputStep = [
             'title',
             'coin',
@@ -3789,45 +3793,89 @@
             ...Object.keys(MOBO_CALC_INPUT_STEPS)
         ].includes(current);
 
-        const isTyping =
-            isInputStep && document.activeElement === target;
-
-        const isTouchDevice =
-            window.matchMedia('(pointer: coarse)').matches;
-
-        const currentViewportHeight = vw?.height || h;
-
         const keyboardOpen =
-            isTouchDevice &&
-            isTyping &&
-            tourFullViewportHeight - currentViewportHeight > 130;
+            window.matchMedia('(pointer: coarse)').matches &&
+            isInputStep &&
+            document.activeElement === target &&
+            tourFullViewportHeight - (vw?.height || h) > 130;
 
-        // 키보드가 열렸을 때는 말풍선을 잠시 숨김
-        card.style.visibility = keyboardOpen ? 'hidden' : 'visible';
-        card.style.pointerEvents = keyboardOpen ? 'none' : 'auto';
+        card.style.visibility =
+            keyboardOpen ? 'hidden' : 'visible';
 
-        // 입력칸이 키보드에 가려지면 모달 내부를 스크롤
+        card.style.pointerEvents =
+            keyboardOpen ? 'none' : 'auto';
+
+        // 실제 스크롤 영역 기준으로 입력창 위치 조정
         if (keyboardOpen) {
-            const modalContent =
-                target.closest(
-                    '#custom-modal .modal-content, ' +
-                    '#calc-modal .modal-content'
-                );
 
-            if (modalContent) {
-                const safeTop = visibleTop + 70;
-                const safeBottom = visibleBottom - 16;
+            const scroll = target.closest(
+                '#mobo-work-scroll, #calc-modal .modal-content'
+            );
 
-                if (raw.bottom > safeBottom) {
-                    modalContent.scrollTop +=
-                        raw.bottom - safeBottom + 8;
+            if (scroll) {
 
-                } else if (raw.top < safeTop) {
-                    modalContent.scrollTop -=
-                        safeTop - raw.top + 8;
+                const bounds = scroll.getBoundingClientRect();
+                const rect = target.getBoundingClientRect();
+
+                const safeTop =
+                    Math.max(visibleTop, bounds.top) + 8;
+
+                const safeBottom =
+                    Math.min(visibleBottom, bounds.bottom) - 8;
+
+                if (safeBottom - safeTop >= rect.height) {
+
+                    if (rect.bottom > safeBottom) {
+
+                        scroll.scrollTop +=
+                            rect.bottom - safeBottom;
+
+                    } else if (rect.top < safeTop) {
+
+                        scroll.scrollTop -=
+                            safeTop - rect.top;
+
+                    }
                 }
             }
+
+            // 스크롤 이후 실제 강조 영역 다시 측정
+            raw = highlightTarget.getBoundingClientRect();
         }
+
+        // 변경된 위치를 기준으로 강조 영역 계산
+        const pad = current === 'overview' ? 0 : 5;
+
+        const left = Math.max(0, Math.min(w, raw.left - pad));
+        const top = Math.max(0, Math.min(h, raw.top - pad));
+
+        const right = Math.max(left, Math.min(w, raw.right + pad));
+        const bottom = Math.max(top, Math.min(h, raw.bottom + pad));
+
+        const setMask = (el, x, y, width, height) => {
+
+            Object.assign(el.style, {
+                left: x + 'px',
+                top: y + 'px',
+                width: Math.max(0, width) + 'px',
+                height: Math.max(0, height) + 'px'
+            });
+
+        };
+
+        setMask(masks[0], 0, 0, w, top);
+        setMask(masks[1], 0, top, left, bottom - top);
+        setMask(masks[2], right, top, w - right, bottom - top);
+        setMask(masks[3], 0, bottom, w, h - bottom);
+
+        Object.assign(focus.style, {
+            display: 'block',
+            left: left + 'px',
+            top: top + 'px',
+            width: (right - left) + 'px',
+            height: (bottom - top) + 'px'
+        });
+
 
 
         /* 키보드가 열리면 입력칸 위에 미니 안내 표시 */
@@ -3866,40 +3914,51 @@
                 // 스크롤 후 입력칸 위치를 다시 확인
                 const rect = target.getBoundingClientRect();
 
+
+                miniGuide.style.maxWidth = Math.max(
+                    0, visibleRight - visibleLeft - 24
+                ) + 'px';
+
                 const guideW = miniGuide.offsetWidth;
                 const guideH = miniGuide.offsetHeight;
 
                 const guideLeft = Math.max(
-                    12,
+                    visibleLeft + 12,
                     Math.min(
-                        w - guideW - 12,
+                        visibleRight - guideW - 12,
                         rect.left + (rect.width - guideW) / 2
                     )
                 );
 
-                let guideTop = Math.max(
-                    visibleTop + 8,
-                    rect.top - guideH - 12
-                );
+                const above = rect.top - guideH - 12;
+                const below = rect.bottom + 12;
 
-                // 위쪽 공간이 부족하면 입력칸 아래쪽에 표시
-                const mustShowBelow =
-                    guideTop + guideH + 5 > rect.top &&
-                    rect.bottom + guideH + 14 < visibleBottom;
+                const canAbove =
+                    above >= visibleTop + 8 &&
+                    above + guideH <= visibleBottom - 8;
 
-                if (mustShowBelow) {
-                    guideTop = rect.bottom + 12;
+                const canBelow =
+                    below >= visibleTop + 8 &&
+                    below + guideH <= visibleBottom - 8;
+
+                if (!canAbove && !canBelow) {
+
+                    miniGuide.style.display = 'none';
+
+                } else {
+
+                    miniGuide.classList.toggle(
+                        'mobo-tour-mini-below',
+                        !canAbove
+                    );
+
+                    Object.assign(miniGuide.style, {
+                        left: guideLeft + 'px',
+                        top: (canAbove ? above : below) + 'px'
+                    });
+
                 }
 
-                miniGuide.classList.toggle(
-                    'mobo-tour-mini-below',
-                    mustShowBelow
-                );
-
-                Object.assign(miniGuide.style, {
-                    left: guideLeft + 'px',
-                    top: guideTop + 'px'
-                });
             }
         }
 
