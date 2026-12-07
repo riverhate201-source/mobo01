@@ -67,22 +67,21 @@ service cloud.firestore {
           )
         );
       }
-      function validTitleAt(items, i) {
-        return items.size() <= i || (
-          items[i] is string && items[i].size() >= 1 && items[i].size() <= 300
-        );
+      function validTitle(value) {
+        return value is string && value.size() >= 1 && value.size() <= 300;
       }
-      function validTitlesAt(titles, i) {
-        let keys = titles.keys();
-        return keys.size() <= i || (
-          validDate(keys[i])
-          && titles[keys[i]] is list
-          && titles[keys[i]].size() >= 1
-          && titles[keys[i]].size() <= 3
-          && validTitleAt(titles[keys[i]], 0)
-          && validTitleAt(titles[keys[i]], 1)
-          && validTitleAt(titles[keys[i]], 2)
-        );
+      function validTitleList(items) {
+        let n = items.size();
+        return items is list && n >= 1 && n <= 3
+          && validTitle(items[0])
+          && (n < 2 || validTitle(items[1]))
+          && (n < 3 || validTitle(items[2]));
+      }
+      function validTitleEntry(titles, key) {
+        return validDate(key) && validTitleList(titles[key]);
+      }
+      function validTitlesAt(titles, keys, i) {
+        return keys.size() <= i || validTitleEntry(titles, keys[i]);
       }
       function matchesSubscription(d, titles) {
         let sub = get(/databases/$(database)/documents/pushSubscriptions/$(userId)).data;
@@ -95,6 +94,7 @@ service cloud.firestore {
       }
       function validSchedule(d) {
         let titles = d.get('serialTitlesByDate', {});
+        let keys = titles.keys();
         return d.keys().hasAll(['version', 'timezone', 'serialTime', 'expireDays', 'days', 'updatedAt'])
           && d.keys().hasOnly(['version', 'timezone', 'serialTime', 'expireDays', 'days', 'updatedAt', 'serialTitlesByDate'])
           && d.version == 2 && d.timezone == 'Asia/Seoul'
@@ -116,20 +116,20 @@ service cloud.firestore {
           && validDayAt(d.days, 12)
           && validDayAt(d.days, 13)
           && titles is map && titles.size() <= 14
-          && validTitlesAt(titles, 0)
-          && validTitlesAt(titles, 1)
-          && validTitlesAt(titles, 2)
-          && validTitlesAt(titles, 3)
-          && validTitlesAt(titles, 4)
-          && validTitlesAt(titles, 5)
-          && validTitlesAt(titles, 6)
-          && validTitlesAt(titles, 7)
-          && validTitlesAt(titles, 8)
-          && validTitlesAt(titles, 9)
-          && validTitlesAt(titles, 10)
-          && validTitlesAt(titles, 11)
-          && validTitlesAt(titles, 12)
-          && validTitlesAt(titles, 13)
+          && validTitlesAt(titles, keys, 0)
+          && validTitlesAt(titles, keys, 1)
+          && validTitlesAt(titles, keys, 2)
+          && validTitlesAt(titles, keys, 3)
+          && validTitlesAt(titles, keys, 4)
+          && validTitlesAt(titles, keys, 5)
+          && validTitlesAt(titles, keys, 6)
+          && validTitlesAt(titles, keys, 7)
+          && validTitlesAt(titles, keys, 8)
+          && validTitlesAt(titles, keys, 9)
+          && validTitlesAt(titles, keys, 10)
+          && validTitlesAt(titles, keys, 11)
+          && validTitlesAt(titles, keys, 12)
+          && validTitlesAt(titles, keys, 13)
           && d.updatedAt == request.time
           && matchesSubscription(d, titles);
       }
