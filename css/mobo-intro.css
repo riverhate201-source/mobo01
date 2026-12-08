@@ -1,0 +1,664 @@
+#mobo-intro {
+    --mi-bg: #fff;
+    --mi-fg: #303036;
+    --mi-muted: #737379;
+    --mi-dot: #ddd;
+    --mi-cta: #333;
+    --mi-cta-text: #fff;
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    border: 0;
+    padding: max(16px, env(safe-area-inset-top)) 24px max(16px, env(safe-area-inset-bottom));
+    background: var(--mi-bg);
+    color: var(--mi-fg);
+    font-family: inherit;
+    overflow: hidden;
+}
+
+#mobo-intro[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 12px;
+}
+
+#mobo-intro *,
+#mobo-intro *::before {
+    box-sizing: border-box;
+}
+
+#mobo-intro::backdrop {
+    background: rgba(20, 20, 26, .58);
+}
+
+#mobo-intro button {
+    font: inherit;
+    cursor: pointer;
+}
+
+#mobo-intro button[hidden] {
+    display: none !important;
+}
+
+#mobo-intro .mi-header {
+    display: flex;
+    justify-content: flex-end;
+}
+
+#mobo-intro .mi-skip,
+#mobo-intro .mi-direct,
+#mobo-intro .mi-prev {
+    border: 0;
+    background: transparent;
+    color: var(--mi-muted);
+    padding: 8px;
+    font-size: 14px;
+}
+
+#mobo-intro .mi-content {
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+}
+
+#mobo-intro h2 {
+    margin: 12px 0 0;
+    font-size: clamp(22px, 5.7vw, 28px);
+    font-weight: 800;
+    line-height: 1.4;
+    word-break: keep-all;
+    white-space: pre-line;
+    color: inherit;
+}
+
+#mobo-intro .mi-desc {
+    margin: 0;
+    font-size: 14px;
+    color: var(--mi-muted);
+    line-height: 1.6;
+    white-space: pre-line;
+    word-break: keep-all;
+}
+
+#mobo-intro .mi-art {
+    position: relative;
+    width: 100%;
+    flex: 1 0 180px;
+    max-height: 460px;
+    touch-action: pan-y;
+}
+
+#mobo-intro .mi-art img {
+    display: block;
+    object-fit: contain;
+    user-select: none;
+    pointer-events: none;
+}
+
+#mobo-intro .mi-art[data-art="reader"] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+}
+
+#mobo-intro .mi-platforms {
+    position: static;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    z-index: 1;
+}
+
+#mobo-intro .mi-platforms span {
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 10px;
+}
+
+#mobo-intro .mi-platforms span:nth-child(1) {
+    background: #F8E9E9;
+    color: #A65B60;
+}
+
+#mobo-intro .mi-platforms span:nth-child(2) {
+    background: #F8EAF1;
+    color: #AA6485;
+}
+
+#mobo-intro .mi-platforms span:nth-child(3) {
+    background: #E9F1F8;
+    color: #527C9F;
+}
+
+#mobo-intro .mi-platforms span:nth-child(4) {
+    background: #EBEEF7;
+    color: #64769F;
+}
+
+#mobo-intro .mi-reader {
+    position: static;
+    width: 94%;
+    height: 72%;
+    min-height: 0;
+}
+
+#mobo-intro h2:focus {
+    outline: none;
+}
+
+#mobo-intro .mi-phone {
+    position: absolute;
+    width: 62%;
+    height: 90%;
+}
+
+#mobo-intro .mi-back {
+    right: 0;
+    bottom: 0;
+}
+
+#mobo-intro .mi-front {
+    left: 0;
+    top: 0;
+    z-index: 1;
+    filter: drop-shadow(5px 7px 8px rgba(0, 0, 0, .10));
+}
+
+#mobo-intro .mi-single {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    inset: 0;
+}
+
+#mobo-intro .mi-tilted {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 72%;
+    height: 100%;
+}
+
+#mobo-intro .mi-settlement {
+    position: absolute;
+    right: 0;
+    bottom: 12%;
+    width: 64%;
+    height: auto;
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .16));
+}
+
+#mobo-intro .mi-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#mobo-intro .mi-nav {
+    display: grid;
+    grid-template-columns: 48px 1fr 48px;
+    align-items: center;
+}
+
+#mobo-intro .mi-prev {
+    min-height: 40px;
+    font-size: 26px;
+    line-height: 1;
+}
+
+#mobo-intro .mi-prev:disabled {
+    visibility: hidden;
+}
+
+#mobo-intro .mi-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+}
+
+#mobo-intro .mi-dots button {
+    border: 0;
+    background: transparent;
+    padding: 10px 6px;
+}
+
+#mobo-intro .mi-dots button::before {
+    content: '';
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: var(--mi-dot);
+    transition: width 280ms ease;
+}
+
+#mobo-intro .mi-dots button[aria-current]::before {
+    background: var(--mi-fg);
+    width: 18px;
+}
+
+#mobo-intro .mi-count {
+    color: var(--mi-muted);
+    text-align: right;
+    font-size: 12px;
+}
+
+#mobo-intro .mi-next {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--mi-cta);
+    color: var(--mi-cta-text);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+#mobo-intro .mi-direct {
+    min-height: 36px;
+}
+
+#mobo-intro .mi-enter {
+    animation: mi-enter 280ms ease both;
+}
+
+@keyframes mi-enter {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+body.dark-mode #mobo-intro {
+    --mi-bg: #242428;
+    --mi-fg: #f3f3f3;
+    --mi-muted: #b6b6bb;
+    --mi-dot: #55555b;
+    --mi-cta: #efefef;
+    --mi-cta-text: #333;
+}
+
+body.dark-mode #mobo-intro .mi-reader {
+    filter: invert(1);
+}
+
+@media (min-width: 640px) {
+    #mobo-intro {
+        width: min(480px, calc(100% - 32px));
+        height: min(760px, calc(100dvh - 32px));
+        border-radius: 24px;
+        padding: 24px 32px;
+    }
+
+    #mobo-intro .mi-desc {
+        font-size: 16px;
+    }
+}
+
+@media (max-height: 600px) {
+    #mobo-intro {
+        padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
+        gap: 8px;
+    }
+
+    #mobo-intro h2 {
+        margin-top: 0;
+        font-size: 21px;
+    }
+
+    #mobo-intro .mi-content {
+        gap: 8px;
+    }
+
+    #mobo-intro .mi-desc {
+        font-size: 13px;
+    }
+
+    #mobo-intro .mi-art {
+        flex-basis: 140px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #mobo-intro .mi-enter {
+        animation: none;
+    }
+
+    #mobo-intro .mi-dots button::before {
+        transition: none;
+    }
+}
+
+/* 마지막 소개 페이지의 모보 로고 */
+
+#mobo-intro .mi-brand {
+    position: absolute;
+    width: 20%;
+    height: auto;
+    top: 16%;
+    right: 8%;
+}
+
+body.dark-mode #mobo-intro .mi-brand {
+    filter: invert(1);
+}
+
+/* 하단 내비게이션 정렬 */
+
+#mobo-intro .mi-nav {
+    grid-template-columns: 44px 1fr 44px;
+}
+
+#mobo-intro .mi-prev {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+
+#mobo-intro .mi-prev svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 2;
+}
+
+#mobo-intro .mi-count {
+    justify-self: end;
+}
+
+
+/* 마지막 소개 페이지 이미지 구도 */
+
+#mobo-intro .mi-content[data-art="settlement"] {
+    margin-inline: -16px;
+    padding-inline: 16px;
+}
+
+#mobo-intro .mi-art[data-art="settlement"] {
+    transform: translateX(-12px);
+    overflow: visible;
+}
+
+/* =========================================
+   서비스 소개 전체 화면 및 하단 정렬
+========================================= */
+
+/* 모든 기기에서 전체 화면 */
+
+#mobo-intro[open] {
+    position: fixed;
+    inset: 0;
+
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+
+    max-width: none;
+    max-height: none;
+
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+
+    grid-template-columns: minmax(0, 1fr);
+}
+
+
+/* 하단 내비게이션 */
+
+#mobo-intro .mi-nav {
+    display: grid;
+
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-rows: 44px;
+
+    align-items: center;
+    gap: 0;
+    width: 100%;
+}
+
+
+/* 이전 화살표 */
+
+#mobo-intro .mi-prev {
+    grid-area: 1 / 1;
+
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+
+    width: 44px;
+    height: 44px;
+
+    padding: 0;
+    border: 0;
+
+    background: transparent;
+    color: var(--mi-muted);
+}
+
+#mobo-intro .mi-prev:disabled {
+    visibility: hidden !important;
+}
+
+#mobo-intro .mi-prev svg {
+    display: block;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    transform: translateX(-8px);
+}
+
+
+/* 진행 도트 중앙 정렬 */
+
+#mobo-intro .mi-dots {
+    grid-area: 1 / 2;
+    justify-self: center;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: auto;
+    min-width: 0;
+}
+
+
+/* 페이지 숫자 오른쪽 정렬 */
+
+#mobo-intro .mi-count {
+    grid-area: 1 / 3;
+    justify-self: end;
+
+    text-align: right;
+    white-space: nowrap;
+}
+
+
+/* PC 및 태블릿 */
+
+@media (min-width: 640px) {
+
+    #mobo-intro[open] {
+        padding:
+            max(24px, env(safe-area-inset-top)) 32px max(24px, env(safe-area-inset-bottom));
+    }
+
+    #mobo-intro .mi-header,
+    #mobo-intro .mi-content,
+    #mobo-intro .mi-footer {
+        width: 100%;
+        max-width: 560px;
+        margin-inline: auto;
+        min-width: 0;
+    }
+
+    #mobo-intro .mi-content[data-art="settlement"] {
+        width: 100%;
+        max-width: 592px;
+        margin-inline: auto;
+        padding-inline: 16px;
+    }
+
+    #mobo-intro .mi-art {
+        max-height: 520px;
+    }
+
+}
+
+/* =========================================
+   MOBO - 서비스 소개 이미지 크기 및 모션
+========================================= */
+
+/* 첫 장: 인물 확대 */
+
+#mobo-intro .mi-art[data-art="reader"] {
+    gap: 8px;
+}
+
+#mobo-intro .mi-reader {
+    width: 100%;
+    height: 80%;
+    min-height: 0;
+}
+
+
+/* 두 번째 장: 스마트폰 목업 확대 */
+
+#mobo-intro .mi-art[data-art="works"] .mi-phone {
+    width: 69%;
+    height: 96%;
+}
+
+
+/* 세 번째 장: 연재 일정 목업 확대 */
+
+#mobo-intro .mi-single {
+    scale: 1.1;
+}
+
+
+/* 자연스러운 등장 모션 */
+
+@keyframes moboIntroRise {
+
+    from {
+        opacity: 0;
+        translate: 0 16px;
+    }
+
+    to {
+        opacity: 1;
+        translate: 0 0;
+    }
+
+}
+
+
+/* 첫 번째 장 - 플랫폼 태그 순차 등장 */
+
+#mobo-intro .mi-platforms span {
+    animation: moboIntroRise 400ms cubic-bezier(.2, .75, .2, 1) both;
+}
+
+#mobo-intro .mi-platforms span:nth-child(2) {
+    animation-delay: 60ms;
+}
+
+#mobo-intro .mi-platforms span:nth-child(3) {
+    animation-delay: 120ms;
+}
+
+#mobo-intro .mi-platforms span:nth-child(4) {
+    animation-delay: 180ms;
+}
+
+#mobo-intro .mi-reader {
+    animation: moboIntroRise 480ms cubic-bezier(.2, .75, .2, 1) 140ms both;
+}
+
+
+/* 두 번째 장 - 뒤쪽 목업부터 등장 */
+
+#mobo-intro .mi-back {
+    animation: moboIntroRise 480ms cubic-bezier(.2, .75, .2, 1) both;
+}
+
+#mobo-intro .mi-front {
+    animation: moboIntroRise 480ms cubic-bezier(.2, .75, .2, 1) 100ms both;
+}
+
+
+/* 세 번째 장 */
+
+#mobo-intro .mi-single {
+    animation: moboIntroRise 480ms cubic-bezier(.2, .75, .2, 1) both;
+}
+
+
+/* 마지막 장 - 기존 구도 유지 */
+
+#mobo-intro .mi-tilted {
+    animation: moboIntroRise 480ms cubic-bezier(.2, .75, .2, 1) both;
+}
+
+#mobo-intro .mi-brand {
+    animation: moboIntroRise 400ms cubic-bezier(.2, .75, .2, 1) 90ms both;
+}
+
+#mobo-intro .mi-settlement {
+    animation: moboIntroRise 480ms cubic-bezier(.2, .75, .2, 1) 150ms both;
+}
+
+
+/* 화면이 짧은 기기에서는 확대 최소화 */
+
+@media (max-height: 600px) {
+
+    #mobo-intro .mi-single {
+        scale: 1;
+    }
+
+    #mobo-intro .mi-reader {
+        height: 72%;
+    }
+
+}
+
+
+/* 시스템 모션 최소화 설정 대응 */
+
+@media (prefers-reduced-motion: reduce) {
+
+    #mobo-intro .mi-art img,
+    #mobo-intro .mi-platforms span {
+        animation: none;
+    }
+
+}

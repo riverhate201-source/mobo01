@@ -270,3 +270,37 @@
 .mobo-guide.dark-mode .guide-example {
     color: #aaa;
 }
+
+/* 가이드 초기화 테스트 버튼 */
+
+.mobo-guide-test-area {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(128, 128, 128, .2);
+    text-align: center;
+}
+
+.mobo-guide-test-btn {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+
+    padding: 12px;
+    border: 1px solid rgba(128, 128, 128, .35);
+    border-radius: 8px;
+
+    font-size: 14px;
+    color: inherit;
+}
+
+.mobo-guide-test-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.mobo-guide-test-area p {
+    margin-top: 8px;
+    font-size: 12px;
+    opacity: .6;
+}

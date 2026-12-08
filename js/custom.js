@@ -679,6 +679,23 @@ function setAddMode(mode, animate = false) {
         // 🌟 [핵심] 일괄 추가 탭일 때는 제목 옆에 (플랫폼) 이름 딱 박아주기!
         modalTitle.textContent = `작품 추가 (${currentPltName})`;
     }
+    // 일괄 추가에서 단일 추가로 돌아올 때
+    // 입력이 끝나지 않은 연재 일정 다시 펼치기
+
+    if (
+        shouldAnimate &&
+        mode === 'single' &&
+        currentMode === 'batch'
+    ) {
+        const scheduleType = moboGetScheduleType();
+
+        if (
+            ['ten', 'biweekly'].includes(scheduleType) &&
+            !moboIsScheduleReady()
+        ) {
+            moboSetScheduleOpen(true, false);
+        }
+    }
     if (shouldAnimate) {
         const scroll =
             document.getElementById('mobo-work-scroll');
@@ -1282,6 +1299,13 @@ function openNav() {
     // 햄버거 버튼 뒤로 숨기기 (글라스모피즘 겹침 방지)
     const topBar = document.querySelector('.top-util-bar');
     if (topBar) topBar.style.opacity = '0';
+
+    if (
+        localStorage.getItem('moboTourSkippedV1') === '1' ||
+        localStorage.getItem('moboTourLaterV1') === '1'
+    ) {
+        window.moboMiniGuide?.show('menu-help');
+    }
 }
 
 function closeNav() {
@@ -13062,8 +13086,129 @@ function checkStorage() {
     if (fEl) fEl.style.width = percent + '%';
 }
 
+/* 기능 실행 전 안내 카드 */
+
+function moboOpenActionGuide({
+    title,
+    content,
+    actionLabel = '확인',
+    onAction = null
+}) {
+    if (document.getElementById('mobo-action-guide')) {
+        return false;
+    }
+
+    const dialog = document.createElement('dialog');
+
+    dialog.id = 'mobo-action-guide';
+    dialog.className = 'mobo-guide-dialog';
+
+    dialog.setAttribute(
+        'aria-labelledby',
+        'mobo-action-guide-title'
+    );
+
+    dialog.innerHTML = `
+        <h2 id="mobo-action-guide-title"></h2>
+
+        <div class="mobo-action-guide-content"></div>
+
+        <div class="mobo-action-guide-buttons">
+            <button type="button"
+                class="mobo-action-cancel">
+                취소
+            </button>
+
+            <button type="button"
+                class="mobo-guide-primary mobo-action-confirm">
+            </button>
+        </div>
+    `;
+
+    dialog.querySelector('h2').textContent = title;
+
+    dialog.querySelector(
+        '.mobo-action-guide-content'
+    ).innerHTML = content;
+
+    const cancel = dialog.querySelector(
+        '.mobo-action-cancel'
+    );
+
+    const confirmButton = dialog.querySelector(
+        '.mobo-action-confirm'
+    );
+
+    cancel.hidden = !onAction;
+    confirmButton.textContent = actionLabel;
+
+    cancel.onclick = () => dialog.close();
+
+    confirmButton.onclick = () => {
+        dialog.close();
+
+        if (onAction) onAction();
+    };
+
+    dialog.addEventListener('close', () => {
+        dialog.remove();
+    }, { once: true });
+
+    document.body.appendChild(dialog);
+
+    try {
+        dialog.showModal();
+        return true;
+    } catch (error) {
+        dialog.remove();
+        return false;
+    }
+}
+
 // 파일로 내보내기 (다운로드 직전에 한 번 더 꽉 묶어주기!)
-function exportDataToFile() {
+function exportDataToFile(confirmed = false) {
+
+    const needsGuide =
+        (
+            localStorage.getItem('moboTourSkippedV1') === '1' ||
+            localStorage.getItem('moboTourLaterV1') === '1'
+        ) &&
+        localStorage.getItem('moboTourCompletedV1') !== '1' &&
+        !localStorage.getItem('moboBackupGuideSeenV1');
+
+    if (confirmed !== true && needsGuide) {
+
+        moboOpenActionGuide({
+
+            title: '소중한 기록을 보관해 주세요.',
+
+            content: `
+                <p>
+                    작품 목록과 감상 진도, 지갑 및 소비 기록 등을
+                    텍스트 파일로 저장할 수 있어요.
+                </p>
+
+                <div class="mobo-action-guide-note">
+                    기기 변경이나 인터넷 사용 기록 삭제 전에
+                    백업하고, 내려받은 .txt 파일을
+                    안전한 곳에 보관해 주세요.
+                </div>
+            `,
+
+            actionLabel: '백업하기',
+
+            onAction: () => {
+                localStorage.setItem(
+                    'moboBackupGuideSeenV1', '1'
+                );
+
+                exportDataToFile(true);
+            }
+
+        });
+
+        return;
+    }
     // 최신 데이터 저장에 성공했을 때만 백업 진행
     if (saveData() !== true) return;
 
@@ -13130,7 +13275,35 @@ function exportDataToFile() {
     alert("✅ 백업 파일 다운로드 완료!");
 }
 
-function triggerImport() {
+function triggerImport(confirmed = false) {
+
+    if (confirmed !== true) {
+
+        moboOpenActionGuide({
+
+            title: '백업 파일로 복구할까요?',
+
+            content: `
+                <p>
+                    복구하면 현재 작품과 지갑 등의 기록이
+                    백업한 시점의 내용으로 바뀌어요.
+                </p>
+
+                <div class="mobo-action-guide-note">
+                    현재 기록도 보관하고 싶다면 먼저 백업해 주세요.
+                    복구할 파일의 날짜를 확인하고,
+                    복구가 끝날 때까지 모보를 닫지 마세요.
+                </div>
+            `,
+
+            actionLabel: '파일 선택하기',
+
+            onAction: () => triggerImport(true)
+
+        });
+
+        return;
+    }
     // 파일 선택창을 열기 전에 기존 기록을 지워서 브라우저가 무조건 인식하게 만들기!
     document.getElementById('backup-file-input').value = '';
     document.getElementById('backup-file-input').click();

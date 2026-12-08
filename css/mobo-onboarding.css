@@ -747,3 +747,646 @@ body.dark-mode .mobo-guide-primary {
     max-height: 100% !important;
     min-height: 0;
 }
+
+
+/* =========================================
+   MOBO - 이미지 기반 설치 가이드
+========================================= */
+
+#mobo-install-guide[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    max-height: 85vh;
+    max-height: 85dvh;
+
+    overflow: hidden;
+    padding: 24px;
+}
+
+/* 상단 로고와 제목 */
+
+.mobo-install-heading {
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.mobo-install-logo {
+    display: block;
+    width: 56px;
+    height: 56px;
+
+    margin: 0 auto 16px;
+    border-radius: 16px;
+}
+
+#mobo-install-guide .mobo-install-heading h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+#mobo-install-guide .mobo-install-heading p {
+    margin: 0;
+    font-size: 13px;
+    opacity: 0.65;
+}
+
+/* 운영체제 선택 탭 */
+
+.mobo-install-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+
+    flex-shrink: 0;
+    padding: 4px;
+
+    border-radius: 12px;
+    background: #f2f2f4;
+}
+
+.mobo-install-tabs button {
+    padding: 10px 8px;
+    border: 0;
+    border-radius: 8px;
+
+    background: transparent;
+    color: #888;
+
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    transition:
+        background 280ms ease,
+        color 280ms ease;
+}
+
+.mobo-install-tabs button[aria-pressed="true"] {
+    background: #fff;
+    color: #333;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* 가이드 스크롤 영역 */
+
+.mobo-install-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+}
+
+.mobo-install-body::-webkit-scrollbar {
+    display: none;
+}
+
+/* 단계 번호 */
+
+#mobo-install-step-label {
+    margin-bottom: 12px;
+    text-align: center;
+
+    color: #999;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+/* 설치 이미지 */
+
+#mobo-install-frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 184px;
+
+    overflow: hidden;
+    border-radius: 12px;
+    background: #f5f5f6;
+
+    touch-action: pan-y;
+    user-select: none;
+}
+
+#mobo-install-image {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+}
+
+/* 안드로이드 메뉴 사진의 하단 강조 부분 확대 */
+
+#mobo-install-image.is-android-menu {
+    object-fit: cover;
+    object-position: right bottom;
+
+    transform: scale(1.5);
+    transform-origin: right bottom;
+}
+
+/* 단계별 설명 */
+
+#mobo-install-caption {
+    min-height: 88px;
+    padding: 16px 4px 8px;
+    text-align: center;
+}
+
+#mobo-install-step-title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+#mobo-install-guide #mobo-install-step-desc {
+    margin: 4px 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    opacity: 0.75;
+}
+
+/* 이전, 다음 버튼 */
+
+.mobo-install-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    margin: 4px 0 16px;
+}
+
+.mobo-install-navigation button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+    padding: 0;
+
+    border: 0;
+    border-radius: 8px;
+    background: #f2f2f4;
+
+    color: #555;
+    cursor: pointer;
+}
+
+.mobo-install-navigation button svg {
+    width: 20px;
+    height: 20px;
+}
+
+.mobo-install-navigation button:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+/* 페이지 도트 */
+
+#mobo-install-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mobo-install-dot {
+    width: 6px;
+    height: 6px;
+
+    border-radius: 8px;
+    background: #ddd;
+
+    transition: 280ms ease;
+}
+
+.mobo-install-dot.active {
+    width: 16px;
+    background: #666;
+}
+
+/* 추가 안내 */
+
+.mobo-install-notice {
+    padding: 12px;
+    border-radius: 10px;
+
+    background: #f5f5f6;
+    font-size: 12px;
+}
+
+#mobo-install-notice-title {
+    font-weight: 700;
+}
+
+#mobo-install-guide #mobo-install-notice-desc {
+    margin: 4px 0 0;
+    font-size: 12px;
+    line-height: 1.65;
+    opacity: 0.75;
+    white-space: pre-line;
+}
+
+/* 웹으로 계속하기 버튼 고정 */
+
+#mobo-install-guide #mobo-continue-web {
+    flex-shrink: 0;
+    margin-top: 0;
+    min-height: 40px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* 단계 전환 애니메이션 */
+
+.mobo-install-transition {
+    animation: moboInstallFade 280ms ease both;
+}
+
+@keyframes moboInstallFade {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 다크모드 */
+
+body.dark-mode .mobo-install-tabs,
+body.dark-mode .mobo-install-notice,
+body.dark-mode .mobo-install-navigation button {
+    background: #414146;
+    color: #ddd;
+}
+
+body.dark-mode .mobo-install-tabs button {
+    color: #aaa;
+}
+
+body.dark-mode .mobo-install-tabs button[aria-pressed="true"] {
+    background: #626268;
+    color: #fff;
+    box-shadow: none;
+}
+
+body.dark-mode #mobo-install-frame {
+    background: #414146;
+}
+
+body.dark-mode .mobo-install-dot {
+    background: #555;
+}
+
+body.dark-mode .mobo-install-dot.active {
+    background: #ddd;
+}
+
+/* 작은 화면 대응 */
+
+@media (max-height: 700px) {
+    #mobo-install-guide[open] {
+        padding: 20px;
+        gap: 12px;
+    }
+
+    .mobo-install-logo {
+        width: 40px;
+        height: 40px;
+        margin-bottom: 8px;
+    }
+
+    #mobo-install-frame {
+        height: 144px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    #mobo-install-guide *,
+    .mobo-install-transition {
+        animation: none;
+        transition: none;
+    }
+}
+
+
+/* =========================================
+   설치 가이드 - 컴팩트 레이아웃
+========================================= */
+
+#mobo-install-guide[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    padding: 20px;
+
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+
+    overflow-y: auto;
+    scrollbar-width: auto;
+    overscroll-behavior: contain;
+}
+
+/* 불필요한 상단 요소 생략 */
+
+#mobo-install-guide .mobo-install-logo,
+#mobo-install-guide .mobo-install-heading>p {
+    display: none;
+}
+
+#mobo-install-guide .mobo-install-heading h2 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.4;
+}
+
+/* 운영체제 선택 탭 */
+
+#mobo-install-guide .mobo-install-tabs {
+    padding: 4px;
+    gap: 4px;
+}
+
+#mobo-install-guide .mobo-install-tabs button {
+    padding: 8px 4px;
+    box-shadow: none;
+}
+
+#mobo-install-guide .mobo-install-tabs button[aria-pressed="true"] {
+    background: #333;
+    color: #fff;
+}
+
+body.dark-mode #mobo-install-guide .mobo-install-tabs button[aria-pressed="true"] {
+    background: #e9e6ee;
+    color: #303036;
+}
+
+/* 중첩 스크롤 제거 */
+
+#mobo-install-guide .mobo-install-body {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    min-height: 0;
+    overflow: visible;
+}
+
+/* 설명을 사진 위에 배치 */
+
+#mobo-install-guide #mobo-install-caption {
+    order: -1;
+    min-height: 0;
+    padding: 0;
+}
+
+#mobo-install-guide #mobo-install-step-desc {
+    margin: 4px 0 0;
+    line-height: 1.45;
+}
+
+/* 화면 높이에 따라 이미지 크기 조정 */
+
+#mobo-install-guide #mobo-install-frame {
+    height: clamp(88px, 24vh, 184px);
+    height: clamp(88px, 24dvh, 184px);
+
+    flex-shrink: 0;
+}
+
+/* 페이지 이동 버튼과 단계 번호 */
+
+#mobo-install-guide .mobo-install-navigation {
+    margin: 0;
+}
+
+#mobo-install-guide .mobo-install-navigation button {
+    width: 40px;
+    height: 40px;
+}
+
+#mobo-install-guide #mobo-install-step-label {
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 0;
+}
+
+#mobo-install-guide #mobo-install-dots {
+    display: none;
+}
+
+/* 추가 안내 간결하게 정리 */
+
+#mobo-install-guide .mobo-install-notice {
+    padding: 16px 0 0;
+
+    background: transparent;
+    border-radius: 0;
+    border-top: 1px solid rgba(128, 128, 128, .22);
+
+    font-size: 12px;
+    text-align: center;
+}
+
+#mobo-install-guide #mobo-install-notice-desc {
+    margin: 4px 0 0;
+
+    line-height: 1.45;
+    opacity: .85;
+    white-space: normal;
+}
+
+#mobo-install-guide #mobo-continue-web {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+/* iPhone SE 등 짧은 화면 대응 */
+
+@media (max-height: 600px) {
+
+    #mobo-install-guide[open] {
+        padding: 16px;
+        gap: 8px;
+    }
+
+    #mobo-install-guide #mobo-install-frame {
+        height: clamp(88px, 20vh, 120px);
+        height: clamp(88px, 20dvh, 120px);
+    }
+
+}
+
+/* 브라우저 주소창까지 고려한 작은 화면 대응 */
+
+@media (max-height: 500px) {
+
+    #mobo-install-guide[open] {
+        padding: 12px 16px;
+        gap: 8px;
+
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+    }
+
+    #mobo-install-guide .mobo-install-body {
+        gap: 6px;
+    }
+
+    #mobo-install-guide .mobo-install-navigation button {
+        height: 36px;
+    }
+
+}
+
+/* PC · 태블릿 설치 가이드 크기 개선 */
+
+@media (min-width: 640px) {
+
+    #mobo-install-guide[open] {
+        width: min(480px, calc(100% - 40px));
+        max-width: 480px;
+
+        padding: 24px;
+        gap: 16px;
+    }
+
+    #mobo-install-guide .mobo-install-heading h2 {
+        font-size: 20px;
+    }
+
+    #mobo-install-guide .mobo-install-tabs button {
+        font-size: 15px;
+        padding: 12px 8px;
+    }
+
+    #mobo-install-guide .mobo-install-body {
+        gap: 12px;
+    }
+
+    #mobo-install-guide #mobo-install-step-title {
+        font-size: 17px;
+    }
+
+    #mobo-install-guide #mobo-install-step-desc {
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    #mobo-install-guide #mobo-install-frame {
+        height: clamp(120px, 30vh, 240px);
+        height: clamp(120px, 30dvh, 240px);
+    }
+
+    #mobo-install-guide #mobo-install-step-label {
+        font-size: 14px;
+    }
+
+    #mobo-install-guide .mobo-install-navigation button {
+        width: 44px;
+        height: 44px;
+    }
+
+    #mobo-install-guide .mobo-install-notice {
+        font-size: 14px;
+        padding-top: 12px;
+    }
+
+    #mobo-install-guide #mobo-install-notice-desc {
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    #mobo-install-guide #mobo-continue-web {
+        font-size: 15px;
+        min-height: 48px;
+    }
+
+}
+
+/* 가로 모드 등 화면 높이가 짧을 때 */
+
+@media (min-width: 640px) and (max-height: 600px) {
+
+    #mobo-install-guide[open] {
+        padding: 16px;
+        gap: 8px;
+    }
+
+    #mobo-install-guide #mobo-install-frame {
+        height: 120px;
+    }
+
+}
+
+/* 기능별 사전 안내 카드 */
+
+#mobo-action-guide {
+    max-width: 400px;
+    padding: 24px;
+}
+
+#mobo-action-guide h2 {
+    font-size: 18px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+#mobo-action-guide p {
+    font-size: 14px;
+    line-height: 1.7;
+    text-align: center;
+}
+
+.mobo-action-guide-note {
+    background: rgba(128, 128, 128, .09);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: keep-all;
+    text-align: center;
+}
+
+.mobo-action-guide-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.mobo-action-guide-buttons button {
+    flex: 1;
+    min-height: 44px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+}
+
+.mobo-action-cancel {
+    background: transparent;
+    border: 1px solid rgba(128, 128, 128, .35);
+    color: inherit;
+}
+
+.mobo-action-cancel[hidden] {
+    display: none !important;
+}

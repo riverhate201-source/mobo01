@@ -10628,6 +10628,44 @@ body.dark-mode .mobo-summary-number {
     gap: 8px;
 }
 
+/* MOBO - 좁은 모바일 화면 작품 카드 최적화 */
+
+@media (max-width: 420px) {
+
+    #main-content-area .webtoon-card-link {
+        flex-basis: 128px;
+    }
+
+    #main-content-area .card-thumbnail {
+        height: 152px;
+    }
+
+    #main-content-area .webtoon-list {
+        gap: 8px;
+        padding-block: 16px;
+    }
+
+    #main-content-area .card-info {
+        padding: 8px;
+    }
+
+    #main-content-area .card-info .title {
+        margin-top: 4px;
+        margin-bottom: 8px;
+    }
+
+}
+
+/* A55, 작은 아이폰 등 좁은 기기 */
+
+@media (max-width: 375px) {
+
+    #main-content-area .card-thumbnail {
+        height: 144px;
+    }
+
+}
+
 
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */

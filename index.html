@@ -19,8 +19,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="./css/style.css">
-    <link rel="stylesheet" href="./css/mobo-onboarding.css">
+    <link rel="stylesheet" href="./css/mobo-intro.css">
     <link rel="stylesheet" href="./css/mobo-mini-guide.css">
+    <link rel="stylesheet" href="./css/mobo-onboarding.css">
 
 
 
@@ -41,9 +42,11 @@
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js" defer></script>
 
     <script src="./js/custom.js" defer></script>
+    <script src="./js/mobo-intro.js" defer></script>
     <script src="./js/mobo-onboarding.js" defer></script>
 
     <script src="./js/mobo-mini-guide.js" defer></script>
+
 
 
 
@@ -192,7 +195,7 @@
 
                     </div>
 
-                    <a href="./guide.html" class="menu-item mobo-menu-guide-btn">
+                    <a href="./guide.html" class="menu-item mobo-menu-guide-btn" onclick="closeNav()">
                         <i data-lucide="book-open" aria-hidden="true"></i>
                         <span>모보 사용 가이드</span>
                         <i data-lucide="chevron-right" class="mobo-menu-guide-arrow" aria-hidden="true"></i>
@@ -545,33 +548,94 @@
     </footer>
 
 
+
     <dialog id="mobo-install-guide" class="mobo-guide-dialog" aria-labelledby="mobo-install-title">
-        <h2 id="mobo-install-title">모보를 홈 화면에 담아보세요</h2>
-        <p>홈 화면에서 모보를 바로 열 수 있어요. 지금 웹에서 시작해도 좋아요.</p>
 
-        <details id="mobo-install-android">
-            <summary>Android에서 설치하기</summary>
+        <div class="mobo-install-heading">
+
+            <img class="mobo-install-logo" src="./icon.png" alt="모보">
+
+            <h2 id="mobo-install-title">
+                모보를 홈 화면에 담아보세요
+            </h2>
+
             <p>
-                Chrome에서 오른쪽 위 ⋮ 메뉴를 열어주세요.
-                ‘설치 및 바로가기 만들기’ 또는 ‘홈 화면에 추가’에서
-                ‘설치’를 누른 뒤 홈 화면의 모보 아이콘을 열어주세요.
+                앱처럼 간편하게,<br>
+                나만의 웹툰 스케줄러.
             </p>
-        </details>
 
-        <details id="mobo-install-ios">
-            <summary>iPhone · iPad에서 설치하기</summary>
-            <p>
-                Safari에서 공유 버튼을 눌러주세요.
-                페이지 메뉴 안에 ‘공유’가 보일 수도 있어요.
-                ‘홈 화면에 추가’를 고르고, ‘웹 앱으로 열기’가 보이면 켠 뒤
-                ‘추가’를 눌러주세요.
-            </p>
-        </details>
+        </div>
 
+        <!-- 운영체제 선택 -->
+        <div class="mobo-install-tabs" role="group" aria-label="설치 환경 선택">
+
+            <button type="button" data-install-os="android" aria-pressed="false">
+                Android
+            </button>
+
+            <button type="button" data-install-os="ios" aria-pressed="false">
+                iPhone · iPad
+            </button>
+
+        </div>
+
+        <div class="mobo-install-body">
+
+            <!-- 단계 표시 -->
+
+
+            <!-- 설치 가이드 이미지 -->
+            <div id="mobo-install-frame">
+
+                <img id="mobo-install-image" alt="" draggable="false">
+
+            </div>
+
+            <!-- 단계별 설명 -->
+            <div id="mobo-install-caption" aria-live="polite">
+
+                <strong id="mobo-install-step-title"></strong>
+
+                <p id="mobo-install-step-desc"></p>
+
+            </div>
+
+            <!-- 이전 / 다음 -->
+            <div class="mobo-install-navigation">
+
+                <button type="button" id="mobo-install-prev" aria-label="이전 단계">
+                    <i data-lucide="chevron-left"></i>
+                </button>
+
+                <div id="mobo-install-step-label"></div>
+                <div id="mobo-install-dots"></div>
+
+                <button type="button" id="mobo-install-next" aria-label="다음 단계">
+                    <i data-lucide="chevron-right"></i>
+                </button>
+
+            </div>
+
+            <!-- 기기별 추가 안내 -->
+            <div class="mobo-install-notice">
+
+                <strong id="mobo-install-notice-title"></strong>
+
+                <p id="mobo-install-notice-desc"></p>
+
+            </div>
+
+        </div>
+
+        <!-- 기존 튜토리얼 연결 버튼 유지 -->
         <button type="button" id="mobo-continue-web" class="mobo-guide-primary">
+
             웹으로 계속하기
+
         </button>
+
     </dialog>
+
 
     <div class="modal-wrapper">
         <!-- 🎛️ 작품 추가/수정 모달창 (최종 진화형) -->

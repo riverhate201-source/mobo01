@@ -298,6 +298,19 @@
             <i data-lucide="book-open" aria-hidden="true"></i>
             <span id="tour-label">기본 튜토리얼 보기</span>
         </a>
+
+        <div class="mobo-guide-test-area">
+
+            <a href="./index.html?moboGuideTest=1" class="mobo-guide-test-btn">
+
+                <i data-lucide="rotate-ccw"></i>
+                모든 가이드 초기화
+
+            </a>
+
+            <p>작품 및 재화 기록은 유지됩니다.</p>
+
+        </div>
     </main>
 
     <div class="guide-more-area">
@@ -310,6 +323,30 @@
     </div>
 
     <script>
+        /* 가이드에서 기존 모보 화면으로 돌아가기 */
+
+        document.querySelector('.mobo-guide-back')
+            ?.addEventListener('click', event => {
+
+                if (!document.referrer) return;
+
+                const previous = new URL(document.referrer);
+                const home = new URL('./index.html', location.href);
+                const root = new URL('./', location.href);
+
+                const fromMobo =
+                    previous.origin === location.origin &&
+                    (
+                        previous.pathname === home.pathname ||
+                        previous.pathname === root.pathname
+                    );
+
+                if (fromMobo && history.length > 1) {
+                    event.preventDefault();
+                    history.back();
+                }
+
+            });
         const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 
         function syncGuide() {

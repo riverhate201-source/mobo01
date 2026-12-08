@@ -5,6 +5,42 @@
 (() => {
     'use strict';
 
+    /* 개발용 가이드 초기화 */
+
+    const moboGuideTest =
+        new URLSearchParams(location.search)
+            .get('moboGuideTest') === '1';
+
+    if (moboGuideTest) {
+
+        const guideKeys = [
+            'moboIntroSeenV1',
+            'moboWebWelcomeSeenV1',
+            'moboAppWelcomeSeenV1',
+            'moboTourCompletedV1',
+            'moboTourSkippedV1',
+            'moboTourProgressV1',
+            'moboTourLaterV1',
+            'moboMiniGuideSeenV1',
+            'moboWorkScheduleTipSeenV1',
+            'moboBackupGuideSeenV1'
+        ];
+
+        guideKeys.forEach(key => {
+            localStorage.removeItem(key);
+        });
+
+        // 새로고침할 때마다 초기화되는 현상 방지
+        const url = new URL(location.href);
+
+        url.searchParams.delete('moboGuideTest');
+        url.searchParams.delete('moboTour');
+        url.searchParams.delete('from');
+
+        history.replaceState(history.state, '', url);
+
+    }
+
     const MOBO_TOUR_LATER_KEY = 'moboTourLaterV1';
     const MOBO_TOUR_SKIPPED_KEY = 'moboTourSkippedV1';
 
@@ -253,6 +289,7 @@
         releaseAudience === 'existing';
 
     const firstWebVisit =
+        (moboGuideTest && !launchedAsApp) ||
         !launchedAsApp &&
         !localStorage.getItem('moboWebWelcomeSeenV1') &&
         !localStorage.getItem('moboReturnLastOpenedAt') &&
@@ -260,13 +297,14 @@
         !moboReadTourProgress();
 
     const firstAppVisit =
+        (moboGuideTest && launchedAsApp) ||
         launchedAsApp && !localStorage.getItem('moboAppWelcomeSeenV1');
 
     const tourRequested =
         new URL(location.href).searchParams.get('moboTour') === '1';
 
     let entryPending = tourRequested || (
-        !isExistingUser &&
+        moboGuideTest || !isExistingUser &&
         !localStorage.getItem('moboTourCompletedV1') &&
         !localStorage.getItem(MOBO_TOUR_SKIPPED_KEY) &&
         (firstWebVisit || firstAppVisit)
@@ -4355,6 +4393,333 @@
 
     const installGuide = document.getElementById('mobo-install-guide');
 
+
+    /* =========================================
+       MOBO - 기기별 이미지 설치 가이드
+    ========================================= */
+
+    function moboInitInstallGuide() {
+
+        if (!installGuide) return;
+
+        const ua = navigator.userAgent;
+
+        const isIos =
+            /iPhone|iPad|iPod/i.test(ua) ||
+            (
+                navigator.platform === 'MacIntel' &&
+                navigator.maxTouchPoints > 1
+            );
+
+        const isIosChrome =
+            isIos && /CriOS/i.test(ua);
+
+        /* 운영체제별 설치 안내 데이터 */
+
+        const installSteps = {
+
+            android: [
+
+                {
+                    image: 'android-step1.webp',
+                    title: 'Chrome 메뉴를 열어주세요.',
+                    desc:
+                        '주소창 오른쪽 위의 점 세 개(⋮) 버튼을 눌러주세요.'
+                },
+
+                {
+                    image: 'android-step2.webp',
+                    title: '설치 및 바로가기 만들기',
+                    desc:
+                        '메뉴에서 설치 및 바로가기 만들기 또는 홈 화면에 추가를 선택해 주세요.',
+                    zoom: true
+                },
+
+                {
+                    image: 'android-step3.webp',
+                    title: '모보를 설치해 주세요!',
+                    desc:
+                        '앱 설치를 선택해 주세요. 이미 설치되어 있다면 앱 열기를 눌러주세요.'
+                }
+
+            ],
+
+            ios: [
+
+                {
+                    image: 'ios-step1.webp',
+                    title: 'Safari 메뉴를 열어주세요.',
+                    desc:
+                        '주소창의 점 세 개를 눌러주세요. 공유 버튼이 바로 보이면 바로 눌러도 좋아요.'
+                },
+
+                {
+                    image: 'ios-step2.webp',
+                    title: '공유 버튼을 눌러주세요.',
+                    desc:
+                        '메뉴에서 공유 아이콘을 찾아 선택해 주세요.'
+                },
+
+                {
+                    image: 'ios-step3.webp',
+                    title: '홈 화면에 추가하기',
+                    desc:
+                        '더 보기를 누른 뒤 홈 화면에 추가를 선택해 주세요.'
+                },
+
+                {
+                    image: 'ios-step4.webp',
+                    title: '이제 모보를 시작해 볼까요?',
+                    desc:
+                        '웹 앱으로 열기 옵션이 있다면 켜고, 오른쪽 위의 추가를 눌러주세요.'
+                }
+
+            ]
+
+        };
+
+        /* 현재 접속한 기기에 맞춰 자동 선택 */
+
+        let os = isIos ? 'ios' : 'android';
+
+        let step = 0;
+
+        const tabs = installGuide.querySelectorAll(
+            '[data-install-os]'
+        );
+
+        const label = document.getElementById(
+            'mobo-install-step-label'
+        );
+
+        const image = document.getElementById(
+            'mobo-install-image'
+        );
+
+        const frame = document.getElementById(
+            'mobo-install-frame'
+        );
+
+        const caption = document.getElementById(
+            'mobo-install-caption'
+        );
+
+        const title = document.getElementById(
+            'mobo-install-step-title'
+        );
+
+        const desc = document.getElementById(
+            'mobo-install-step-desc'
+        );
+
+        const prev = document.getElementById(
+            'mobo-install-prev'
+        );
+
+        const next = document.getElementById(
+            'mobo-install-next'
+        );
+
+        const dots = document.getElementById(
+            'mobo-install-dots'
+        );
+
+        const noticeTitle = document.getElementById(
+            'mobo-install-notice-title'
+        );
+
+        const noticeDesc = document.getElementById(
+            'mobo-install-notice-desc'
+        );
+
+        /* 화면 갱신 */
+
+        function render() {
+
+            const steps = installSteps[os];
+            const item = steps[step];
+
+            tabs.forEach(tab => {
+
+                tab.setAttribute(
+                    'aria-pressed',
+                    String(tab.dataset.installOs === os)
+                );
+
+            });
+
+            label.textContent =
+                `${step + 1} / ${steps.length}`;
+
+            image.src = './images/install/' + item.image;
+            image.alt = item.title;
+
+            image.classList.toggle(
+                'is-android-menu',
+                Boolean(item.zoom)
+            );
+
+            title.textContent = item.title;
+            desc.textContent = item.desc;
+
+            prev.disabled = step === 0;
+            next.disabled = step === steps.length - 1;
+
+            /* 페이지 도트 갱신 */
+
+            dots.innerHTML = '';
+
+            steps.forEach((_, index) => {
+
+                const dot = document.createElement('span');
+
+                dot.className =
+                    'mobo-install-dot' +
+                    (index === step ? ' active' : '');
+
+                dots.appendChild(dot);
+
+            });
+
+            /* 운영체제별 추가 안내 */
+
+            if (os === 'android') {
+
+                noticeTitle.textContent =
+                    '설치가 잘되지 않나요?';
+
+                noticeDesc.textContent =
+                    '홈 화면과 앱 목록을 확인하고, 설치되지 않았다면 새로고침 후 다시 시도해 주세요.';
+
+            } else {
+
+                noticeTitle.textContent =
+                    'iPhone · iPad 사용자 안내';
+
+                noticeDesc.textContent =
+                    (
+                        isIosChrome
+                            ? 'Chrome에서는 공유 → 홈 화면에 추가를 선택하세요. '
+                            : ''
+                    ) +
+                    'Safari에서 입력 시 화면이 확대될 수 있어 홈 화면에 추가한 후 사용하시는 것을 권장해요.';
+
+            }
+
+            /* 전환 애니메이션 */
+
+            [frame, caption].forEach(el => {
+
+                el.classList.remove(
+                    'mobo-install-transition'
+                );
+
+                void el.offsetWidth;
+
+                el.classList.add(
+                    'mobo-install-transition'
+                );
+
+            });
+
+        }
+
+        /* 단계 이동 */
+
+        function moveStep(direction) {
+
+            const newStep = step + direction;
+
+            if (
+                newStep < 0 ||
+                newStep >= installSteps[os].length
+            ) return;
+
+            step = newStep;
+
+            render();
+
+        }
+
+        /* 운영체제 탭 전환 */
+
+        tabs.forEach(tab => {
+
+            tab.addEventListener('click', () => {
+
+                if (os === tab.dataset.installOs) return;
+
+                os = tab.dataset.installOs;
+                step = 0;
+
+                render();
+
+            });
+
+        });
+
+        prev.addEventListener('click', () => {
+            moveStep(-1);
+        });
+
+        next.addEventListener('click', () => {
+            moveStep(1);
+        });
+
+        /* 모바일 좌우 스와이프 */
+
+        let touchX = 0;
+        let touchY = 0;
+        let touching = false;
+
+        frame.addEventListener('touchstart', event => {
+
+            if (event.touches.length !== 1) {
+                touching = false;
+                return;
+            }
+
+            touching = true;
+
+            touchX = event.touches[0].clientX;
+            touchY = event.touches[0].clientY;
+
+        }, { passive: true });
+
+        frame.addEventListener('touchend', event => {
+
+            if (!touching) return;
+
+            touching = false;
+
+            const dx =
+                event.changedTouches[0].clientX - touchX;
+
+            const dy =
+                event.changedTouches[0].clientY - touchY;
+
+            if (
+                Math.abs(dx) < 40 ||
+                Math.abs(dx) <= Math.abs(dy)
+            ) return;
+
+            moveStep(dx < 0 ? 1 : -1);
+
+        }, { passive: true });
+
+        frame.addEventListener('touchcancel', () => {
+            touching = false;
+        });
+
+        render();
+
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+
+    }
+
+
     function launchTour(directResume = false, fromMenu = false) {
         if (active) return;
         entryPending = true;
@@ -4380,9 +4745,145 @@
         waitForApp(directResume);
     }
 
+
+    /* 신규 사용자 서비스 소개 온보딩 */
+
+    let moboIntroSkipTour = false;
+
+
+    /* 설치 안내 이후 최종 진입 */
+
+    function moboCompleteIntroEntry(skipTour = false) {
+
+        localStorage.setItem('moboIntroSeenV1', '1');
+
+        if (!skipTour) {
+            launchTour();
+            return;
+        }
+
+        localStorage.setItem('moboTourSkippedV1', '1');
+
+        const seenKey = launchedAsApp
+            ? 'moboAppWelcomeSeenV1'
+            : 'moboWebWelcomeSeenV1';
+
+        localStorage.setItem(seenKey, '1');
+
+        moboFinishTour();
+
+        entryPending = false;
+
+        const url = new URL(location.href);
+        url.searchParams.delete('moboTour');
+
+        history.replaceState(history.state, '', url);
+
+        updateTourStartButton();
+
+        const pending = Array.from(deferredPopups);
+
+        deferredPopups.clear();
+
+        pending.forEach(callback =>
+            queueMicrotask(callback)
+        );
+
+    }
+
+
+    /* 서비스 소개 다음에 설치 안내 표시 */
+
+    function moboOpenInstallAfterIntro(skipTour = false) {
+
+        moboIntroSkipTour = skipTour;
+
+        // 이미 설치된 웹앱은 설치 안내 생략
+
+        if (
+            launchedAsApp ||
+            !firstWebVisit ||
+            !installGuide
+        ) {
+            moboCompleteIntroEntry(skipTour);
+            return;
+        }
+
+        if (!installGuide.open) {
+
+            moboInitInstallGuide();
+
+            installGuide.showModal();
+
+        }
+
+    }
+
+
+    /* 서비스 소개 먼저 표시 */
+
+    function moboOpenEntryIntro() {
+
+        const alreadySeen =
+            localStorage.getItem('moboIntroSeenV1') === '1';
+
+        const existing =
+            window.moboReleaseAudience === 'existing' ||
+            localStorage.getItem('moboReleaseAudienceV1') === 'existing';
+
+        const hasTourHistory =
+            localStorage.getItem('moboTourCompletedV1') ||
+            localStorage.getItem('moboTourSkippedV1') ||
+            localStorage.getItem('moboTourLaterV1') ||
+            moboReadTourProgress();
+
+        if (
+            (!moboGuideTest && existing) ||
+            hasTourHistory ||
+            tourRequested ||
+            !(firstWebVisit || firstAppVisit)
+        ) {
+            launchTour();
+            return;
+        }
+
+        if (
+            alreadySeen ||
+            typeof window.moboShowIntro !== 'function'
+        ) {
+            moboOpenInstallAfterIntro(false);
+            return;
+        }
+
+        const opened = window.moboShowIntro({
+
+            onStart: () => {
+                moboOpenInstallAfterIntro(false);
+            },
+
+            onSkip: () => {
+                moboOpenInstallAfterIntro(true);
+            }
+
+        });
+
+        if (!opened) {
+            moboOpenInstallAfterIntro(false);
+        }
+
+    }
+
+
+    /* 설치하지 않고 웹으로 계속하기 */
+
     function continueOnWeb() {
-        installGuide.close();
-        launchTour();
+
+        if (installGuide?.open) {
+            installGuide.close();
+        }
+
+        moboCompleteIntroEntry(moboIntroSkipTour);
+
     }
 
     document.getElementById('mobo-continue-web')
@@ -4408,18 +4909,6 @@
             return;
         }
 
-        if (!firstWebVisit || !installGuide) {
-            launchTour();
-            return;
-        }
-
-        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-        document.getElementById('mobo-install-ios').open = ios;
-        document.getElementById('mobo-install-android').open =
-            /Android/i.test(navigator.userAgent);
-
-        installGuide.showModal();
+        moboOpenEntryIntro();
     });
 })();

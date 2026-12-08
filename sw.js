@@ -206,8 +206,8 @@ moboFirebaseMessaging.onBackgroundMessage(async payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v79';
-const DYNAMIC_CACHE = 'mobo-dynamic-v15'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
+const CACHE_NAME = 'mobo-qa-cache-v80';
+const DYNAMIC_CACHE = 'mobo-dynamic-v16'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
 const urlsToCache = [
@@ -221,10 +221,12 @@ const urlsToCache = [
     './css/mobo-onboarding.css',
     './css/guide.css',
     './css/mobo-mini-guide.css',
+    './css/mobo-intro.css',
 
     './js/custom.js',
     './js/mobo-onboarding.js',
     './js/mobo-mini-guide.js',
+    './js/mobo-intro.js',
 
     './manifest.json',
 
@@ -232,6 +234,22 @@ const urlsToCache = [
     './images/lezhin_bg.png',
     './images/mrblue_bg.png',
     './images/ridi_bg.png',
+
+    './images/intro/reader.png',
+    './images/intro/works-list.webp',
+    './images/intro/works-home.webp',
+    './images/intro/schedule.webp',
+    './images/intro/settlement-phone.webp',
+    './images/intro/settlement-card.webp',
+    './images/install/android-step1.webp',
+    './images/install/android-step2.webp',
+    './images/install/android-step3.webp',
+    './images/intro/mobo-intro-logo.webp',
+
+    './images/install/ios-step1.webp',
+    './images/install/ios-step2.webp',
+    './images/install/ios-step3.webp',
+    './images/install/ios-step4.webp',
 
     './icon.png',
     './notification-badge.png',
