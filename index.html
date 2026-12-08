@@ -681,6 +681,22 @@
                         <div id="batch-add-section" style="display: none; margin-bottom: 15px;">
                             <p class="batch-guide-text">제목을 적고 엔터, 쉼표, 또는 스페이스바 2번을 누르세요!</p>
 
+                            <div class="mobo-batch-draft-bar">
+
+                                <span id="mobo-batch-draft-status" role="status">
+
+                                    작성 중인 내용은 자동 저장돼요.
+
+                                </span>
+
+                                <button type="button" onclick="moboClearBatchDraft()">
+
+                                    비우기
+
+                                </button>
+
+                            </div>
+
                             <!-- 🔥 1fr 대신 minmax(0, 1fr)로 바꿔서 바둑판 팽창을 완벽 차단! -->
                             <div class="hide-scrollbar"
                                 style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; max-height: 350px; overflow-y: auto; padding-right: 4px; padding-bottom: 5px; scrollbar-width: none; -ms-overflow-style: none;">

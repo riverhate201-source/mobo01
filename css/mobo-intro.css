@@ -662,3 +662,167 @@ body.dark-mode #mobo-intro .mi-brand {
     }
 
 }
+
+/* =========================================
+   소개 화면 가로 스크롤 및 이미지 크기 개선
+========================================= */
+
+/* 가로 스크롤 방지 */
+
+#mobo-intro .mi-content:not([data-art="settlement"]) {
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+
+/* 세 번째 목업 확대 영역 보정 */
+
+#mobo-intro .mi-art[data-art="schedule"] {
+    overflow: clip;
+}
+
+#mobo-intro .mi-art[data-art="schedule"] .mi-single {
+    width: 90%;
+    left: 5%;
+    right: auto;
+    scale: 1.1;
+}
+
+
+/* 폴드 · 태블릿 · PC 이미지 확대 */
+
+@media (min-width: 480px) {
+
+    #mobo-intro .mi-content:not([data-art="settlement"]) {
+        width: 100%;
+        max-width: 720px;
+        margin-inline: auto;
+    }
+
+    #mobo-intro .mi-art[data-art="reader"],
+    #mobo-intro .mi-art[data-art="works"],
+    #mobo-intro .mi-art[data-art="schedule"] {
+        flex: 1 0 180px;
+        max-height: 720px;
+        width: 100%;
+        max-width: 640px;
+    }
+
+    /* 첫 번째 장 */
+
+    #mobo-intro .mi-art[data-art="reader"] .mi-reader {
+        width: 100%;
+        height: 85%;
+    }
+
+    /* 두 번째 장 */
+
+    #mobo-intro .mi-art[data-art="works"] .mi-phone {
+        width: 68%;
+        height: 96%;
+    }
+
+}
+
+
+/* 높이가 짧은 화면 대응 */
+
+@media (max-height: 600px) {
+
+    #mobo-intro .mi-art[data-art="schedule"] .mi-single {
+        width: 100%;
+        left: 0;
+        scale: 1;
+    }
+
+}
+
+/* PC / 태블릿에서만 */
+@media (min-width: 900px) {
+    .onboarding-slide {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .onboarding-slide-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* 제목/설명 아래 이미지 영역 */
+    .onboarding-visual {
+        flex: 1;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 36px;
+        /* ↓ 이 값 올리면 전체가 아래로 내려감 */
+        padding-bottom: 12px;
+    }
+
+    /* 목업 자체 */
+    .onboarding-visual img,
+    .onboarding-visual .mockup-group {
+        transform: scale(1.12);
+        /* 살짝 키우기 */
+        transform-origin: top center;
+    }
+
+    /* 하단 네비/버튼 */
+    .onboarding-footer {
+        margin-top: auto;
+        padding-top: 16px;
+        padding-bottom: 24px;
+    }
+}
+
+/* 소개 화면 스크롤바 깜빡임 방지 */
+
+#mobo-intro .mi-content {
+    min-width: 0;
+    overflow-x: hidden;
+    scrollbar-width: none;
+}
+
+#mobo-intro .mi-content::-webkit-scrollbar {
+    display: none;
+}
+
+/* PC 전용 소개 화면 목업 크기 및 위치 */
+
+@media (min-width: 768px) and (min-height: 720px) and (hover: hover) and (pointer: fine) {
+
+    #mobo-intro .mi-content {
+        width: 100%;
+        max-width: 720px;
+    }
+
+    #mobo-intro .mi-art[data-art="works"],
+    #mobo-intro .mi-art[data-art="schedule"],
+    #mobo-intro .mi-art[data-art="settlement"] {
+        max-width: 640px;
+        max-height: 720px;
+
+        flex: 1 1 0;
+        min-height: 0;
+
+        margin-bottom: 24px;
+
+        transform: translateY(32px) scale(1.06);
+        transform-origin: center;
+    }
+
+    /* 마지막 장의 기존 왼쪽 이동 유지 */
+
+    #mobo-intro .mi-content[data-art="settlement"] {
+        max-width: 720px;
+    }
+
+    #mobo-intro .mi-art[data-art="settlement"] {
+        transform: translate(-12px, 32px) scale(1.06);
+    }
+
+}

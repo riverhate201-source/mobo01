@@ -9099,6 +9099,7 @@ body.dark-mode #custom-modal #input-time {
     height: 100%;
 
     object-fit: cover;
+    border: 1px solid #ddd;
 }
 
 
@@ -10664,6 +10665,43 @@ body.dark-mode .mobo-summary-number {
         height: 144px;
     }
 
+}
+
+/* 일괄 추가 자동 임시저장 안내 */
+
+#custom-modal .batch-guide-text {
+    margin-bottom: 8px;
+}
+
+.mobo-batch-draft-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 8px;
+    margin-bottom: 12px;
+
+    font-size: 11px;
+    line-height: 1.5;
+    color: #888;
+}
+
+.mobo-batch-draft-bar button {
+    flex-shrink: 0;
+
+    padding: 4px 8px;
+    border: 1px solid rgba(128, 128, 128, .25);
+    border-radius: 6px;
+
+    background: transparent;
+    color: inherit;
+
+    font-size: 11px;
+    cursor: pointer;
+}
+
+body.dark-mode .mobo-batch-draft-bar {
+    color: #bdbdbd;
 }
 
 

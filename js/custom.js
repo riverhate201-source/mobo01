@@ -408,22 +408,384 @@ window.onload = function () {
     }, 15 * 1000);
 };
 
-// 🪄 태그(칩) 생성 함수
-function addTag(day, text) {
-    text = text.trim();
-    if (!text) return;
-    const tagList = document.getElementById(`tag-list-${day}`);
-    const span = document.createElement('span');
-    span.className = 'tag-chip';
-    span.dataset.val = text; // 나중에 저장할 때 빼갈 데이터!
-    span.innerHTML = `${text} <span class="tag-chip-del" onclick="this.parentElement.remove()">×</span>`;
-    tagList.appendChild(span);
-    // 🌟 [핵심 마법] 칩이 추가될 때마다 스크롤을 맨 아래로 끌어내려서 입력창을 무조건 보여주기!
-    setTimeout(() => {
-        const wrapper = tagList.parentElement;
-        if (wrapper) wrapper.scrollTop = wrapper.scrollHeight;
-    }, 10);
+
+/* =========================================
+   MOBO - 플랫폼별 일괄 추가 자동 임시저장
+========================================= */
+
+const MOBO_BATCH_DAYS = [
+    '월요일', '화요일', '수요일',
+    '목요일', '금요일', '토요일',
+    '일요일', '10일 연재', '격주 연재'
+];
+
+let moboBatchDraftPlatform = null;
+let moboBatchDraftRaw = null;
+
+function moboBatchKey(platform) {
+    return 'moboBatchDraftV1:' + platform;
 }
+
+
+/* 현재 작성 중인 내용 읽기 */
+
+function moboReadBatchFields() {
+
+    return Object.fromEntries(
+        MOBO_BATCH_DAYS.map(day => [
+
+            day,
+
+            {
+                input: document.getElementById(
+                    `batch-input-${day}`
+                ).value,
+
+                tags: Array.from(
+                    document.getElementById(
+                        `tag-list-${day}`
+                    ).children
+                ).map(tag => tag.dataset.val)
+            }
+
+        ])
+    );
+
+}
+
+
+/* 임시저장 안내 문구 */
+
+function moboBatchNotice(message) {
+
+    const el = document.getElementById(
+        'mobo-batch-draft-status'
+    );
+
+    if (el) el.textContent = message;
+
+}
+
+
+function moboBatchActive() {
+
+    return (
+        !editMode &&
+        moboBatchDraftPlatform !== null &&
+        moboBatchDraftPlatform === currentPlatform
+    );
+
+}
+
+
+/* 작성 중인 내용 저장 */
+
+function moboSaveBatchDraft() {
+
+    if (!moboBatchActive()) return false;
+
+    try {
+
+        const key = moboBatchKey(currentPlatform);
+
+        // 다른 탭에서 변경한 내용 덮어쓰기 방지
+        if (
+            localStorage.getItem(key) !== moboBatchDraftRaw
+        ) {
+            throw new Error('다른 탭에서 변경된 임시저장');
+        }
+
+        const fields = moboReadBatchFields();
+
+        const hasContent =
+            Object.values(fields).some(
+                day => day.tags.length || day.input.length
+            );
+
+        const raw = hasContent
+            ? JSON.stringify(fields)
+            : null;
+
+        if (raw !== moboBatchDraftRaw) {
+
+            if (raw === null) {
+                localStorage.removeItem(key);
+            } else {
+                localStorage.setItem(key, raw);
+            }
+
+            moboBatchDraftRaw = raw;
+
+        }
+
+        moboBatchNotice(
+            hasContent
+                ? '작성 중인 내용이 자동 저장됐어요.'
+                : '작성 중인 내용은 자동 저장돼요.'
+        );
+
+        return true;
+
+    } catch (error) {
+
+        moboBatchNotice(
+            '임시저장에 실패했어요. 화면을 닫기 전에 내용을 확인해 주세요.'
+        );
+
+        return false;
+
+    }
+
+}
+
+
+/* 현재 입력 화면 비우기 */
+
+function moboEmptyBatchFields() {
+
+    MOBO_BATCH_DAYS.forEach(day => {
+
+        document.getElementById(
+            `tag-list-${day}`
+        ).replaceChildren();
+
+        document.getElementById(
+            `batch-input-${day}`
+        ).value = '';
+
+    });
+
+}
+
+
+/* 플랫폼별 작성 기록 불러오기 */
+
+function moboRestoreBatchDraft(platform) {
+
+    moboBatchDraftPlatform = platform;
+    moboBatchDraftRaw = undefined;
+
+    moboEmptyBatchFields();
+
+    try {
+
+        const raw = localStorage.getItem(
+            moboBatchKey(platform)
+        );
+
+        const fields = raw === null
+            ? {}
+            : JSON.parse(raw);
+
+        if (
+            !fields ||
+            typeof fields !== 'object' ||
+            Array.isArray(fields)
+        ) {
+            throw new Error('잘못된 임시저장');
+        }
+
+        // 저장 데이터 검증
+        for (const day of MOBO_BATCH_DAYS) {
+
+            const item = fields[day];
+
+            if (
+                item !== undefined &&
+                (
+                    !item ||
+                    typeof item.input !== 'string' ||
+                    !Array.isArray(item.tags) ||
+                    !item.tags.every(
+                        title => typeof title === 'string'
+                    )
+                )
+            ) {
+                throw new Error('잘못된 임시저장');
+            }
+
+        }
+
+        for (const day of MOBO_BATCH_DAYS) {
+
+            const item = fields[day];
+
+            if (!item) continue;
+
+            item.tags.forEach(title => {
+                addTag(day, title, true);
+            });
+
+            document.getElementById(
+                `batch-input-${day}`
+            ).value = item.input;
+
+        }
+
+        moboBatchDraftRaw = raw;
+
+        moboBatchNotice(
+            raw
+                ? '이전에 작성하던 내용을 불러왔어요.'
+                : '작성 중인 내용은 자동 저장돼요.'
+        );
+
+    } catch (error) {
+
+        moboBatchNotice(
+            '임시저장을 불러오지 못했어요.'
+        );
+
+    }
+
+}
+
+
+/* 저장 완료 후 임시저장 제거 */
+
+function moboRemoveBatchDraft() {
+
+    if (!moboBatchActive()) return false;
+
+    try {
+
+        const key = moboBatchKey(currentPlatform);
+
+        if (
+            localStorage.getItem(key) !== moboBatchDraftRaw
+        ) {
+            return false;
+        }
+
+        localStorage.removeItem(key);
+        moboBatchDraftRaw = null;
+
+        return true;
+
+    } catch (error) {
+
+        return false;
+
+    }
+
+}
+
+
+/* 사용자가 직접 비우기 */
+
+function moboClearBatchDraft() {
+
+    if (!moboBatchActive()) return;
+
+    if (!confirm(
+        '작성 중인 일괄 추가 내용을 모두 비울까요?'
+    )) return;
+
+    if (!moboRemoveBatchDraft()) {
+
+        alert('임시저장을 삭제하지 못했어요.');
+        return;
+
+    }
+
+    moboEmptyBatchFields();
+
+    moboBatchNotice(
+        '작성 중인 내용은 자동 저장돼요.'
+    );
+
+}
+
+
+// 🪄 태그(칩) 생성 함수
+function addTag(day, text, restoring = false) {
+
+    text = text.trim();
+
+    if (!text) return;
+
+    const tagList = document.getElementById(
+        `tag-list-${day}`
+    );
+
+    const span = document.createElement('span');
+
+    span.className = 'tag-chip';
+    span.dataset.val = text;
+    span.textContent = text;
+
+    const remove = document.createElement('span');
+
+    remove.className = 'tag-chip-del';
+    remove.textContent = '×';
+
+    remove.onclick = event => {
+
+        event.stopPropagation();
+
+        span.remove();
+
+        moboSaveBatchDraft();
+
+    };
+
+    span.appendChild(remove);
+    tagList.appendChild(span);
+
+    if (restoring) return;
+
+    setTimeout(() => {
+
+        const wrapper = tagList.parentElement;
+
+        if (wrapper) {
+            wrapper.scrollTop = wrapper.scrollHeight;
+        }
+
+    }, 10);
+
+}
+
+/* 일괄 추가 입력 변경 즉시 저장 */
+
+document.addEventListener('input', event => {
+
+    if (
+        event.target.matches?.(
+            '#batch-add-section .tag-input'
+        )
+    ) {
+        moboSaveBatchDraft();
+    }
+
+});
+
+document.addEventListener('keydown', event => {
+
+    if (event.isComposing) return;
+
+    if (
+        event.target.matches?.(
+            '#batch-add-section .tag-input'
+        ) &&
+        ['Enter', 'Backspace'].includes(event.key)
+    ) {
+        moboSaveBatchDraft();
+    }
+
+});
+
+document.addEventListener('compositionend', event => {
+
+    if (
+        event.target.matches?.(
+            '#batch-add-section .tag-input'
+        )
+    ) {
+        moboSaveBatchDraft();
+    }
+
+});
 
 // 🪄 엔터, 쉼표, 더블스페이스, 백스페이스 감지 센서 설치!
 document.addEventListener("DOMContentLoaded", () => {
@@ -10588,14 +10950,9 @@ function openAddModal(platform) {
     // 🌟 [추가] 새 작품 추가할 땐 스위치 보이게 하고 무조건 '단일 추가'로 세팅!
     document.getElementById('add-mode-toggle-container').style.display = 'flex';
     setAddMode('single');
-    // 🌟 9개의 일괄 추가 태그 상자 전부 깨끗하게 지우기!
-    const dayList = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일', '10일 연재', '격주 연재'];
-    dayList.forEach(day => {
-        const tagList = document.getElementById(`tag-list-${day}`);
-        if (tagList) tagList.innerHTML = ''; // 칩들 날리기
-        const input = document.getElementById(`batch-input-${day}`);
-        if (input) input.value = ''; // 적던 글자 날리기
-    });
+    // 해당 플랫폼의 일괄 추가 임시저장 불러오기
+
+    moboRestoreBatchDraft(platform);
 
     if (document.getElementById('break-return-date')) document.getElementById('break-return-date').value = '';
 
@@ -10772,9 +11129,46 @@ function moboRequestCloseWorkModal() {
     moboCloseWorkHelpBubbles();
     moboCloseCycleMenu();
 
-    const changed =
+    let changed =
         moboWorkDraftBaseline !== null &&
         moboWorkDraftBaseline !== moboReadWorkDraft();
+
+    const batchSaved =
+        changed &&
+        moboBatchActive() &&
+        moboSaveBatchDraft();
+
+    if (batchSaved) {
+
+        const before = JSON.parse(
+            moboWorkDraftBaseline
+        );
+
+        const after = JSON.parse(
+            moboReadWorkDraft()
+        );
+
+        // 저장된 일괄 추가 내용은 변경 확인에서 제외
+        delete before.batch;
+        delete after.batch;
+
+        changed =
+            JSON.stringify(before) !==
+            JSON.stringify(after);
+
+    }
+
+    const desc = document.getElementById(
+        'mobo-work-discard-desc'
+    );
+
+    if (desc) {
+
+        desc.textContent = batchSaved
+            ? '단일 추가에서 수정한 내용은 저장되지 않아요. 일괄 추가 내용은 보관돼요.'
+            : '수정한 내용은 저장되지 않아요.';
+
+    }
 
     if (!changed) {
         closeAddModal();
@@ -10806,6 +11200,7 @@ function moboDiscardWorkDraft() {
 }
 
 function closeAddModal() {
+    moboBatchDraftPlatform = null;
     document.dispatchEvent(
         new Event('mobo:mini-guide-hide')
     );
@@ -12288,6 +12683,11 @@ async function saveWorkFinal(buyCount = null) {
             return false;
         }
 
+        // 실제 작품 등록이 성공한 경우에만 삭제
+
+        const batchDraftCleared =
+            moboRemoveBatchDraft();
+
 
 
         autoUpdatePastBiweeklyDates();
@@ -12303,7 +12703,11 @@ async function saveWorkFinal(buyCount = null) {
         trackClick('batch_add_works_tags', { 'platform': currentPlatform, 'count': addedCount });
 
         // 🌟 alert 지우고 토스트로 변경!
-        showToast(`총 ${addedCount}개의 작품 추가 완료!`);
+        showToast(
+            batchDraftCleared
+                ? `총 ${addedCount}개의 작품 추가 완료!`
+                : '작품은 추가됐지만 임시저장 정리에 실패했어요.'
+        );
 
         closeAddModal();
         return;
