@@ -678,113 +678,66 @@
                         </div>
 
                         <!-- 🌟 [최종 진화] 요일별 일괄 추가 해시태그 바둑판! -->
-                        <div id="batch-add-section" style="display: none; margin-bottom: 15px;">
-                            <p class="batch-guide-text">제목을 적고 엔터, 쉼표, 또는 스페이스바 2번을 누르세요!</p>
+                        <div id="batch-add-section" style="display: none;">
 
-                            <div class="mobo-batch-draft-bar">
+                            <div id="mobo-batch-days" aria-label="연재 요일 선택">
+                            </div>
 
-                                <span id="mobo-batch-draft-status" role="status">
+                            <div class="mobo-batch-tools">
 
-                                    작성 중인 내용은 자동 저장돼요.
+                                <div id="mobo-batch-special"></div>
 
+                                <div class="mobo-batch-draft-bar">
+
+                                    <span id="mobo-batch-draft-status" role="status">
+                                        자동 저장
+                                    </span>
+
+                                    <button type="button" onclick="moboClearBatchDraft()">
+
+                                        <i data-lucide="trash-2" aria-hidden="true"></i>
+
+                                        비우기
+
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                            <div id="mobo-batch-panels"></div>
+
+                            <div class="mobo-batch-summary">
+
+                                <div class="mobo-batch-summary-head">
+
+                                    <strong>등록 예정 작품</strong>
+
+                                    <span>
+                                        총 <strong id="mobo-batch-count">0</strong>개
+                                    </span>
+
+                                </div>
+
+                                <div id="mobo-batch-summary-list"></div>
+
+                            </div>
+
+                            <div class="mobo-batch-help">
+
+                                <span id="mobo-batch-default">
+                                    기본 3C · 1화로 자동 설정돼요.
                                 </span>
 
-                                <button type="button" onclick="moboClearBatchDraft()">
+                                <button type="button" id="mobo-batch-help-btn" aria-label="일괄 추가 기본 설정 안내"
+                                    aria-expanded="false" onclick="moboToggleDeductHelp('batch')">
 
-                                    비우기
+                                    <i data-lucide="circle-help" aria-hidden="true"></i>
 
                                 </button>
 
                             </div>
 
-                            <!-- 🔥 1fr 대신 minmax(0, 1fr)로 바꿔서 바둑판 팽창을 완벽 차단! -->
-                            <div class="hide-scrollbar"
-                                style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; max-height: 350px; overflow-y: auto; padding-right: 4px; padding-bottom: 5px; scrollbar-width: none; -ms-overflow-style: none;">
-
-                                <!-- 🔥 각 요일 박스마다 style="min-width: 0;" 을 넣어서 튀어나가는 걸 막았습니다! -->
-                                <div style="min-width: 0;"><label class="batch-theme-text"
-                                        style="font-size: 12px; padding-right: 8px; font-weight: normal;">월요일</label>
-                                    <div class="tag-wrapper"
-                                        onclick="document.getElementById('batch-input-월요일').focus()">
-                                        <div id="tag-list-월요일" class="tag-list"></div><textarea id="batch-input-월요일"
-                                            class="tag-input" placeholder="제목을 입력하세요" rows="1"></textarea>
-                                    </div>
-                                </div>
-                                <div style="min-width: 0;"><label class="batch-theme-text"
-                                        style="font-size: 12px; padding-right: 2px; font-weight: normal;">화요일</label>
-                                    <div class="tag-wrapper"
-                                        onclick="document.getElementById('batch-input-화요일').focus()">
-                                        <div id="tag-list-화요일" class="tag-list"></div><textarea id="batch-input-화요일"
-                                            class="tag-input" placeholder="제목을 입력하세요" rows="1"></textarea>
-                                    </div>
-                                </div>
-                                <div style="min-width: 0;"><label class="batch-theme-text"
-                                        style="font-size: 12px; padding-right: 2px; font-weight: normal;">수요일</label>
-                                    <div class="tag-wrapper"
-                                        onclick="document.getElementById('batch-input-수요일').focus()">
-                                        <div id="tag-list-수요일" class="tag-list"></div><textarea id="batch-input-수요일"
-                                            class="tag-input" placeholder="제목을 입력하세요" rows="1"></textarea>
-                                    </div>
-                                </div>
-                                <div style="min-width: 0;"><label class="batch-theme-text"
-                                        style="font-size: 12px; padding-right: 2px; font-weight: normal;">목요일</label>
-                                    <div class="tag-wrapper"
-                                        onclick="document.getElementById('batch-input-목요일').focus()">
-                                        <div id="tag-list-목요일" class="tag-list"></div><textarea id="batch-input-목요일"
-                                            class="tag-input" placeholder="제목을 입력하세요" rows="1"></textarea>
-                                    </div>
-                                </div>
-                                <div style="min-width: 0;"><label class="batch-theme-text"
-                                        style="font-size: 12px; padding-right: 2px; font-weight: normal;">금요일</label>
-                                    <div class="tag-wrapper"
-                                        onclick="document.getElementById('batch-input-금요일').focus()">
-                                        <div id="tag-list-금요일" class="tag-list"></div><textarea id="batch-input-금요일"
-                                            class="tag-input" placeholder="제목을 입력하세요" rows="1"></textarea>
-                                    </div>
-                                </div>
-                                <div style="min-width: 0;"><label class="batch-theme-text"
-                                        style="font-size: 12px; padding-right: 2px; font-weight: normal;">토요일</label>
-                                    <div class="tag-wrapper"
-                                        onclick="document.getElementById('batch-input-토요일').focus()">
-                                        <div id="tag-list-토요일" class="tag-list"></div><textarea id="batch-input-토요일"
-                                            class="tag-input" placeholder="제목을 입력하세요" rows="1"></textarea>
-                                    </div>
-                                </div>
-                                <div style="min-width: 0;"><label class="batch-theme-text"
-                                        style="font-size: 12px; padding-right: 2px; font-weight: normal;">일요일</label>
-                                    <div class="tag-wrapper"
-                                        onclick="document.getElementById('batch-input-일요일').focus()">
-                                        <div id="tag-list-일요일" class="tag-list"></div><textarea id="batch-input-일요일"
-                                            class="tag-input" placeholder="제목을 입력하세요" rows="1"></textarea>
-                                    </div>
-                                </div>
-
-                                <!-- 특수 요일 상자 -->
-                                <div style="min-width: 0;">
-                                    <label class="batch-theme-text"
-                                        style="font-size: 12px; padding-right: 2px; font-weight: normal;">10일 연재</label>
-                                    <div class="tag-wrapper wrapper-10day"
-                                        onclick="document.getElementById('batch-input-10일 연재').focus()">
-                                        <div id="tag-list-10일 연재" class="tag-list"></div><textarea
-                                            id="batch-input-10일 연재" class="tag-input" placeholder="제목을 입력하세요"
-                                            rows="1"></textarea>
-                                    </div>
-                                </div>
-                                <div style="grid-column: span 2; min-width: 0;">
-                                    <label class="batch-theme-text"
-                                        style="font-size: 12px; font-weight: normal; padding-right: 2px;">격주 연재</label>
-                                    <div class="tag-wrapper wrapper-biweekly"
-                                        onclick="document.getElementById('batch-input-격주 연재').focus()">
-                                        <div id="tag-list-격주 연재" class="tag-list"></div><textarea id="batch-input-격주 연재"
-                                            class="tag-input" placeholder="제목을 입력하세요" rows="1"></textarea>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <p class="batch-footer-desc">* 기본 가격(레진/봄툰 3C, 리디 600캐시/미블 500머니)과 진도 '1화'로 자동세팅됩니다. 10일/격주
-                                날짜는
-                                임의설정되며
-                                추후 수정 가능합니다.</p>
                         </div>
 
                         <!-- 1️⃣ 단일 추가 전용 윗부분 (제목, 링크, 시간) -->
