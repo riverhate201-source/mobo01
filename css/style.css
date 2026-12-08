@@ -4461,6 +4461,7 @@ body.dark-mode .cleanup-select-long-btn:active {
 /* 모달 전체 gap 제거 */
 #finished-cleanup-modal .modal-content {
     gap: 0;
+    overflow: hidden;
 }
 
 /* 제목과 닫기 버튼 */
@@ -4513,17 +4514,23 @@ body.dark-mode .cleanup-select-long-btn:active {
 /* 전체 선택 영역 → 작품 목록: 8px */
 #finished-cleanup-list {
     margin-top: 8px;
+    margin-bottom: 0;
+    padding-bottom: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    contain: paint;
 }
 
-/* 작품 목록 → 선택 개수: 8px */
 #finished-cleanup-count {
     margin-top: 8px;
+    flex-shrink: 0;
 }
 
-/* 선택 개수 → 하단 버튼: 16px */
 #finished-cleanup-modal .modal-btns {
-    margin-top: 16px;
+    margin-top: 8px;
     gap: 8px;
+    flex-shrink: 0;
 }
 
 /* =========================================
@@ -10527,6 +10534,100 @@ body.dark-mode #monthly-report-modal.mobo-extra-modal {
             transparent 38px);
 }
 
+/* 특별 탭 요약 숫자 강조 */
+.mobo-summary-number {
+    font-weight: 900;
+    color: #333;
+}
+
+body.dark-mode .mobo-summary-number {
+    color: #fff;
+}
+
+
+/* 작품 관리 모달 전용 스크롤 및 간격 */
+
+#finished-cleanup-modal .modal-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 공통 스크롤 래퍼의 레이아웃 영향 제거 */
+
+#finished-cleanup-modal :is(.mobo-extra-header,
+    .mobo-extra-footer,
+    .mobo-modal-scroll,
+    .mobo-extra-fields) {
+    display: contents;
+}
+
+/* 공통 상하단 그림자 제거 */
+
+#finished-cleanup-modal .mobo-extra-header::after,
+#finished-cleanup-modal .mobo-extra-footer::before {
+    content: none;
+}
+
+/* 상단 제목 고정 */
+
+#finished-cleanup-modal .cleanup-modal-header {
+    flex: 0 0 auto;
+}
+
+/* 안내 문구 고정 */
+
+#finished-cleanup-modal #finished-cleanup-help {
+    flex: 0 0 auto;
+    margin: 4px 0 0;
+}
+
+/* 전체 선택 및 장기휴재만 선택 고정 */
+
+#finished-cleanup-modal .cleanup-select-toolbar {
+    flex: 0 0 auto;
+    margin: 16px 0 8px;
+}
+
+/* 작품 목록만 스크롤 */
+
+#finished-cleanup-modal #finished-cleanup-list {
+    flex: 1 1 auto !important;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+
+    position: relative;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+#finished-cleanup-modal #finished-cleanup-list::-webkit-scrollbar {
+    display: none;
+}
+
+/* 선택 개수 고정 */
+
+#finished-cleanup-modal #finished-cleanup-count {
+    flex: 0 0 auto;
+    margin: 8px 0 0;
+    padding: 0;
+}
+
+/* 하단 실행 버튼 고정 */
+
+#finished-cleanup-modal .modal-btns {
+    flex: 0 0 auto;
+    margin: 8px 0 0;
+    padding: 0;
+    gap: 8px;
+}
+
 
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */
@@ -10611,5 +10712,10 @@ textarea {
     body textarea,
     body select {
         font-size: 16px !important;
+    }
+
+    #custom-modal .mobo-number-value input {
+        height: 24px !important;
+        line-height: 1.4;
     }
 }

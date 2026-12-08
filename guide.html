@@ -5,6 +5,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>모보 사용 가이드 · 모보</title>
+
+    <link rel="apple-touch-icon" href="./icon.png">
+    <link rel="icon" type="image/png" href="./icon.png">
     <link rel="stylesheet" href="./css/reset.css">
     <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap" rel="stylesheet">
@@ -317,9 +320,19 @@
             } catch { }
             const dark = theme === 'dark' || (theme !== 'light' && systemTheme.matches);
             document.body.classList.toggle('dark-mode', dark);
+            const completed =
+                localStorage.getItem('moboTourCompletedV1') === '1';
+
+            const hasProgress =
+                progress?.version === 1 &&
+                typeof progress.phase === 'string';
+
             document.getElementById('tour-label').textContent =
-                progress?.version === 1 && typeof progress.phase === 'string'
-                    ? '기본 튜토리얼 이어하기' : '기본 튜토리얼 보기';
+                hasProgress
+                    ? '기본 튜토리얼 이어하기'
+                    : completed
+                        ? '기본 튜토리얼 다시 보기'
+                        : '기본 튜토리얼 시작하기';
         }
 
         syncGuide();

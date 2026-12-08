@@ -6,6 +6,7 @@
     'use strict';
 
     const MOBO_TOUR_LATER_KEY = 'moboTourLaterV1';
+    const MOBO_TOUR_SKIPPED_KEY = 'moboTourSkippedV1';
 
 
     /* 마지막으로 진행한 튜토리얼 STEP */
@@ -267,8 +268,14 @@
     let entryPending = tourRequested || (
         !isExistingUser &&
         !localStorage.getItem('moboTourCompletedV1') &&
+        !localStorage.getItem(MOBO_TOUR_SKIPPED_KEY) &&
         (firstWebVisit || firstAppVisit)
     );
+
+    // 기본 튜토리얼과 미니 가이드 중복 방지
+    window.moboIsTourBlockingMiniGuide = function () {
+        return active || entryPending;
+    };
 
     const deferredPopups = new Set();
 
@@ -915,6 +922,7 @@
 
         moboFinishTour();
         localStorage.setItem('moboTourCompletedV1', '1');
+        localStorage.removeItem(MOBO_TOUR_SKIPPED_KEY);
 
         const url = new URL(window.location.href);
         url.searchParams.delete('moboTour');
@@ -1292,6 +1300,7 @@
         if (tourOpenedModal && !overlayClosed() && typeof closeAddModal === 'function') {
             closeAddModal();  // Discard only an unsaved tutorial form.
         }
+        moboClearIphoneInputGuide();
         root?.remove();
         root = null;
         card = null;
@@ -2986,11 +2995,13 @@
 
             nextButton.onclick = showChapterFourDone;
         }
-        target.scrollIntoView({
-            block: 'center',
-            inline: 'nearest',
-            behavior: 'instant'
-        });
+        if (!moboIsIphoneInputPhase()) {
+            target.scrollIntoView({
+                block: 'center',
+                inline: 'nearest',
+                behavior: 'instant'
+            });
+        }
 
         layout();
 
@@ -3033,7 +3044,7 @@
 
     function cover(title, body, primary, isFinal) {
 
-
+        moboClearIphoneInputGuide();
         root.innerHTML = '';
         const bg = document.createElement('div');
         bg.className = 'mobo-tour-coverall';
@@ -3205,9 +3216,29 @@
 
 
         const laterBtn = bg.querySelector('.mobo-tour-link');
-        laterBtn.textContent = '나중에 하기';
 
+        laterBtn.textContent = '나중에 하기';
         laterBtn.onclick = remove;
+
+        // 최초 환영 화면에서만 건너뛰기 제공
+        if (!isFinal) {
+
+            laterBtn.textContent = '건너뛰기';
+
+            laterBtn.onclick = () => {
+
+                // 이미 완료한 사용자의 완료 기록은 유지
+                if (!localStorage.getItem('moboTourCompletedV1')) {
+                    localStorage.setItem(MOBO_TOUR_SKIPPED_KEY, '1');
+                }
+
+                // 진행 기록 정리
+                moboFinishTour();
+
+                // 튜토리얼 화면 닫기
+                remove();
+            };
+        }
 
 
 
@@ -3243,7 +3274,7 @@
 
     function buildStage() {
         moboSaveTourProgress();
-
+        moboClearIphoneInputGuide();
         root.innerHTML = '';
         masks = Array.from({ length: 4 }, () => {
             const mask = document.createElement('div');
@@ -3325,7 +3356,7 @@
         if (current === 'overview') {
             cover(
                 '모보에 오신 것을 환영합니다.',
-                '웹툰 연재 일정부터 코인·캐시 관리까지, 튜토리얼을 통해 모보의 주요 기능을 직접 사용하며 익혀보세요.',
+                '튜토리얼을 통해 모보의 주요 기능을 익혀보세요. 건너뛰어도 사용 가이드에서 언제든 다시 시작할 수 있어요.',
                 '시작하기',
                 false
             );
@@ -3544,11 +3575,13 @@
             return;
         }
 
-        target.scrollIntoView({
-            block: 'center',
-            inline: 'nearest',
-            behavior: 'instant'
-        });
+        if (!moboIsIphoneInputPhase()) {
+            target.scrollIntoView({
+                block: 'center',
+                inline: 'nearest',
+                behavior: 'instant'
+            });
+        }
 
         layout();
 
@@ -3723,9 +3756,158 @@
 
         }, 320);
     }
+
+
+    /* iPhone 입력 단계 전용 처리 */
+
+    function moboIsIphoneInputPhase() {
+
+        return /iPhone|iPod/.test(navigator.userAgent) &&
+            [
+                'title',
+                'coin',
+                'chapter4-quick-amount',
+                ...Object.keys(MOBO_CALC_INPUT_STEPS)
+            ].includes(current);
+
+    }
+
+    function moboClearIphoneInputGuide() {
+
+        if (card?.classList.contains('mobo-iphone-inline-card')) {
+            card.remove();
+        }
+
+        root?.classList.remove('mobo-iphone-inline');
+
+        document.querySelectorAll('.mobo-iphone-keyboard-tour')
+            .forEach(modal => {
+
+                modal.classList.remove(
+                    'mobo-iphone-keyboard-tour'
+                );
+
+                modal.style.removeProperty('--mobo-keyboard-height');
+                modal.style.removeProperty('--mobo-keyboard-top');
+
+            });
+
+    }
+
+    function moboLayoutIphoneInput(target) {
+
+        if (!moboIsIphoneInputPhase()) return false;
+
+        const scroll = target.closest(
+            '#mobo-work-scroll, #mobo-calc-scroll'
+        );
+
+        const modal = target.closest(
+            '#custom-modal, #calc-modal'
+        );
+
+        if (!scroll || !modal) return false;
+
+        const vv = window.visualViewport;
+        const height = vv?.height || window.innerHeight;
+
+        const keyboard =
+            document.activeElement === target &&
+            tourFullViewportHeight - height > 120 &&
+            Math.abs((vv?.scale || 1) - 1) < 0.05;
+
+        if (keyboard) {
+
+            modal.style.setProperty(
+                '--mobo-keyboard-height',
+                `${Math.round(height)}px`
+            );
+
+            modal.style.setProperty(
+                '--mobo-keyboard-top',
+                `${Math.round(vv?.offsetTop || 0)}px`
+            );
+
+        }
+
+        modal.classList.toggle(
+            'mobo-iphone-keyboard-tour',
+            keyboard
+        );
+
+        root.classList.add('mobo-iphone-inline');
+
+        // 기존 안내 카드를 실제 입력칸 근처로 이동
+        if (!card.classList.contains('mobo-iphone-inline-card')) {
+
+            const anchor = target.closest(
+                '#mobo-work-info-row, ' +
+                '#mobo-price-progress-row, ' +
+                '.calc-input-pair, ' +
+                '.coinback-box'
+            ) || target.parentElement;
+
+            card.classList.add('mobo-iphone-inline-card');
+
+            card.style.cssText = '';
+
+            anchor.before(card);
+
+            // 다음 단계로 이동할 때 키보드 닫기
+            card.querySelector('.mobo-tour-next')
+                ?.addEventListener('click', () => target.blur(), true);
+
+            card.querySelector('.mobo-tour-link')
+                ?.addEventListener('click', () => target.blur(), true);
+
+            // 모달 내부에서만 위치 조정
+            const rect = card.getBoundingClientRect();
+            const bounds = scroll.getBoundingClientRect();
+
+            scroll.scrollTop += rect.top - bounds.top - 8;
+
+        }
+
+        return true;
+
+    }
+
+    // 입력 단계에서 다른 실행 버튼의 오작동 방지
+    document.addEventListener('click', event => {
+
+        if (
+            !active ||
+            !card?.classList.contains('mobo-iphone-inline-card')
+        ) return;
+
+        const target = getTarget();
+
+        if (
+            card.contains(event.target) ||
+            target?.contains(event.target) ||
+            target?.closest('label')?.contains(event.target)
+        ) return;
+
+        if (
+            event.target.matches?.('.modal-overlay') ||
+            event.target.closest?.(
+                'button, input, select, textarea, label, a, [onclick]'
+            )
+        ) {
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+        }
+
+    }, true);
+
     function layout() {
         const target = getTarget();
         if (!visible(target) || !card) return;
+
+        // iPhone 입력 단계는 별도 레이아웃 사용
+        if (moboLayoutIphoneInput(target)) return;
 
         const highlightTarget = current === 'coin'
             ? (target.closest('.mobo-number-card') ?? target)
@@ -4096,7 +4278,7 @@
         } else {
             cover(
                 '모보에 오신 것을 환영합니다.',
-                '웹툰 연재 일정부터 코인·캐시 관리까지, 튜토리얼을 통해 모보의 주요 기능을 직접 사용하며 익혀보세요.',
+                '튜토리얼을 통해 모보의 주요 기능을 익혀보세요. 건너뛰어도 사용 가이드에서 언제든 다시 시작할 수 있어요.',
                 '시작하기',
                 false
             );
@@ -4158,12 +4340,7 @@
     const WORK_TIP_KEY = 'moboWorkScheduleTipSeenV1';
 
     document.addEventListener('mobo:work-add-open', () => {
-        if (!workTip || active) return;
-        if (localStorage.getItem('moboTourCompletedV1') !== '1') return;
-        if (localStorage.getItem(WORK_TIP_KEY)) return;
-
-        workTip.hidden = false;
-        localStorage.setItem(WORK_TIP_KEY, '1');
+        if (workTip) workTip.hidden = true;
     });
 
     workTip?.querySelector('button')?.addEventListener('click', () => {
@@ -4227,7 +4404,7 @@
         ) {
             entryUrl.searchParams.delete('from');
             history.replaceState(history.state, '', entryUrl);
-            launchTour(Boolean(moboReadTourProgress()));
+            launchTour(false);
             return;
         }
 

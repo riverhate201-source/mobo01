@@ -1,0 +1,641 @@
+
+(() => {
+    'use strict';
+
+    const STORAGE_KEY = 'moboMiniGuideSeenV1';
+
+    /* =========================
+       안내 메시지 등록
+    ========================= */
+
+    const GUIDES = {
+
+        'work-add': {
+            basic: true,
+            title: '좋아하는 작품을 등록해 보세요!',
+            message:
+                '작품 제목, 연재 일정, 회차당 필요 재화를 입력하면 나만의 작품 리스트가 만들어져요.'
+        },
+
+        'work-schedule': {
+            title: '연재 일정 설정하기',
+            message:
+                '연재 요일은 여러 개 선택할 수 있어요. 격주 연재는 최근 연재한 날을 선택해 주세요.'
+        },
+
+        'work-batch': {
+            anchor: '#btn-mode-batch',
+            title: '여러 작품을 한 번에!',
+            message:
+                '요일별로 작품 제목을 입력한 뒤 엔터, 쉼표 또는 스페이스바를 두 번 누르면 여러 작품을 등록할 수 있어요.'
+        },
+
+        'work-ten': {
+            anchor: '#mobo-schedule-types [data-schedule="ten"]',
+            title: '연재일을 간편하게 입력하세요.',
+            message:
+                '3만 입력해도 3/13/23으로 자동완성돼요. 작품의 실제 연재일에 맞게 입력해 주세요.'
+        },
+
+        'work-return': {
+            anchor: '#mobo-return-toggle',
+            title: '복귀하는 날을 기억해 드려요.',
+            message:
+                '복귀 날짜를 설정하면 일정에 맞춰 연재 목록으로 돌아와요. 날짜를 모른다면 미정으로 설정해 주세요.'
+        },
+
+        'work-cycle': {
+            anchor: '#mobo-cycle-menu:not([hidden])[data-kind="cycle"]',
+            title: '정기 휴재란?',
+            message:
+                '일정 연재가 끝난 뒤, 한 주 쉬는 휴재설정이에요. 작품의 연재 패턴에 맞는 주기를 선택한 뒤 현재 주차를 설정해 주세요.'
+        },
+
+        'wallet-expire': {
+            anchor: '#expire-modal-label',
+            title: '소멸 예정 재화부터 사용해요!',
+            message:
+                '현재 잔액에는 일반 재화만 입력하고, 소멸 예정 재화는 따로 등록해 주세요. 정산할 때 소멸 예정 재화부터 우선 차감돼요.'
+        },
+
+        'tab-break': {
+            title: '휴재 중인 작품 모아보기',
+            message:
+                '휴재 작품의 복귀 날짜를 설정하면 해당 일정에 맞춰 다시 연재 목록에서 확인할 수 있어요.'
+        },
+
+        'tab-complete': {
+            title: '완결 작품 모아보기',
+            message:
+                '완결 처리한 작품을 한곳에서 확인할 수 있어요. 더 이상 연재 정산에 포함되지 않아요.'
+        },
+
+        'tab-biweekly': {
+            title: '격주 연재 작품 모아보기',
+            message:
+                '2주 간격으로 연재되는 작품의 일정과 다음 연재일을 확인할 수 있어요.'
+        },
+
+        'tab-ten-day': {
+            title: '10일 연재 작품 모아보기',
+            message:
+                '10일 주기로 연재되는 작품과 작품별 연재 일정을 확인할 수 있어요.'
+        }
+
+    };
+
+    const TAB_GUIDES = {
+        '휴재': 'tab-break',
+        '완결': 'tab-complete',
+        '격주 연재': 'tab-biweekly',
+        '10일 연재': 'tab-ten-day'
+    };
+
+    let root = null;
+    let currentGuide = null;
+    let frame = 0;
+    let fullHeight = 0;
+
+    /* =========================
+       확인한 안내 기록 관리
+    ========================= */
+
+    function readSeen() {
+        try {
+            return JSON.parse(
+                localStorage.getItem(STORAGE_KEY) || '{}'
+            ) || {};
+        } catch {
+            return {};
+        }
+    }
+
+    function markSeen(key) {
+        const seen = readSeen();
+
+        seen[key] = true;
+
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(seen)
+        );
+    }
+
+    /* =========================
+       사용자별 표시 조건
+    ========================= */
+
+    function canShow(key) {
+
+        const guide = GUIDES[key];
+
+        if (!guide) return false;
+
+        // 기본 튜토리얼 중에는 표시하지 않기
+        if (
+            typeof window.moboIsTourBlockingMiniGuide !== 'function' ||
+            window.moboIsTourBlockingMiniGuide()
+        ) {
+            return false;
+        }
+
+        const completed =
+            localStorage.getItem('moboTourCompletedV1') === '1';
+
+        const skipped =
+            localStorage.getItem('moboTourSkippedV1') === '1';
+
+        const paused =
+            localStorage.getItem('moboTourLaterV1') === '1';
+
+        let progress = null;
+
+        try {
+            progress = JSON.parse(
+                localStorage.getItem('moboTourProgressV1') || 'null'
+            );
+
+            if (progress?.version !== 1) {
+                progress = null;
+            }
+        } catch {
+            progress = null;
+        }
+
+        const existing =
+            window.moboReleaseAudience === 'existing' ||
+            localStorage.getItem('moboReleaseAudienceV1') === 'existing';
+
+        // 기존 사용자는 익숙한 기본 기능 안내 생략
+        if (existing && !skipped && !paused && !progress) {
+            return false;
+        }
+
+        // 사용자 상태가 확인되지 않으면 표시하지 않기
+        if (!completed && !skipped && !paused && !progress) {
+            return false;
+        }
+
+        // 완료한 사용자는 기본 기능 설명 생략
+        if (completed && guide.basic) {
+            return false;
+        }
+
+        // 이미 작품 등록을 배운 중단 사용자
+        if (
+            key === 'work-add' &&
+            progress?.phase &&
+            ![
+                'overview', 'day', 'add',
+                'title', 'weekday', 'coin', 'save'
+            ].includes(progress.phase)
+        ) {
+            return false;
+        }
+
+        // 기존 연재 일정 도움말 확인 기록 유지
+        if (
+            key === 'work-schedule' &&
+            localStorage.getItem('moboWorkScheduleTipSeenV1')
+        ) {
+            return false;
+        }
+
+        return !readSeen()[key];
+    }
+
+    /* =========================
+       위치 계산
+    ========================= */
+
+
+    function layout() {
+
+        if (!root || !currentGuide) return;
+
+        if (window.moboIsTourBlockingMiniGuide?.()) {
+            hide();
+            return;
+        }
+
+        const viewport = window.visualViewport;
+
+        const width = viewport?.width || window.innerWidth;
+        const height = viewport?.height || window.innerHeight;
+
+        const offsetLeft = viewport?.offsetLeft || 0;
+        const offsetTop = viewport?.offsetTop || 0;
+
+        const activeInput = document.activeElement?.matches(
+            'input, textarea, [contenteditable="true"]'
+        );
+
+        const keyboardOpen =
+            activeInput && fullHeight - height > 120;
+
+        root.style.visibility = 'hidden';
+
+        if (keyboardOpen || height < 240 || width < 100) {
+            return;
+        }
+
+        /* 기능별 말풍선 기준 위치 */
+
+        let targets = [];
+
+        if (currentGuide === 'work-add') {
+
+            targets = [
+                document.getElementById('add-mode-toggle-container')
+            ];
+
+        } else if (currentGuide === 'work-schedule') {
+
+            targets = [
+                document.getElementById('mobo-schedule-toggle')
+            ];
+
+        } else if (GUIDES[currentGuide]?.anchor) {
+
+            targets = [
+                document.querySelector(
+                    GUIDES[currentGuide].anchor
+                )
+            ];
+
+        } else if (currentGuide.startsWith('tab-')) {
+
+            targets = [
+                ...document.querySelectorAll(
+                    '#main-content-area .platform-header'
+                ),
+                document.querySelector('.day-nav')
+            ];
+
+        }
+
+        const margin = 16;
+        const gap = 12;
+
+        const visibleRight = offsetLeft + width;
+        const visibleBottom = offsetTop + height;
+
+        // 현재 화면에서 실제로 보이는 요소 찾기
+        const target = targets.find(el => {
+
+            if (!el || !el.getClientRects().length) return false;
+
+            const rect = el.getBoundingClientRect();
+
+            return (
+                rect.width > 0 &&
+                rect.height > 0 &&
+                rect.bottom > offsetTop &&
+                rect.top < visibleBottom &&
+                rect.right > offsetLeft &&
+                rect.left < visibleRight
+            );
+
+        });
+
+        if (!target) return;
+
+        const rect = target.getBoundingClientRect();
+
+        const bubbleWidth = Math.min(300, width - margin * 2);
+
+        root.style.width = bubbleWidth + 'px';
+
+        const bubbleHeight = root.offsetHeight;
+
+        const targetCenter =
+            (Math.max(rect.left, offsetLeft) +
+                Math.min(rect.right, visibleRight)) / 2;
+
+        // 화면 좌우 밖으로 벗어나지 않도록 제한
+        const left = Math.max(
+            offsetLeft + margin,
+            Math.min(
+                targetCenter - bubbleWidth / 2,
+                visibleRight - bubbleWidth - margin
+            )
+        );
+
+        const below = rect.bottom + gap;
+        const above = rect.top - bubbleHeight - gap;
+
+        const fitsBelow =
+            below >= offsetTop + margin &&
+            below + bubbleHeight <= visibleBottom - margin;
+
+        const fitsAbove =
+            above >= offsetTop + margin &&
+            above + bubbleHeight <= visibleBottom - margin;
+
+        let top;
+
+        // 아래쪽 우선, 공간이 부족하면 위쪽 표시
+        if (fitsBelow) {
+
+            top = below;
+            root.dataset.position = 'below';
+
+        } else if (fitsAbove) {
+
+            top = above;
+            root.dataset.position = 'above';
+
+        } else {
+
+            // 표시할 공간이 부족하면 잠시 숨기기
+            return;
+
+        }
+
+        // 말풍선 꼬리가 안내 대상을 가리키도록 조정
+        const arrowX = Math.max(
+            20,
+            Math.min(
+                bubbleWidth - 20,
+                targetCenter - left
+            )
+        );
+
+        root.style.setProperty(
+            '--mobo-guide-arrow-x',
+            arrowX + 'px'
+        );
+
+        root.style.left = left + bubbleWidth / 2 + 'px';
+        root.style.top = top + 'px';
+
+        root.style.visibility = 'visible';
+    }
+
+
+    function scheduleLayout() {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(layout);
+    }
+
+    /* =========================
+       안내 닫기
+    ========================= */
+
+    function hide(acknowledge = false) {
+
+        if (acknowledge === true && currentGuide) {
+            markSeen(currentGuide);
+        }
+
+        cancelAnimationFrame(frame);
+
+        root?.remove();
+
+        root = null;
+        currentGuide = null;
+    }
+
+    /* =========================
+       안내 표시
+    ========================= */
+
+    function show(key) {
+
+        hide();
+
+        if (!canShow(key)) return;
+
+        const guide = GUIDES[key];
+
+        currentGuide = key;
+
+        fullHeight = Math.max(
+            window.innerHeight,
+            window.visualViewport?.height || 0
+        );
+
+        root = document.createElement('div');
+        root.id = 'mobo-mini-guide';
+
+        root.innerHTML = `
+            <button type="button"
+                class="mobo-mini-guide-bubble">
+
+                <span class="mobo-mini-guide-copy">
+                    <span class="mobo-mini-guide-title"></span>
+                    <span class="mobo-mini-guide-message"></span>
+                </span>
+
+                <span class="mobo-mini-guide-close"
+                    aria-hidden="true">×</span>
+
+            </button>
+        `;
+
+        root.querySelector(
+            '.mobo-mini-guide-title'
+        ).textContent = guide.title;
+
+        root.querySelector(
+            '.mobo-mini-guide-message'
+        ).textContent = guide.message;
+
+        const button = root.querySelector('button');
+
+        button.setAttribute(
+            'aria-label',
+            guide.title + ' ' + guide.message + ' 안내 닫기'
+        );
+
+        // 말풍선 어디를 눌러도 확인 처리
+        button.addEventListener('click', () => hide(true));
+
+        root.style.visibility = 'hidden';
+
+        document.body.appendChild(root);
+
+        scheduleLayout();
+    }
+
+    /* =========================
+       작품 추가 및 일정 설정
+    ========================= */
+
+    document.addEventListener('mobo:work-add-open', () => {
+        show('work-add');
+    });
+
+    document.getElementById('mobo-schedule-toggle')
+        ?.addEventListener('click', event => {
+
+            if (
+                event.currentTarget
+                    .getAttribute('aria-expanded') === 'true'
+            ) {
+                show('work-schedule');
+            }
+        });
+
+    /* =========================
+       작품 모아보기 탭
+    ========================= */
+
+    /* 작품 등록 세부 기능 안내 */
+
+    document.addEventListener('click', event => {
+
+        const button = event.target.closest('button');
+
+        if (!button || !button.closest('#custom-modal')) {
+            return;
+        }
+
+        let guideKey = null;
+
+        // 요일별 일괄 추가
+        if (
+            button.id === 'btn-mode-batch' &&
+            button.getAttribute('aria-pressed') === 'true'
+        ) {
+            guideKey = 'work-batch';
+        }
+
+        // 10일 연재
+        else if (
+            button.matches(
+                '#mobo-schedule-types [data-schedule="ten"]'
+            )
+        ) {
+            guideKey = 'work-ten';
+        }
+
+        // 복귀 일정 펼치기
+        else if (
+            button.id === 'mobo-return-toggle' &&
+            button.getAttribute('aria-expanded') === 'true'
+        ) {
+            guideKey = 'work-return';
+        }
+
+        // 정기 휴재 주기를 선택한 직후
+        // 정기 휴재 선택 메뉴를 열었을 때
+        else if (
+            button.id === 'mobo-cycle-trigger' &&
+            button.getAttribute('aria-expanded') === 'true'
+        ) {
+            guideKey = 'work-cycle';
+        }
+
+        if (!guideKey) return;
+
+        show(guideKey);
+
+        // 모달 애니메이션이 끝난 후 위치 갱신
+        const guideRoot = root;
+
+        setTimeout(() => {
+
+            if (
+                guideRoot &&
+                root === guideRoot &&
+                currentGuide === guideKey
+            ) {
+                scheduleLayout();
+            }
+
+        }, 320);
+
+    });
+
+    /* 지갑 및 소멸 예정 재화 안내 */
+
+    document.addEventListener('click', event => {
+
+        const target = event.target.closest(
+            '.wallet-item .coin-amount, ' +
+            '.wallet-item [id$="-expire-badge"]'
+        );
+
+        if (!target) return;
+
+        const modal =
+            document.getElementById('coin-update-modal');
+
+        if (
+            !modal ||
+            getComputedStyle(modal).display === 'none'
+        ) {
+            return;
+        }
+
+        show('wallet-expire');
+
+        const guideRoot = root;
+
+        setTimeout(() => {
+
+            if (
+                guideRoot &&
+                root === guideRoot &&
+                currentGuide === 'wallet-expire'
+            ) {
+                scheduleLayout();
+            }
+
+        }, 320);
+
+    });
+
+    document.addEventListener('mobo:mini-day-change', event => {
+
+        hide();
+
+        const key = TAB_GUIDES[event.detail?.day];
+
+        if (key) {
+            show(key);
+        }
+    });
+
+    document.addEventListener('mobo:mini-guide-hide', () => {
+        hide();
+    });
+
+    // 다른 화면을 조작하면 현재 안내 숨기기
+    document.addEventListener('pointerdown', event => {
+
+        if (root && !root.contains(event.target)) {
+            hide();
+        }
+
+    }, true);
+
+    /* =========================
+       화면 크기 변화 대응
+    ========================= */
+
+    window.addEventListener('resize', scheduleLayout);
+
+    window.addEventListener('scroll', scheduleLayout, true);
+
+    window.visualViewport?.addEventListener(
+        'resize', scheduleLayout
+    );
+
+    window.visualViewport?.addEventListener(
+        'scroll', scheduleLayout
+    );
+
+    document.addEventListener('focusin', scheduleLayout);
+    document.addEventListener('focusout', scheduleLayout);
+
+    window.addEventListener('pagehide', () => hide());
+
+    // 이후 다른 기능에서도 재사용
+    window.moboMiniGuide = {
+        show,
+        hide
+    };
+
+})();

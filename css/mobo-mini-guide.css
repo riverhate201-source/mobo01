@@ -1,0 +1,149 @@
+/* =========================================
+   MOBO - 상황별 미니 가이드
+========================================= */
+
+#mobo-mini-guide {
+    position: fixed;
+    z-index: 8000;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+#mobo-mini-guide[hidden] {
+    display: none !important;
+}
+
+.mobo-mini-guide-bubble {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    width: 100%;
+    box-sizing: border-box;
+    padding: 16px;
+
+    border: 0;
+    border-radius: 12px;
+    appearance: none;
+
+    background: #666;
+    color: #fff;
+
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+
+    animation:
+        moboMiniGuideEnter 280ms ease both,
+        moboMiniGuideFloat 850ms 280ms ease-in-out 2;
+}
+
+.mobo-mini-guide-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.mobo-mini-guide-title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.mobo-mini-guide-message {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    opacity: 0.85;
+}
+
+.mobo-mini-guide-close {
+    flex-shrink: 0;
+    font-size: 18px;
+    line-height: 20px;
+    opacity: 0.65;
+}
+
+/* 다크모드 */
+
+body.dark-mode .mobo-mini-guide-bubble {
+    background: #ededed;
+    color: #252525;
+}
+
+/* 등장 애니메이션 */
+
+@keyframes moboMiniGuideEnter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 가볍게 둥둥 움직이기 */
+
+@keyframes moboMiniGuideFloat {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-4px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobo-mini-guide-bubble {
+        animation: none;
+    }
+}
+
+
+/* 미니 가이드 말풍선 꼬리 */
+
+.mobo-mini-guide-bubble {
+    position: relative;
+    overflow: visible;
+}
+
+.mobo-mini-guide-bubble::before {
+    content: '';
+    position: absolute;
+
+    left: var(--mobo-guide-arrow-x, 50%);
+
+    width: 10px;
+    height: 10px;
+
+    background: inherit;
+
+    transform: translateX(-50%) rotate(45deg);
+
+    pointer-events: none;
+}
+
+/* 대상 아래에 표시 */
+
+#mobo-mini-guide[data-position="below"] .mobo-mini-guide-bubble::before {
+    top: -5px;
+}
+
+/* 대상 위에 표시 */
+
+#mobo-mini-guide[data-position="above"] .mobo-mini-guide-bubble::before {
+    bottom: -5px;
+}

@@ -206,8 +206,8 @@ moboFirebaseMessaging.onBackgroundMessage(async payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v78';
-const DYNAMIC_CACHE = 'mobo-dynamic-v14'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
+const CACHE_NAME = 'mobo-qa-cache-v79';
+const DYNAMIC_CACHE = 'mobo-dynamic-v15'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
 const urlsToCache = [
@@ -220,9 +220,11 @@ const urlsToCache = [
     './css/style.css',
     './css/mobo-onboarding.css',
     './css/guide.css',
+    './css/mobo-mini-guide.css',
 
     './js/custom.js',
     './js/mobo-onboarding.js',
+    './js/mobo-mini-guide.js',
 
     './manifest.json',
 

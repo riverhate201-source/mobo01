@@ -696,3 +696,54 @@ body.dark-mode .mobo-guide-primary {
     background: #e9e6ee;
     color: #2b2930;
 }
+
+/* iPhone 입력 단계 전용 튜토리얼 */
+
+#mobo-tour-root.mobo-iphone-inline {
+    display: none;
+}
+
+/* 실제 입력칸과 함께 움직이는 안내 카드 */
+.mobo-tour-card.mobo-iphone-inline-card {
+    position: relative;
+    inset: auto;
+
+    width: 100%;
+    max-width: none;
+
+    margin: 0 0 8px;
+    padding: 12px;
+
+    background: #fff3f8;
+    border: 1px solid #f3bdd1;
+    border-radius: 12px;
+    box-shadow: none;
+}
+
+.mobo-iphone-inline-card h3 {
+    font-size: 14px;
+}
+
+.mobo-iphone-inline-card p {
+    font-size: 12px;
+}
+
+.mobo-iphone-inline-card .mobo-tour-actions {
+    margin-top: 8px;
+}
+
+/* 키보드가 차지하는 공간만큼 모달 높이 제한 */
+
+#custom-modal.mobo-iphone-keyboard-tour,
+#calc-modal.mobo-iphone-keyboard-tour {
+    top: var(--mobo-keyboard-top, 0px);
+    bottom: auto;
+    height: var(--mobo-keyboard-height) !important;
+    padding: 8px 12px;
+}
+
+#custom-modal.mobo-iphone-keyboard-tour>.modal-content,
+#calc-modal.mobo-iphone-keyboard-tour>.modal-content {
+    max-height: 100% !important;
+    min-height: 0;
+}

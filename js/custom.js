@@ -6332,6 +6332,11 @@ function toggleDarkMode() {
 
 
 function changeDay(day) {
+    document.dispatchEvent(
+        new CustomEvent('mobo:mini-day-change', {
+            detail: { day }
+        })
+    );
     // 🌟 [전체] 버튼을 눌렀을 때는 메인 화면은 놔두고 모달창만 띄우기!
     if (day === '전체') {
         // 모든 요일 버튼 까만색 빼기
@@ -7304,7 +7309,7 @@ function moboUpdateManagementSummary(platform, tab, appDate) {
     const works = moboGetManagementWorks(platform, tab, appDate);
 
     if (!moboIsSeriesTab(tab)) {
-        summary.textContent = `${tab} ${works.length}작품`;
+        summary.innerHTML = `${tab} <span class="mobo-summary-number">${works.length}</span>작품`;
         return 0;
     }
 
@@ -7312,7 +7317,7 @@ function moboUpdateManagementSummary(platform, tab, appDate) {
 
     if (!due.length) {
         section.classList.add('no-release-today');
-        summary.textContent = `등록 작품 ${works.length}개 · 오늘 연재 없음`;
+        summary.innerHTML = `등록 작품 <span class="mobo-summary-number">${works.length}</span>개 · 오늘 연재 없음`;
         return 0;
     }
 
@@ -7329,7 +7334,7 @@ function moboUpdateManagementSummary(platform, tab, appDate) {
         mrblue: '머니'
     }[platform];
 
-    summary.textContent = `오늘 연재 ${due.length}작품 · ${formatNum(total)}${unit} 필요`;
+    summary.innerHTML = `오늘 연재 <span class="mobo-summary-number">${due.length}</span>작품 · <span class="mobo-summary-number">${formatNum(total)}</span>${unit} 필요`;
     balance.hidden = total === 0;
 
     return total;
@@ -9578,7 +9583,7 @@ function moboToggleCycleMenu(kind = 'cycle') {
 document.addEventListener('pointerdown', event => {
 
     if (!event.target.closest(
-        '#mobo-cycle-trigger, #mobo-week-trigger, #mobo-cycle-menu'
+        '#mobo-cycle-trigger, #mobo-week-trigger, #mobo-cycle-menu, #mobo-mini-guide'
     )) {
         moboCloseCycleMenu();
     }
@@ -10777,6 +10782,9 @@ function moboDiscardWorkDraft() {
 }
 
 function closeAddModal() {
+    document.dispatchEvent(
+        new Event('mobo:mini-guide-hide')
+    );
     moboCancelWorkModeMotion();
     moboWorkDraftBaseline = null;
 
