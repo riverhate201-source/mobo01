@@ -826,3 +826,284 @@ body.dark-mode #mobo-intro .mi-brand {
     }
 
 }
+
+
+/* =========================================
+   MOBO - 폴드 및 태블릿 소개 이미지 대응
+========================================= */
+
+#mobo-intro .mi-content[data-art="reader"],
+#mobo-intro .mi-content[data-art="settlement"] {
+    width: 100%;
+    max-width: 720px;
+
+    margin-inline: auto;
+    padding-inline: 0;
+
+    min-height: 0;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+#mobo-intro .mi-content[data-art="reader"]>h2,
+#mobo-intro .mi-content[data-art="reader"]>.mi-desc,
+#mobo-intro .mi-content[data-art="settlement"]>h2,
+#mobo-intro .mi-content[data-art="settlement"]>.mi-desc {
+    flex-shrink: 0;
+}
+
+
+/* 첫 번째 장 - 인물 이미지 잘림 방지 */
+
+#mobo-intro .mi-art[data-art="reader"] {
+    flex: 1 1 160px;
+
+    min-height: 160px;
+    max-height: 680px;
+
+    width: 100%;
+    max-width: 640px;
+
+    padding: 8px 0 16px;
+
+    gap: 12px;
+    justify-content: center;
+}
+
+#mobo-intro .mi-art[data-art="reader"] .mi-reader {
+    flex: 1 1 0;
+
+    width: 100%;
+    max-width: 480px;
+
+    height: 0;
+    min-height: 0;
+
+    object-fit: contain;
+}
+
+
+/* 마지막 장 - 이미지 전체 중앙 정렬 */
+
+#mobo-intro .mi-art[data-art="settlement"] {
+    flex: 1 1 160px;
+
+    min-height: 160px;
+
+    width: 100%;
+    max-width: 640px;
+    max-height: 680px;
+
+    margin: 0;
+    transform: none;
+
+    display: grid;
+    place-items: center;
+
+    container-type: size;
+
+    overflow: visible;
+}
+
+
+/* 스마트폰, 로고, 정산 카드 공통 영역 */
+
+#mobo-intro .mi-settlement-stage {
+    position: relative;
+
+    width: min(calc(100% - 24px),
+            560px,
+            calc(90cqh - 22px));
+
+    aspect-ratio: 9 / 10;
+}
+
+
+/* 스마트폰 */
+
+#mobo-intro .mi-settlement-stage .mi-tilted {
+    left: -3%;
+    top: 0;
+
+    width: 70%;
+    height: 100%;
+}
+
+
+/* 모보 로고 */
+
+#mobo-intro .mi-settlement-stage .mi-brand {
+    top: 12%;
+    right: 12%;
+
+    width: 18%;
+    height: auto;
+}
+
+
+/* 정산 카드 */
+
+#mobo-intro .mi-settlement-stage .mi-settlement {
+    right: 0;
+    bottom: 12%;
+
+    width: 60%;
+    height: auto;
+}
+
+/* =========================================
+   MOBO - 첫 소개 화면 세로 비율 최적화
+========================================= */
+
+/* 화면 높이에 따른 자동 이동량 */
+
+#mobo-intro {
+    --mi-text-offset:
+        clamp(0px, calc((100dvh - 760px) * 0.3), 76px);
+
+    --mi-art-offset:
+        clamp(0px, calc((100dvh - 760px) * 0.4), 90px);
+
+    --mi-reader-offset:
+        clamp(0px, calc((100dvh - 760px) * 0.18), 42px);
+}
+
+
+/* 전체 페이지 제목 및 설명 위치 조정 */
+
+#mobo-intro .mi-content>h2,
+#mobo-intro .mi-content>.mi-desc {
+    translate: 0 var(--mi-text-offset);
+}
+
+
+/* =========================================
+   1페이지 - 플랫폼 소개
+========================================= */
+
+/* 플랫폼 뱃지를 설명과 함께 아래로 */
+
+#mobo-intro .mi-content[data-art="reader"] .mi-platforms {
+    translate: 0 var(--mi-text-offset);
+}
+
+
+/* 일러스트는 살짝 위로 */
+
+#mobo-intro .mi-content[data-art="reader"] .mi-reader {
+    translate: 0 calc(-1 * var(--mi-reader-offset));
+}
+
+
+/* =========================================
+   2페이지 - 오늘 볼 작품
+========================================= */
+
+#mobo-intro .mi-content[data-art="works"] .mi-art {
+    translate: 0 var(--mi-art-offset);
+}
+
+
+/* =========================================
+   3페이지 - 연재 일정
+========================================= */
+
+#mobo-intro .mi-content[data-art="schedule"] .mi-art {
+    translate: 0 var(--mi-art-offset);
+}
+
+
+/* =========================================
+   4페이지 - 정산 및 알림
+========================================= */
+
+/* 목업 위치는 기존 상태 유지 */
+
+#mobo-intro .mi-content[data-art="settlement"] .mi-art {
+    translate: none;
+}
+
+/* =========================================
+   MOBO - 태블릿 / PC 소개 화면 비율 보정
+========================================= */
+
+@media (min-width: 640px) {
+
+    /* 모바일용 위치 이동값 해제 */
+
+    #mobo-intro {
+        --mi-text-offset: 0px;
+        --mi-art-offset: 0px;
+        --mi-reader-offset: 0px;
+    }
+
+
+    /* 전체 콘텐츠 세로 중앙 정렬 */
+
+    #mobo-intro .mi-content[data-art] {
+        justify-content: center;
+        justify-content: safe center;
+
+        gap: 16px;
+        padding-block: 12px 20px;
+    }
+
+
+    /* 제목 및 설명 위치 초기화 */
+
+    #mobo-intro .mi-content>h2,
+    #mobo-intro .mi-content>.mi-desc {
+        flex-shrink: 0;
+        translate: none;
+    }
+
+    #mobo-intro .mi-content>h2 {
+        margin-top: 0;
+    }
+
+
+    /* 모든 페이지 공통 이미지 영역 */
+
+    #mobo-intro .mi-content .mi-art[data-art] {
+        flex: 0 1 500px;
+
+        min-height: 160px;
+        max-height: 500px;
+
+        width: min(100%,
+                560px,
+                max(180px, calc(100dvh - 280px)));
+
+        max-width: 560px;
+
+        margin: 0;
+
+        transform: none;
+        translate: none;
+
+        overflow: visible;
+    }
+
+
+    /* 2페이지 - 스마트폰 목업 */
+
+    #mobo-intro .mi-art[data-art="works"] .mi-phone {
+        width: 68%;
+        height: 92%;
+    }
+
+
+    /* 3페이지 - 연재 일정 목업 잘림 방지 */
+
+    #mobo-intro .mi-art[data-art="schedule"] .mi-single {
+        width: 90%;
+        height: 100%;
+
+        left: 5%;
+
+        scale: 1;
+    }
+
+}

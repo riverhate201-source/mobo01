@@ -238,6 +238,59 @@ body.dark-mode .menu-btn svg {
     }
 }
 
+
+/* =========================================
+   MOBO - 사이드 메뉴 닫기 애니메이션
+========================================= */
+
+/* 메뉴 오른쪽으로 닫기 */
+
+#side-nav.is-closing .nav-content {
+    animation: moboNavSlideOut 300ms ease-in forwards;
+}
+
+@keyframes moboNavSlideOut {
+    from {
+        transform: translateX(0);
+    }
+
+    to {
+        transform: translateX(100%);
+    }
+}
+
+
+/* 배경도 동시에 부드럽게 제거 */
+
+#side-nav.is-closing {
+    pointer-events: none;
+    animation: moboNavBackdropOut 300ms ease forwards;
+}
+
+@keyframes moboNavBackdropOut {
+    from {
+        background-color: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(2px);
+    }
+
+    to {
+        background-color: transparent;
+        backdrop-filter: blur(0);
+    }
+}
+
+
+/* 시스템 모션 최소화 설정 대응 */
+
+@media (prefers-reduced-motion: reduce) {
+
+    #side-nav .nav-content,
+    #side-nav.is-closing,
+    #side-nav.is-closing .nav-content {
+        animation: none;
+    }
+}
+
 body.dark-mode .nav-content {
     background: #2c2c2e;
     color: white;
@@ -8131,7 +8184,7 @@ body.dark-mode #mobo-return-help-bubble {
 
 /* 닫히는 중인 안내 메시지 */
 #mobo-biweekly-guide.is-notice-closing,
-#mobo-deduct-help-bubble.is-notice-closing,
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble).is-notice-closing,
 #mobo-return-help-bubble.is-notice-closing {
     pointer-events: none;
 }
@@ -9773,7 +9826,7 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
 
 
 /* 오른쪽 도움말 말풍선 */
-#mobo-deduct-help-bubble {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble) {
     position: fixed;
     z-index: 20;
 
@@ -9796,14 +9849,14 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
     animation: moboDeductHelpIn 0.18s ease-out both;
 }
 
-#mobo-deduct-help-bubble[hidden] {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble)[hidden] {
     display: none !important;
 }
 
 
 /* 물음표를 향하는 말풍선 화살표 */
 
-#mobo-deduct-help-bubble::before {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble)::before {
     content: '';
     position: absolute;
 
@@ -9815,7 +9868,7 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
 }
 
 /* 물음표 왼쪽에 표시 */
-#mobo-deduct-help-bubble.is-side::before {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble).is-side::before {
     right: -5px;
     top: var(--deduct-arrow-top, 50%);
 
@@ -9826,7 +9879,7 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
 }
 
 /* 물음표 위쪽에 표시 */
-#mobo-deduct-help-bubble.is-above::before {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble).is-above::before {
     bottom: -5px;
     left: var(--deduct-arrow-left, 50%);
 
@@ -9837,7 +9890,7 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
 }
 
 /* 물음표 아래쪽에 표시 */
-#mobo-deduct-help-bubble.is-below::before {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble).is-below::before {
     top: -5px;
     left: var(--deduct-arrow-left, 50%);
 
@@ -9848,7 +9901,7 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
 }
 
 
-#mobo-deduct-help-bubble strong {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble) strong {
     display: block;
 
     font-size: 12px;
@@ -9858,11 +9911,11 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
     color: var(--schedule-color);
 }
 
-#mobo-deduct-help-bubble p {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble) p {
     margin: 0;
 }
 
-#mobo-deduct-help-bubble .deduct-help-example {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble) .deduct-help-example {
     margin-top: 6px;
     padding-top: 6px;
 
@@ -9886,15 +9939,15 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
     }
 }
 
-#mobo-deduct-help-bubble.is-side {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble).is-side {
     transform-origin: right center;
 }
 
-#mobo-deduct-help-bubble.is-above {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble).is-above {
     transform-origin: var(--deduct-arrow-left) bottom;
 }
 
-#mobo-deduct-help-bubble.is-below {
+:is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble).is-below {
     transform-origin: var(--deduct-arrow-left) top;
 }
 
@@ -9903,7 +9956,7 @@ body.dark-mode #custom-modal #add-deduct-chk:checked::after {
 
 /* 모션 최소화 */
 @media (prefers-reduced-motion: reduce) {
-    #mobo-deduct-help-bubble {
+    :is(#mobo-deduct-help-bubble, #mobo-batch-help-bubble) {
         animation: none;
     }
 }
@@ -10704,6 +10757,1471 @@ body.dark-mode .mobo-batch-draft-bar {
     color: #bdbdbd;
 }
 
+
+/* =========================================
+   MOBO - 요일별 일괄 추가 UI
+========================================= */
+
+#custom-modal #batch-add-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 0;
+    min-width: 0;
+
+    --batch-bg: #f3f4f5;
+    --batch-text: #333;
+    --batch-muted: #777;
+    --batch-border: #dedee1;
+}
+
+
+/* 다크모드 */
+
+body.dark-mode #custom-modal #batch-add-section {
+    --batch-bg: var(--work-field, #323236);
+    --batch-text: var(--work-text, #efeff1);
+    --batch-muted: var(--work-muted, #b2b2ba);
+    --batch-border: var(--work-border, #48484e);
+}
+
+
+/* 요일 선택 버튼 */
+
+#mobo-batch-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+
+#custom-modal .mobo-batch-day {
+    min-width: 0;
+    min-height: 44px;
+
+    padding: 4px;
+    border: 1px solid transparent;
+    border-radius: 24px;
+
+    background: var(--batch-bg);
+    color: var(--batch-text);
+
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+
+/* 작성 중인 작품이 있는 요일 */
+
+#custom-modal .mobo-batch-day.has-works {
+    background: var(--schedule-bg);
+    color: var(--schedule-color);
+}
+
+
+/* 현재 선택된 요일 */
+
+#custom-modal .mobo-batch-day[aria-pressed="true"] {
+    background: var(--status-active-bg, var(--schedule-bg));
+    color: var(--status-active-color, var(--schedule-color));
+    border-color: var(--schedule-border);
+}
+
+
+/* 특수 연재 및 자동 저장 영역 */
+
+#custom-modal .mobo-batch-tools,
+#custom-modal #mobo-batch-special,
+#custom-modal .mobo-batch-draft-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+#custom-modal .mobo-batch-tools {
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+#custom-modal #mobo-batch-special .mobo-batch-day {
+    padding-inline: 12px;
+}
+
+#custom-modal .mobo-batch-draft-bar {
+    margin: 0 0 0 auto;
+    font-size: 12px;
+    color: var(--batch-muted);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+#custom-modal .mobo-batch-draft-bar button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    min-height: 44px;
+    padding: 4px;
+
+    border: 0;
+    background: transparent;
+    color: inherit;
+
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#custom-modal .mobo-batch-draft-bar svg,
+#custom-modal .mobo-batch-help svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+
+/* 선택한 요일의 입력 영역 */
+
+#custom-modal .mobo-batch-panel {
+    min-width: 0;
+    border: 1px solid var(--batch-border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+#custom-modal .mobo-batch-panel[hidden] {
+    display: none !important;
+}
+
+#custom-modal .mobo-batch-panel:focus-within {
+    border-color: var(--schedule-border);
+}
+
+#custom-modal .mobo-batch-panel .batch-theme-text {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--batch-text);
+}
+
+
+/* 기존 제목 칩 영역 재구성 */
+
+#custom-modal #batch-add-section .tag-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 8px;
+
+    height: auto;
+    max-height: none;
+
+    padding: 0;
+    border: 0;
+
+    background: transparent;
+    box-shadow: none;
+
+    overflow: visible;
+}
+
+body.dark-mode #custom-modal #batch-add-section .tag-wrapper {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+
+#custom-modal #batch-add-section .tag-list {
+    max-height: 128px;
+    overflow-y: auto;
+    gap: 4px;
+}
+
+#custom-modal #batch-add-section .tag-chip {
+    max-width: 100%;
+    min-width: 0;
+    min-height: 36px;
+
+    padding: 4px 8px;
+    border-radius: 8px;
+
+    background: var(--batch-bg);
+    color: var(--batch-text);
+
+    font-size: 14px;
+    overflow-wrap: anywhere;
+
+    animation: none;
+}
+
+#custom-modal #batch-add-section .tag-chip-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    flex: 0 0 32px;
+    min-height: 32px;
+
+    padding: 0;
+    margin: 0;
+
+    font-size: 16px;
+}
+
+
+/* 제목 입력창 - 아이폰 확대 방지 */
+
+#custom-modal #batch-add-section .tag-wrapper .tag-input {
+    flex: none;
+
+    width: 100%;
+    min-width: 0;
+
+    min-height: 48px;
+    height: 48px;
+
+    font-size: 16px;
+    line-height: 24px;
+
+    white-space: pre-wrap;
+    overflow-y: auto;
+
+    color: var(--batch-text);
+}
+
+#custom-modal #batch-add-section .tag-input::placeholder {
+    font-size: 12px;
+    color: var(--batch-muted);
+    opacity: 1;
+}
+
+
+/* 등록 예정 작품 박스 */
+
+#custom-modal .mobo-batch-summary {
+    background: var(--batch-bg);
+    border-radius: 8px;
+    padding: 12px;
+    min-width: 0;
+
+    color: var(--batch-text);
+    font-size: 14px;
+}
+
+#custom-modal .mobo-batch-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+#custom-modal #mobo-batch-summary-list {
+    max-height: 176px;
+    overflow-y: auto;
+
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+#custom-modal .mobo-batch-summary-row {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 0;
+
+    border: 0;
+    background: transparent;
+    color: inherit;
+
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+
+    cursor: pointer;
+}
+
+#custom-modal .mobo-batch-empty {
+    font-size: 14px;
+    color: var(--batch-muted);
+    margin: 8px 0;
+}
+
+
+/* 기본 재화 안내 및 도움말 */
+
+#custom-modal .mobo-batch-help {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--batch-muted);
+}
+
+#custom-modal .mobo-batch-help summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    min-height: 44px;
+    gap: 8px;
+
+    list-style: none;
+    cursor: pointer;
+}
+
+#custom-modal .mobo-batch-help summary::-webkit-details-marker {
+    display: none;
+}
+
+#custom-modal .mobo-batch-help p {
+    margin: 0 0 8px;
+}
+
+
+/* 작은 모바일 화면 */
+
+@media (max-width: 375px) {
+
+    #custom-modal .mobo-batch-day {
+        padding-inline: 0;
+    }
+
+}
+
+
+
+/* =========================================
+   MOBO - 일괄 추가 컴팩트 레이아웃
+========================================= */
+
+/* 요일 버튼 가로형 배치 */
+
+#custom-modal #mobo-batch-days {
+    display: flex;
+    gap: 4px;
+
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#custom-modal .mobo-batch-day {
+    flex: 1 0 auto;
+
+    min-width: 32px;
+    min-height: 36px;
+    height: 36px;
+
+    padding: 0 4px;
+
+    font-size: 13px;
+
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+
+#custom-modal #mobo-batch-special .mobo-batch-day {
+    padding-inline: 8px;
+}
+
+#custom-modal .mobo-batch-draft-bar button {
+    min-height: 36px;
+}
+
+
+/* 작품 제목 입력 영역 높이 고정 */
+
+#custom-modal #batch-add-section .tag-wrapper {
+    height: 112px;
+    max-height: 112px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+#custom-modal #batch-add-section .tag-list {
+    flex: 0 0 auto;
+
+    max-height: none;
+    overflow: visible;
+}
+
+#custom-modal #batch-add-section .tag-wrapper .tag-input {
+    flex: 0 0 48px;
+
+    min-height: 48px;
+    height: 48px;
+
+    font-size: 16px;
+}
+
+
+/* 등록 예정 작품 내부 스크롤 */
+
+#custom-modal #mobo-batch-summary-list {
+    height: 144px;
+    max-height: 144px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+
+/* 등록 예정 작품 한 줄 요약 */
+
+#custom-modal .mobo-batch-summary-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+
+    gap: 4px;
+    min-height: 36px;
+
+    padding: 0;
+    align-items: center;
+}
+
+#custom-modal .mobo-batch-summary-main {
+    display: grid;
+
+    grid-template-columns:
+        32px minmax(0, 1fr) auto;
+
+    align-items: center;
+    gap: 4px;
+
+    min-width: 0;
+    min-height: 36px;
+
+    padding: 0;
+
+    background: transparent;
+    border: 0;
+    color: inherit;
+
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+
+    cursor: pointer;
+}
+
+#custom-modal .mobo-batch-preview-title {
+    min-width: 0;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#custom-modal .mobo-batch-more {
+    font-size: 12px;
+    color: var(--batch-muted);
+
+    white-space: nowrap;
+}
+
+
+/* 드롭다운 화살표 */
+
+#custom-modal .mobo-batch-expand-btn {
+    display: grid;
+    place-items: center;
+
+    width: 32px;
+    height: 36px;
+
+    padding: 0;
+    border: 0;
+
+    background: transparent;
+    color: var(--batch-muted);
+
+    cursor: pointer;
+}
+
+#custom-modal .mobo-batch-expand-btn svg {
+    width: 16px;
+    height: 16px;
+
+    transition: transform 280ms ease;
+}
+
+#custom-modal .mobo-batch-expand-btn[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+
+/* 부드럽게 펼쳐지는 작품 목록 */
+
+#custom-modal .mobo-batch-expand {
+    display: grid;
+    grid-template-rows: 0fr;
+
+    transition: grid-template-rows 280ms ease;
+}
+
+#custom-modal .mobo-batch-expand.is-open {
+    grid-template-rows: 1fr;
+}
+
+#custom-modal .mobo-batch-expand-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+#custom-modal .mobo-batch-expand-inner ul {
+    margin: 0 0 8px;
+    padding-left: 40px;
+
+    list-style: none;
+
+    font-size: 14px;
+    line-height: 1.7;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* 시스템 모션 최소화 */
+
+@media (prefers-reduced-motion: reduce) {
+
+    #custom-modal .mobo-batch-expand,
+    #custom-modal .mobo-batch-expand-btn svg {
+        transition: none;
+    }
+
+}
+
+/* 일괄 추가 도움말 */
+
+#custom-modal .mobo-batch-help {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 8px;
+    min-height: 32px;
+}
+
+#custom-modal #mobo-batch-help-btn {
+    display: grid;
+    place-items: center;
+
+    width: 32px;
+    height: 32px;
+
+    padding: 0;
+    border: 0;
+
+    background: transparent;
+    color: inherit;
+
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+#custom-modal #mobo-batch-help-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+#mobo-batch-help-bubble,
+#mobo-batch-help-bubble .deduct-help-example {
+    font-size: 12px;
+}
+
+
+/* =========================================
+   MOBO - 일괄 추가 디자인 비율 개선
+========================================= */
+
+/* 1. 요일 버튼 - 내용에 맞는 가로형 칩 */
+
+#custom-modal #mobo-batch-days {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#custom-modal .mobo-batch-day {
+    flex: 0 0 auto;
+
+    width: auto;
+    min-width: 32px;
+
+    height: 32px;
+    min-height: 32px;
+
+    padding: 0 8px;
+    border-radius: 999px;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    white-space: nowrap;
+}
+
+#custom-modal #mobo-batch-special {
+    gap: 8px;
+}
+
+#custom-modal #mobo-batch-special .mobo-batch-day {
+    padding-inline: 12px;
+}
+
+#custom-modal .mobo-batch-draft-bar button {
+    min-height: 32px;
+}
+
+
+/* 2. 연재 작품 입력 박스 */
+
+#custom-modal .mobo-batch-panel {
+    padding: 8px;
+}
+
+#custom-modal .mobo-batch-panel .batch-theme-text {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+
+    margin-bottom: 4px;
+}
+
+
+/* 내부 높이 고정 및 스크롤 */
+
+#custom-modal #batch-add-section .tag-wrapper {
+    height: 64px;
+    min-height: 64px;
+    max-height: 64px;
+
+    gap: 4px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+
+/* 작품 제목 칩 */
+
+#custom-modal #batch-add-section .tag-list {
+    gap: 4px;
+}
+
+#custom-modal #batch-add-section .tag-list:empty {
+    display: none;
+}
+
+#custom-modal #batch-add-section .tag-chip {
+    min-height: 24px;
+
+    padding: 2px 8px;
+    border-radius: 6px;
+
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+
+    gap: 4px;
+}
+
+#custom-modal #batch-add-section .tag-chip-del {
+    flex: 0 0 18px;
+
+    min-height: 20px;
+
+    font-size: 14px;
+    padding: 0;
+    margin: 0;
+}
+
+
+/* 제목 입력창 */
+
+#custom-modal #batch-add-section .tag-wrapper .tag-input {
+    flex: 0 0 24px;
+
+    height: 24px;
+    min-height: 24px;
+    max-height: 24px;
+
+    font-size: 16px;
+    line-height: 24px;
+
+    white-space: nowrap;
+    overflow-y: auto;
+}
+
+#custom-modal #batch-add-section .tag-input::placeholder {
+    font-size: 12px;
+}
+
+
+/* 3. 등록 예정 작품 - 텍스트 위계 */
+
+#custom-modal .mobo-batch-summary {
+    padding: 12px;
+}
+
+#custom-modal .mobo-batch-summary-head {
+    margin-bottom: 8px;
+}
+
+#custom-modal .mobo-batch-summary-head>strong {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+#custom-modal .mobo-batch-summary-head>span {
+    font-size: 13px;
+    font-weight: 400;
+}
+
+#custom-modal #mobo-batch-count {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+
+/* 등록 예정 목록 - 최대 높이 제한 */
+
+#custom-modal #mobo-batch-summary-list {
+    height: auto;
+    max-height: 128px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+
+/* 한 줄 요약 */
+
+#custom-modal .mobo-batch-summary-row {
+    display: flex;
+    align-items: center;
+
+    gap: 4px;
+
+    min-height: 28px;
+    padding: 0;
+
+    font-size: 13px;
+}
+
+#custom-modal .mobo-batch-summary-main {
+    display: flex;
+    align-items: center;
+
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 28px;
+
+    gap: 4px;
+
+    font-size: 13px;
+    font-weight: 400;
+}
+
+
+/* 요일 라벨 */
+
+#custom-modal .mobo-batch-summary-main>strong {
+    flex: 0 0 28px;
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+
+/* 작품 제목 */
+
+#custom-modal .mobo-batch-preview-title {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    font-size: 13px;
+    font-weight: 400;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#custom-modal .mobo-batch-more {
+    flex: 0 0 auto;
+
+    font-size: 12px;
+    font-weight: 400;
+
+    white-space: nowrap;
+}
+
+
+/* 드롭다운 버튼 */
+
+#custom-modal .mobo-batch-expand-btn {
+    flex: 0 0 24px;
+
+    width: 24px;
+    height: 28px;
+}
+
+#custom-modal .mobo-batch-summary-row [hidden] {
+    display: none !important;
+}
+
+#custom-modal .mobo-batch-expand-inner ul {
+    padding-left: 32px;
+
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+#custom-modal .mobo-batch-empty {
+    font-size: 13px;
+}
+
+
+/* 가로폭이 좁은 모바일 */
+
+@media (max-width: 375px) {
+
+    #custom-modal .mobo-batch-day {
+        min-width: 28px;
+        padding-inline: 6px;
+    }
+
+}
+
+/* =========================================
+   MOBO - 일괄 추가 최종 디자인 보정
+========================================= */
+
+/* 전체 영역 간격 */
+
+#custom-modal #batch-add-section {
+    gap: 8px;
+    padding-bottom: 8px;
+}
+
+
+/* 요일 버튼 */
+
+#custom-modal #mobo-batch-days {
+    gap: 6px;
+}
+
+#custom-modal .mobo-batch-day {
+    height: 36px;
+    min-height: 36px;
+    padding-inline: 5px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+
+/* 특수 연재 버튼 영역 */
+
+#custom-modal .mobo-batch-tools {
+    margin-top: -4px;
+}
+
+#custom-modal #mobo-batch-special {
+    gap: 6px;
+}
+
+
+/* 연재 작품 입력 박스 */
+
+#custom-modal .mobo-batch-panel {
+    padding: 8px;
+    border-radius: 8px;
+}
+
+#custom-modal .mobo-batch-panel .batch-theme-text {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+
+/* 제목 입력 영역 */
+
+#custom-modal #batch-add-section .tag-wrapper {
+    height: auto;
+    min-height: 28px;
+    max-height: 88px;
+
+    gap: 4px;
+    overflow-y: auto;
+}
+
+
+/* 비어 있는 제목 칩 목록 숨기기 */
+
+#custom-modal #batch-add-section .tag-list:not(:has(.tag-chip)) {
+    display: none;
+}
+
+
+/* 작품 제목 칩 */
+
+#custom-modal #batch-add-section .tag-chip {
+    min-height: 26px;
+    padding: 2px 6px;
+
+    border-radius: 5px;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+
+/* 작품 제목 삭제 버튼 */
+
+#custom-modal #batch-add-section .tag-chip-del {
+    flex: 0 0 24px;
+    min-height: 24px;
+    font-size: 14px;
+}
+
+
+/* 실제 입력창 */
+
+#custom-modal #batch-add-section .tag-wrapper .tag-input {
+    flex: 0 0 28px;
+    height: 28px;
+    min-height: 28px;
+
+    font-size: 16px;
+    line-height: 24px;
+}
+
+#custom-modal #batch-add-section .tag-input::placeholder {
+    font-size: 13px;
+    color: var(--batch-muted);
+    opacity: 1;
+}
+
+
+/* 등록 예정 작품 및 총 개수 숨기기 */
+
+#custom-modal .mobo-batch-summary-head {
+    display: none;
+}
+
+
+/* 등록 예정 작품 목록 박스 */
+
+#custom-modal .mobo-batch-summary {
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+
+/* 작품 수에 따라 목록 높이 자동 조절 */
+
+#custom-modal #mobo-batch-summary-list {
+    height: auto;
+    min-height: 0;
+    max-height: 180px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+
+/* 요일별 작품 목록 */
+
+#custom-modal .mobo-batch-summary-row {
+    min-height: 28px;
+    padding: 0;
+}
+
+#custom-modal .mobo-batch-summary-main {
+    min-height: 28px;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+#custom-modal .mobo-batch-summary-main> :first-child {
+    font-weight: 700;
+}
+
+#custom-modal .mobo-batch-preview-title {
+    font-weight: 400;
+}
+
+#custom-modal .mobo-batch-expand-btn {
+    height: 28px;
+}
+
+#custom-modal .mobo-batch-more {
+    font-size: 12px;
+}
+
+
+/* 기본 재화 설정 안내 */
+
+#custom-modal .mobo-batch-help {
+    width: 100%;
+    min-height: 28px;
+    margin: 0;
+    padding: 0;
+
+    font-size: 12px;
+    align-items: center;
+}
+
+
+/* 물음표 아이콘 오른쪽 끝 정렬 */
+
+#custom-modal #mobo-batch-help-btn {
+    width: 32px;
+    height: 32px;
+
+    margin: 0;
+    padding: 0;
+
+    justify-content: flex-end;
+    align-items: center;
+}
+
+/* =========================================
+   MOBO - 일괄 추가 추가 보정 2차
+========================================= */
+
+/* 요일 버튼 전체 통일 */
+#custom-modal .mobo-batch-day {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+
+    padding: 0;
+    border-radius: 999px;
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    white-space: nowrap;
+    overflow-wrap: normal;
+
+    border: 1px solid transparent;
+    background: var(--batch-bg);
+    color: var(--batch-text);
+
+    transition:
+        background-color 160ms ease,
+        border-color 160ms ease,
+        box-shadow 160ms ease,
+        color 160ms ease,
+        transform 160ms ease;
+}
+
+/* 작품이 들어간 요일은 무조건 알약형 */
+#custom-modal .mobo-batch-day.has-works {
+    width: auto;
+    min-width: 54px;
+    padding: 0 11px;
+    border-radius: 999px;
+}
+
+/* 10일, 격주도 높이/형태 통일 */
+#custom-modal #mobo-batch-special .mobo-batch-day {
+    width: auto;
+    min-width: 54px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0 11px;
+    border-radius: 999px;
+}
+
+/* 요일/특수 버튼 영역 간격 */
+#custom-modal #mobo-batch-days,
+#custom-modal #mobo-batch-special {
+    gap: 6px;
+}
+
+/* 현재 선택한 요일 표시를 더 분명하게 */
+#custom-modal .mobo-batch-day[aria-pressed="true"] {
+    border-color: var(--schedule-border);
+    background: rgba(214, 168, 181, 0.22);
+    color: #7a4c58;
+    font-weight: 700;
+    box-shadow: 0 0 0 1px rgba(214, 168, 181, 0.35);
+}
+
+/* 선택 + 작품 있음 상태는 더 또렷하게 */
+#custom-modal .mobo-batch-day.has-works[aria-pressed="true"] {
+    background: #f1d8df;
+    border-color: #d6a8b5;
+    color: #7a4c58;
+}
+
+/* 작품은 있는데 선택 안 된 경우도 통일감 있게 */
+#custom-modal .mobo-batch-day.has-works:not([aria-pressed="true"]) {
+    background: #f7ecef;
+    color: #9a6d79;
+}
+
+/* 패널 제목과 입력 영역 조금 더 컴팩트 */
+#custom-modal .mobo-batch-panel .batch-theme-text {
+    margin-bottom: 5px;
+}
+
+/* 입력창 자체도 조금 낮게 */
+#custom-modal #batch-add-section .tag-wrapper {
+    max-height: 72px;
+}
+
+/* 등록 목록 박스 최대 높이 축소 */
+#custom-modal #mobo-batch-summary-list {
+    max-height: 132px;
+}
+
+/* 목록 박스 내부 여백 약간 축소 */
+#custom-modal .mobo-batch-summary {
+    padding: 8px 9px;
+}
+
+/* 요일별 목록 줄 간격도 조금 더 타이트하게 */
+#custom-modal .mobo-batch-summary-row,
+#custom-modal .mobo-batch-summary-main {
+    min-height: 26px;
+}
+
+/* 자동 저장/비우기 줄도 살짝 정리 */
+#custom-modal .mobo-batch-draft-bar {
+    gap: 6px;
+    font-size: 12px;
+}
+
+/* =========================================
+   MOBO - 일괄 추가 추가 보정 3차
+========================================= */
+
+
+/* 요일 선택 영역 아래 구분선 */
+
+#custom-modal .mobo-batch-tools {
+    position: relative;
+    padding-bottom: 18px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid var(--batch-border);
+}
+
+
+/* 작품 입력 패널 */
+
+#custom-modal .mobo-batch-panel {
+    margin-top: 2px;
+    padding: 10px;
+    margin-bottom: 4px;
+}
+
+
+/* 요일 연재 작품 제목 */
+
+#custom-modal .mobo-batch-panel .batch-theme-text {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+
+    margin-bottom: 8px;
+}
+
+
+/* 작품 입력 영역 */
+
+#custom-modal #batch-add-section .tag-wrapper {
+    height: auto;
+    min-height: 0;
+    max-height: 104px;
+
+    gap: 8px;
+    padding: 0;
+
+    overflow-y: auto;
+}
+
+
+/* 작품 칩이 있는 경우 */
+
+#custom-modal #batch-add-section .tag-wrapper:has(.tag-chip) {
+    max-height: 104px;
+}
+
+
+/* 작품 칩 목록 */
+
+#custom-modal #batch-add-section .tag-list {
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+}
+
+
+/* 작품 제목 칩 */
+
+#custom-modal #batch-add-section .tag-chip {
+    min-height: 28px;
+    padding: 2px 7px;
+
+    font-size: 14px;
+    line-height: 20px;
+    border-radius: 5px;
+}
+
+
+/* 작품 제목 입력창 */
+
+#custom-modal #batch-add-section .tag-wrapper .tag-input {
+    flex: 0 0 28px;
+    height: 28px;
+    min-height: 28px;
+
+    padding: 0;
+    margin: 0;
+
+    font-size: 16px;
+    line-height: 28px;
+}
+
+
+/* 제목 입력 예시 */
+
+#custom-modal #batch-add-section .tag-input::placeholder {
+    font-size: 14px;
+    line-height: 28px;
+    color: var(--batch-muted);
+    opacity: 1;
+}
+
+
+/* 작품 목록 박스 */
+
+#custom-modal .mobo-batch-summary {
+    position: relative;
+
+    padding: 10px;
+    overflow: visible;
+
+    font-size: 14px;
+}
+
+
+/* 스크롤할 작품이 있는 경우 */
+
+#custom-modal .mobo-batch-summary.has-overflow {
+    padding-bottom: 8px;
+    margin-bottom: 0;
+}
+
+
+/* 작품 목록 스크롤 영역 */
+
+#custom-modal #mobo-batch-summary-list {
+    height: auto;
+    max-height: 120px;
+
+    padding: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+
+/* 요일별 작품 목록 */
+
+#custom-modal .mobo-batch-summary-row,
+#custom-modal .mobo-batch-summary-main {
+    min-height: 28px;
+
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+
+/* 요일 텍스트 */
+
+#custom-modal .mobo-batch-summary-main> :first-child {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+
+/* 작품 제목 */
+
+#custom-modal .mobo-batch-preview-title {
+    font-size: 14px;
+    font-weight: 400;
+}
+
+
+/* 목록 맨 아래로 이동 버튼 */
+
+#custom-modal .mobo-batch-scroll-btn {
+    position: absolute;
+
+    left: 50%;
+    bottom: -6px;
+
+    transform: translateX(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 26px;
+    height: 26px;
+
+    padding: 5px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--batch-border);
+    border-radius: 50%;
+
+    background: #fff;
+    color: #666;
+
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .12);
+
+    cursor: pointer;
+    z-index: 2;
+
+    transition:
+        background-color 160ms ease,
+        box-shadow 160ms ease,
+        transform 160ms ease;
+}
+
+
+/* 루시드 아이콘 크기 */
+
+#custom-modal .mobo-batch-scroll-btn svg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+
+    width: 15px;
+    height: 15px;
+
+    margin: 0;
+    padding: 0;
+
+    stroke-width: 2;
+
+    transform: translate(-50%, -50%);
+    transform-origin: center;
+
+    transition: transform 220ms ease;
+}
+
+/* 목록 끝에 도달하면 위쪽 화살표로 전환 */
+
+#custom-modal .mobo-batch-scroll-btn.is-at-bottom svg {
+    transform: translate(-50%, -50%) rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #custom-modal .mobo-batch-scroll-btn svg {
+        transition: none;
+    }
+}
+
+
+/* 버튼 터치 효과 */
+
+#custom-modal .mobo-batch-scroll-btn:active {
+    transform: translateX(-50%) scale(.92);
+}
+
+
+/* 버튼 숨김 */
+
+#custom-modal .mobo-batch-scroll-btn[hidden] {
+    display: none !important;
+}
+
+
+/* 다크모드 */
+
+body.dark-mode #custom-modal .mobo-batch-scroll-btn {
+    background: var(--batch-bg);
+    color: var(--batch-text);
+
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+}
+
+
+/* 기존 문자 화살표 및 그라데이션 제거 */
+
+#custom-modal .mobo-batch-summary::before,
+#custom-modal .mobo-batch-summary::after {
+    content: none;
+}
+
+
+/* 하단 기본 재화 안내 */
+
+#custom-modal .mobo-batch-help {
+    font-size: 12px;
+    line-height: 1.5;
+    min-height: 28px;
+}
+
+/* 펼친 상태에서는 작품명 미리보기와 개수 숨기기 */
+
+#custom-modal .mobo-batch-summary-row:has(.mobo-batch-expand-btn[aria-expanded="true"]) .mobo-batch-preview-title,
+
+#custom-modal .mobo-batch-summary-row:has(.mobo-batch-expand-btn[aria-expanded="true"]) .mobo-batch-more {
+    display: none;
+}
+
+/* 펼친 작품 목록을 요일 옆으로 이동 */
+
+#custom-modal .mobo-batch-expand.is-open {
+    margin-top: -28px;
+}
+
+/* 요일과 첫 번째 작품 제목 높이 맞추기 */
+
+#custom-modal .mobo-batch-expand-inner ul {
+    margin: 0;
+    padding-left: 32px;
+    padding-right: 36px;
+
+    line-height: 28px;
+}
+
+/* 드롭다운 화살표 클릭 영역 유지 */
+
+#custom-modal .mobo-batch-summary-row {
+    position: relative;
+    z-index: 1;
+}
 
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */
