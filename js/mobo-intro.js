@@ -64,9 +64,11 @@
             works: () => img('works-list.webp', 'mi-phone mi-back', '봄툰과 리디 작품 목록') + img('works-home.webp', 'mi-phone mi-front', '요일별 작품과 지갑 화면'),
             schedule: () => img('schedule.webp', 'mi-single', '작품 연재 일정과 휴재 설정'),
             settlement: () =>
+                '<div class="mi-settlement-stage">' +
                 img('settlement-phone.webp', 'mi-tilted', '모보 작품 목록') +
                 img('mobo-intro-logo.webp', 'mi-brand', '모보 로고') +
-                img('settlement-card.webp', 'mi-settlement', '선택한 작품 정산 화면')
+                img('settlement-card.webp', 'mi-settlement', '선택한 작품 정산 화면') +
+                '</div>'
         };
         function render() {
             const page = pages[index], last = index === pages.length - 1;

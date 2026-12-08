@@ -427,6 +427,563 @@ function moboBatchKey(platform) {
 }
 
 
+/* =========================================
+   MOBO - 요일별 일괄 추가 UI
+========================================= */
+
+let moboBatchSelectedDay = '월요일';
+
+const MOBO_BATCH_LABELS = [
+    '월', '화', '수', '목', '금',
+    '토', '일', '10일', '격주'
+];
+
+
+/* 요일 버튼 및 입력칸 생성 */
+
+function moboSetupBatchUI() {
+
+    const panels =
+        document.getElementById('mobo-batch-panels');
+
+    if (!panels || panels.children.length) return;
+
+    MOBO_BATCH_DAYS.forEach((day, i) => {
+
+        const button = document.createElement('button');
+
+        button.type = 'button';
+        button.className = 'mobo-batch-day';
+        button.dataset.day = day;
+        button.textContent = MOBO_BATCH_LABELS[i];
+
+        button.onclick = () =>
+            moboSelectBatchDay(day);
+
+        document.getElementById(
+            i < 7
+                ? 'mobo-batch-days'
+                : 'mobo-batch-special'
+        ).append(button);
+
+
+        const panel = document.createElement('div');
+
+        panel.className = 'mobo-batch-panel';
+        panel.dataset.day = day;
+
+        panel.innerHTML = `
+
+            <label class="batch-theme-text"
+                for="batch-input-${day}">
+
+                ${i < 7
+                ? day + ' 연재 작품'
+                : day + ' 작품'}
+
+            </label>
+
+            <div class="tag-wrapper">
+
+                <div id="tag-list-${day}"
+                    class="tag-list">
+                </div>
+
+                <textarea
+                    id="batch-input-${day}"
+                    class="tag-input"
+                    rows="2"
+                    placeholder="제목 입력 (엔터·쉼표·스페이스 2번)">
+                </textarea>
+
+            </div>
+
+        `;
+
+        panel.querySelector('textarea').value = '';
+
+        panels.append(panel);
+
+    });
+
+    moboSelectBatchDay(moboBatchSelectedDay);
+
+    moboRenderBatchSummary();
+
+}
+
+
+/* 선택한 요일의 입력창만 표시 */
+
+function moboSelectBatchDay(day) {
+
+    if (!MOBO_BATCH_DAYS.includes(day)) return;
+
+    moboBatchSelectedDay = day;
+
+    document.querySelectorAll(
+        '#batch-add-section .mobo-batch-day'
+    ).forEach(button => {
+
+        button.setAttribute(
+            'aria-pressed',
+            String(button.dataset.day === day)
+        );
+
+    });
+
+    document.querySelectorAll(
+        '#mobo-batch-panels .mobo-batch-panel'
+    ).forEach(panel => {
+
+        panel.hidden = panel.dataset.day !== day;
+
+    });
+
+    moboRefreshWorkLayout();
+
+}
+
+
+/* 등록 예정 작품 및 개수 갱신 */
+let moboBatchExpandedDay = null;
+
+function moboToggleBatchSummary(day) {
+
+    moboBatchExpandedDay =
+        moboBatchExpandedDay === day
+            ? null
+            : day;
+
+    document.querySelectorAll(
+        '#mobo-batch-summary-list .mobo-batch-summary-group'
+    ).forEach(group => {
+
+        const open =
+            group.dataset.day === moboBatchExpandedDay;
+
+        group.querySelector('.mobo-batch-expand-btn')
+            .setAttribute('aria-expanded', String(open));
+
+        const expand =
+            group.querySelector('.mobo-batch-expand');
+
+        expand.classList.toggle('is-open', open);
+
+        expand.setAttribute(
+            'aria-hidden',
+            String(!open)
+        );
+
+    });
+
+}
+
+
+/* 등록 예정 작품 - 가로폭에 따른 자동 요약 */
+
+let moboBatchFitObserver = null;
+
+function moboFitBatchSummary() {
+
+    const list = document.getElementById(
+        'mobo-batch-summary-list'
+    );
+
+    if (!list) return;
+
+
+    /* 화면 크기가 변경되면 다시 계산 */
+
+    if (
+        !moboBatchFitObserver &&
+        typeof ResizeObserver !== 'undefined'
+    ) {
+
+        let lastWidth = -1;
+
+        moboBatchFitObserver = new ResizeObserver(() => {
+
+            const width = list.clientWidth;
+
+            if (width === lastWidth) return;
+
+            lastWidth = width;
+
+            moboFitBatchSummary();
+
+        });
+
+        moboBatchFitObserver.observe(list);
+
+        document.fonts?.ready.then(() =>
+            moboFitBatchSummary()
+        );
+
+    }
+
+    if (!list.clientWidth) return;
+
+
+    list.querySelectorAll(
+        '.mobo-batch-summary-group'
+    ).forEach(group => {
+
+        const preview = group.querySelector(
+            '.mobo-batch-preview-title'
+        );
+
+        const more = group.querySelector(
+            '.mobo-batch-more'
+        );
+
+        const toggle = group.querySelector(
+            '.mobo-batch-expand-btn'
+        );
+
+        const expand = group.querySelector(
+            '.mobo-batch-expand'
+        );
+
+        const titles = Array.from(
+            expand.querySelectorAll('li'),
+            li => li.textContent
+        );
+
+        if (!titles.length) return;
+
+
+        /* 실제 가로폭에 들어가는지 확인 */
+
+        const fits = () =>
+            preview.clientWidth > 0 &&
+            preview.scrollWidth <= preview.clientWidth;
+
+
+        /* 우선 모든 작품 제목 표시 */
+
+        preview.textContent = titles.join(', ');
+
+        if (more) more.hidden = true;
+
+        toggle.hidden = true;
+
+
+        /* 모두 들어가면 요약하지 않음 */
+
+        if (fits()) {
+
+            if (
+                moboBatchExpandedDay === group.dataset.day
+            ) {
+                moboBatchExpandedDay = null;
+            }
+
+            toggle.setAttribute('aria-expanded', 'false');
+
+            expand.classList.remove('is-open');
+
+            expand.setAttribute('aria-hidden', 'true');
+
+            return;
+
+        }
+
+
+        /* 공간이 부족할 때만 화살표 표시 */
+
+        toggle.hidden = false;
+
+        if (!more || titles.length === 1) return;
+
+        more.hidden = false;
+
+        let visible = 1;
+
+
+        /* 표시 가능한 작품 개수 계산 */
+
+        for (let n = 1; n < titles.length; n++) {
+
+            preview.textContent =
+                titles.slice(0, n).join(', ');
+
+            more.textContent =
+                `외 ${titles.length - n}개`;
+
+            if (!fits()) break;
+
+            visible = n;
+
+        }
+
+
+        /* 최종 요약 표시 */
+
+        preview.textContent =
+            titles.slice(0, visible).join(', ');
+
+        more.textContent =
+            `외 ${titles.length - visible}개`;
+
+    });
+
+}
+
+
+function moboRenderBatchSummary() {
+
+    const list = document.getElementById(
+        'mobo-batch-summary-list'
+    );
+
+    if (
+        !list ||
+        !document.getElementById('batch-input-월요일')
+    ) return;
+
+    const fields = moboReadBatchFields();
+
+    const fragment =
+        document.createDocumentFragment();
+
+    let total = 0;
+
+    MOBO_BATCH_DAYS.forEach((day, i) => {
+
+        const { tags, input } = fields[day];
+
+        const titles = [...tags];
+
+        // 엔터를 누르지 않은 작품 제목도 포함
+
+        if (input.trim()) {
+            titles.push(input.trim());
+        }
+
+        total += titles.length;
+
+        const button = document.querySelector(
+            `#batch-add-section .mobo-batch-day[data-day="${day}"]`
+        );
+
+        if (button) {
+
+            button.textContent =
+                MOBO_BATCH_LABELS[i] +
+                (titles.length ? ` ${titles.length}` : '');
+
+            button.classList.toggle(
+                'has-works',
+                titles.length > 0
+            );
+
+            button.setAttribute(
+                'aria-label',
+                `${day}, ${titles.length}개 작품`
+            );
+
+        }
+
+        if (!titles.length) return;
+
+
+
+        const group = document.createElement('div');
+
+        group.className = 'mobo-batch-summary-group';
+        group.dataset.day = day;
+
+        const row = document.createElement('div');
+        row.className = 'mobo-batch-summary-row';
+
+
+        /* 요일 및 대표 작품 제목 */
+
+        const main = document.createElement('button');
+
+        main.type = 'button';
+        main.className = 'mobo-batch-summary-main';
+
+        const label = document.createElement('strong');
+        label.textContent = MOBO_BATCH_LABELS[i];
+
+        const text = document.createElement('span');
+
+        text.className = 'mobo-batch-preview-title';
+        text.textContent = titles[0];
+
+        main.append(label, text);
+
+
+        /* 나머지 작품 개수 표시 */
+
+        if (titles.length > 1) {
+
+            const more = document.createElement('span');
+
+            more.className = 'mobo-batch-more';
+            more.textContent = `외 ${titles.length - 1}개`;
+
+            main.append(more);
+
+        }
+
+        main.onclick = () => moboSelectBatchDay(day);
+
+
+        /* 드롭다운 화살표 */
+
+        const toggle = document.createElement('button');
+
+        toggle.type = 'button';
+        toggle.className = 'mobo-batch-expand-btn';
+
+        toggle.setAttribute(
+            'aria-label',
+            `${day} 전체 작품`
+        );
+
+        toggle.setAttribute(
+            'aria-expanded',
+            String(moboBatchExpandedDay === day)
+        );
+
+        toggle.innerHTML = `
+    <svg xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true">
+
+        <path d="m6 9 6 6 6-6"/>
+
+    </svg>
+`;
+
+        toggle.onclick = () =>
+            moboToggleBatchSummary(day);
+
+
+        /* 펼쳐지는 전체 작품 목록 */
+
+        const expand = document.createElement('div');
+
+        expand.className = 'mobo-batch-expand';
+        expand.id = `mobo-batch-expand-${i}`;
+
+        toggle.setAttribute('aria-controls', expand.id);
+
+        expand.classList.toggle(
+            'is-open',
+            moboBatchExpandedDay === day
+        );
+
+        expand.setAttribute(
+            'aria-hidden',
+            String(moboBatchExpandedDay !== day)
+        );
+
+        const inner = document.createElement('div');
+
+        inner.className = 'mobo-batch-expand-inner';
+
+        const ul = document.createElement('ul');
+
+        titles.forEach(title => {
+
+            const li = document.createElement('li');
+
+            li.textContent = title;
+
+            ul.append(li);
+
+        });
+
+        inner.append(ul);
+        expand.append(inner);
+
+        row.append(main, toggle);
+        group.append(row, expand);
+
+        fragment.append(group);
+
+
+    });
+
+
+    /* 빈 목록 안내 */
+
+    if (!total) {
+
+        const empty = document.createElement('p');
+
+        empty.className = 'mobo-batch-empty';
+
+        empty.textContent =
+            '아직 등록할 작품이 없어요.';
+
+        fragment.append(empty);
+
+    }
+
+    list.replaceChildren(fragment);
+    moboFitBatchSummary();
+
+    document.getElementById(
+        'mobo-batch-count'
+    ).textContent = total;
+
+
+    /* 플랫폼별 기본 재화 안내 */
+
+    const defaults = {
+        lezhin: '3C',
+        bomtoon: '3C',
+        ridi: '600캐시',
+        mrblue: '500머니'
+    };
+
+    document.getElementById(
+        'mobo-batch-default'
+    ).textContent =
+        `기본 ${defaults[currentPlatform] || '3C'} · 1화로 자동 설정 (추후 수정 가능)`;
+
+
+    /* 저장 버튼 실시간 갱신 */
+
+    const save = document.querySelector(
+        '#custom-modal .mobo-work-footer .save-btn'
+    );
+
+    const batch = document.getElementById(
+        'batch-add-section'
+    ).style.display !== 'none';
+
+    if (batch) {
+
+        save.textContent = `${total}개 작품 저장하기`;
+
+        save.disabled = total === 0;
+
+        save.dataset.batchButton = '1';
+
+    } else if (save.dataset.batchButton === '1') {
+
+        save.textContent = '저장하기';
+
+        save.disabled = false;
+
+        delete save.dataset.batchButton;
+
+    }
+
+}
+
+
 /* 현재 작성 중인 내용 읽기 */
 
 function moboReadBatchFields() {
@@ -462,7 +1019,24 @@ function moboBatchNotice(message) {
         'mobo-batch-draft-status'
     );
 
-    if (el) el.textContent = message;
+    if (el) {
+
+        el.textContent = ({
+
+            '작성 중인 내용은 자동 저장돼요.':
+                '자동 저장',
+
+            '작성 중인 내용이 자동 저장됐어요.':
+                '자동 저장됨',
+
+            '이전에 작성하던 내용을 불러왔어요.':
+                '자동 저장됨'
+
+        })[message] || message;
+
+    }
+
+    moboRenderBatchSummary();
 
 }
 
@@ -789,7 +1363,10 @@ document.addEventListener('compositionend', event => {
 
 // 🪄 엔터, 쉼표, 더블스페이스, 백스페이스 감지 센서 설치!
 document.addEventListener("DOMContentLoaded", () => {
-    const dayList = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일', '10일 연재', '격주 연재'];
+
+    moboSetupBatchUI();
+
+    const dayList = MOBO_BATCH_DAYS;
     dayList.forEach(day => {
         const input = document.getElementById(`batch-input-${day}`);
         const tagList = document.getElementById(`tag-list-${day}`);
@@ -1064,6 +1641,8 @@ function setAddMode(mode, animate = false) {
 
         if (scroll) scroll.scrollTop = 0;
     }
+
+    moboRenderBatchSummary();
 
     moboRefreshWorkLayout();
 
@@ -1654,14 +2233,26 @@ function checkCoinExpiration() {
 }
 
 
+let moboNavCloseTimer = null;
+
 function openNav() {
     checkStorage();
-    document.getElementById("side-nav").style.display = "flex";
 
-    // 햄버거 버튼 뒤로 숨기기 (글라스모피즘 겹침 방지)
+    const nav = document.getElementById('side-nav');
+
+    // 닫기 애니메이션 중 다시 열었을 때 초기화
+    clearTimeout(moboNavCloseTimer);
+    moboNavCloseTimer = null;
+
+    nav.classList.remove('is-closing');
+    nav.style.display = 'flex';
+
+    // 햄버거 버튼 뒤로 숨기기
     const topBar = document.querySelector('.top-util-bar');
+
     if (topBar) topBar.style.opacity = '0';
 
+    // 기존 미니 가이드 유지
     if (
         localStorage.getItem('moboTourSkippedV1') === '1' ||
         localStorage.getItem('moboTourLaterV1') === '1'
@@ -1671,11 +2262,49 @@ function openNav() {
 }
 
 function closeNav() {
-    document.getElementById("side-nav").style.display = "none";
 
-    // 햄버거 버튼 다시 나타나게 하기
+    const nav = document.getElementById('side-nav');
     const topBar = document.querySelector('.top-util-bar');
-    if (topBar) topBar.style.opacity = '1';
+
+    if (!nav) return;
+
+    // 이미 닫혀 있거나 닫는 중이면 중복 실행 방지
+    if (
+        getComputedStyle(nav).display === 'none' ||
+        nav.classList.contains('is-closing')
+    ) {
+        return;
+    }
+
+    function finishClose() {
+
+        nav.style.display = 'none';
+        nav.classList.remove('is-closing');
+
+        moboNavCloseTimer = null;
+
+        // 햄버거 버튼 다시 나타나게 하기
+        if (topBar) topBar.style.opacity = '1';
+    }
+
+    // 시스템 모션 최소화 설정 대응
+    if (
+        window.matchMedia(
+            '(prefers-reduced-motion: reduce)'
+        ).matches
+    ) {
+        finishClose();
+        return;
+    }
+
+    // 닫기 애니메이션 시작
+    nav.classList.add('is-closing');
+
+    // 애니메이션이 끝난 후 메뉴 숨기기
+    moboNavCloseTimer = setTimeout(
+        finishClose,
+        320
+    );
 }
 
 function handleMenuAction(type, value) {
@@ -10952,7 +11581,14 @@ function openAddModal(platform) {
     setAddMode('single');
     // 해당 플랫폼의 일괄 추가 임시저장 불러오기
 
+    moboBatchExpandedDay = null;
     moboRestoreBatchDraft(platform);
+
+    moboSelectBatchDay(
+        MOBO_BATCH_DAYS.includes(viewDay)
+            ? viewDay
+            : '월요일'
+    );
 
     if (document.getElementById('break-return-date')) document.getElementById('break-return-date').value = '';
 
@@ -11297,21 +11933,46 @@ document.addEventListener('change', event => {
 });
 
 // 구매 화수 차감 도움말 닫기
+
+// 작품 추가 도움말 닫기
+
 function moboCloseDeductHelp() {
-    const bubble =
-        document.getElementById('mobo-deduct-help-bubble');
 
-    const button =
-        document.getElementById('mobo-deduct-help-btn');
+    ['deduct', 'batch'].forEach(kind => {
 
-    moboHideMiniNotice(bubble);
+        const bubble = document.getElementById(
+            `mobo-${kind}-help-bubble`
+        );
 
-    button?.setAttribute('aria-expanded', 'false');
+        const button = document.getElementById(
+            `mobo-${kind}-help-btn`
+        );
+
+        moboHideMiniNotice(bubble);
+
+        button?.setAttribute(
+            'aria-expanded',
+            'false'
+        );
+
+    });
+
 }
 
 
-// 구매 화수 차감 도움말 열기
-function moboToggleDeductHelp() {
+// 구매 화수 차감 및 일괄 추가 도움말
+
+function moboToggleDeductHelp(kind = 'deduct') {
+
+    const isBatch = kind === 'batch';
+
+    const buttonId = isBatch
+        ? 'mobo-batch-help-btn'
+        : 'mobo-deduct-help-btn';
+
+    const bubbleId = isBatch
+        ? 'mobo-batch-help-bubble'
+        : 'mobo-deduct-help-bubble';
 
     const modal =
         document.getElementById('custom-modal');
@@ -11320,12 +11981,12 @@ function moboToggleDeductHelp() {
         modal?.querySelector('.modal-content');
 
     const button =
-        document.getElementById('mobo-deduct-help-btn');
+        document.getElementById(buttonId);
 
     if (!modal || !panel || !button) return;
 
     let bubble =
-        document.getElementById('mobo-deduct-help-bubble');
+        document.getElementById(bubbleId);
 
     if (
         bubble &&
@@ -11336,27 +11997,44 @@ function moboToggleDeductHelp() {
         return;
     }
 
+    moboCloseDeductHelp();
     moboCloseReturnHelp();
 
-    // 처음 열 때만 말풍선 생성
     if (!bubble) {
 
         bubble = document.createElement('div');
-        bubble.id = 'mobo-deduct-help-bubble';
+
+        bubble.id = bubbleId;
+
         bubble.setAttribute('role', 'note');
 
-        bubble.innerHTML = `
-            <strong>언제 체크하나요?</strong>
+        bubble.innerHTML = isBatch
+            ? `
+                <strong>일괄 추가 기본 설정</strong>
 
-            <p>
-                저장할 때 추가로 구매한 화수만큼 재화를 차감해요.
-            </p>
+                <p>
+                    기본 재화와 감상 진도는
+                    작품 등록 후 수정할 수 있어요.
+                </p>
 
-            <p class="deduct-help-example">
-                단순 진도 수정 시에는
-                체크하지 않아도 돼요.
-            </p>
-        `;
+                <p class="deduct-help-example">
+                    10일·격주 연재의 실제 날짜도
+                    작품 수정에서 설정해 주세요.
+                </p>
+            `
+            : `
+                <strong>언제 체크하나요?</strong>
+
+                <p>
+                    저장할 때 추가로 구매한
+                    화수만큼 재화를 차감해요.
+                </p>
+
+                <p class="deduct-help-example">
+                    단순 진도 수정 시에는
+                    체크하지 않아도 돼요.
+                </p>
+            `;
 
         bubble.hidden = true;
 
@@ -11366,7 +12044,10 @@ function moboToggleDeductHelp() {
             'aria-controls',
             bubble.id
         );
+
     }
+
+
 
     // 모달 및 화면의 실제 위치 확인
     const panelRect = panel.getBoundingClientRect();
@@ -11494,7 +12175,7 @@ function moboToggleDeductHelp() {
 // 다른 곳을 누르면 도움말 닫기
 document.addEventListener('pointerdown', event => {
     if (!event.target.closest(
-        '#mobo-deduct-help-btn, #mobo-deduct-help-bubble'
+        '#mobo-deduct-help-btn, #mobo-deduct-help-bubble, #mobo-batch-help-btn, #mobo-batch-help-bubble'
     )) {
         moboCloseDeductHelp();
     }
@@ -18367,6 +19048,203 @@ if (document.readyState === 'loading') {
     moboConnectExtraModals();
 }
 
+/* =========================================
+   MOBO - 일괄 추가 목록 하단 이동 버튼
+========================================= */
+
+(function initMoboBatchScrollButton() {
+
+    function init() {
+
+        const modal = document.getElementById('custom-modal');
+
+        if (!modal) return;
+
+        let list = null;
+        let summary = null;
+        let button = null;
+        let frameId = 0;
+
+        function updateButton() {
+
+            if (!list || !summary || !button) return;
+
+            const visible = list.clientHeight > 0;
+
+            const hasOverflow = visible &&
+                list.scrollHeight > list.clientHeight + 2;
+
+            const isAtBottom =
+                list.scrollHeight -
+                list.scrollTop -
+                list.clientHeight <= 2;
+
+            summary.classList.toggle(
+                'has-overflow',
+                hasOverflow
+            );
+
+            button.hidden = !hasOverflow;
+
+            button.classList.toggle(
+                'is-at-bottom',
+                isAtBottom
+            );
+
+            button.setAttribute(
+                'aria-label',
+                isAtBottom
+                    ? '작품 목록 맨 위로 이동'
+                    : '작품 목록 맨 아래로 이동'
+            );
+        }
+
+
+        function scheduleUpdate() {
+
+            cancelAnimationFrame(frameId);
+
+            frameId = requestAnimationFrame(updateButton);
+        }
+
+
+        const resizeObserver = new ResizeObserver(
+            scheduleUpdate
+        );
+
+
+        function mountButton() {
+
+            const nextList = modal.querySelector(
+                '#mobo-batch-summary-list'
+            );
+
+            if (nextList === list && button?.isConnected) {
+                scheduleUpdate();
+                return;
+            }
+
+            if (list) {
+                list.removeEventListener(
+                    'scroll',
+                    scheduleUpdate
+                );
+            }
+
+            resizeObserver.disconnect();
+
+            if (button) button.remove();
+
+            list = nextList;
+
+            if (!list) return;
+
+            summary = list.closest('.mobo-batch-summary');
+
+            if (!summary) return;
+
+
+            // 하단 이동 버튼 생성
+
+            button = document.createElement('button');
+
+            button.type = 'button';
+            button.className = 'mobo-batch-scroll-btn';
+            button.hidden = true;
+
+            button.setAttribute(
+                'aria-label',
+                '작품 목록 맨 아래로 이동'
+            );
+
+            button.innerHTML = `
+                <i data-lucide="chevron-down"
+                   aria-hidden="true"></i>
+            `;
+
+            summary.appendChild(button);
+
+
+            // 루시드 아이콘 적용
+
+            window.lucide?.createIcons();
+
+
+            // 버튼 클릭 시 맨 아래로 이동
+
+            button.addEventListener('click', () => {
+
+                const reducedMotion = window.matchMedia(
+                    '(prefers-reduced-motion: reduce)'
+                ).matches;
+
+                list.scrollTo({
+                    top: button.classList.contains('is-at-bottom')
+                        ? 0
+                        : list.scrollHeight,
+
+                    behavior: reducedMotion
+                        ? 'auto'
+                        : 'smooth'
+                });
+            });
+
+
+            // 직접 스크롤할 때도 버튼 상태 갱신
+
+            list.addEventListener(
+                'scroll',
+                scheduleUpdate,
+                { passive: true }
+            );
+
+
+            // 목록 크기 변경 감지
+
+            resizeObserver.observe(list);
+
+            scheduleUpdate();
+        }
+
+
+        // 작품 추가 및 삭제, 목록 재생성 감지
+
+        const observer = new MutationObserver(
+            mountButton
+        );
+
+        observer.observe(modal, {
+            childList: true,
+            subtree: true
+        });
+
+
+        // 작품 목록 펼치기 애니메이션 대응
+
+        modal.addEventListener(
+            'transitionend',
+            scheduleUpdate
+        );
+
+
+        mountButton();
+    }
+
+
+    if (document.readyState === 'loading') {
+
+        document.addEventListener(
+            'DOMContentLoaded',
+            init,
+            { once: true }
+        );
+
+    } else {
+
+        init();
+    }
+
+})();
 
 /* =========================================================================
    🚚 [최종형] 유저 안심 실시간 현황 바 + 6초 안전 딜레이 통합 이사 시스템
