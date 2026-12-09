@@ -14010,11 +14010,6 @@ document.getElementById('image-input').addEventListener('change', function (e) {
 
                 tempImg = canvas.toDataURL('image/jpeg', 0.82);
 
-                alert(
-                    `원본 이미지: ${img.naturalWidth} × ${img.naturalHeight}px\n` +
-                    `압축 후 이미지: ${canvas.width} × ${canvas.height}px\n` +
-                    `압축 후 용량: ${Math.round(tempImg.length * 0.75 / 1024)}KB (약)`
-                );
 
                 document.getElementById('image-status-text').textContent = "사진 선택 완료!";
                 document.getElementById('image-status-text').style.color = "";
@@ -14032,7 +14027,7 @@ document.getElementById('image-input').addEventListener('change', function (e) {
         // 3. 브라우저가 못 그리는 이상한 형식일 때의 방어 로직 (먹통 방지!)
         img.onerror = function () {
             alert("지원하지 않는 사진 형식입니다. 캡처본(스크린샷)을 이용해 주세요!");
-            document.getElementById('image-status-text').textContent = "📷 지원하지 않는 사진입니다.";
+            document.getElementById('image-status-text').textContent = "지원하지 않는 사진입니다.";
             document.getElementById('image-status-text').style.color = "#e60012";
             document.getElementById('image-input').value = "";
         };
@@ -19840,10 +19835,7 @@ if (document.readyState === 'loading') {
                     const imageWidth = cover.img.naturalWidth;
                     const imageHeight = cover.img.naturalHeight;
 
-                    alert(
-                        `이미지 해상도: ${imageWidth} × ${imageHeight}px\n` +
-                        `화면 픽셀 밀도: ${window.devicePixelRatio}`
-                    );
+                    
 
                     if (imageWidth <= 320 || imageHeight <= 480) {
 
