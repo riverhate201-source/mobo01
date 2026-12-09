@@ -19829,6 +19829,20 @@ if (document.readyState === 'loading') {
 
                 if (loaded) {
 
+                    // 저해상도 표지의 과도한 확대 방지
+
+                    const imageWidth = cover.img.naturalWidth;
+                    const imageHeight = cover.img.naturalHeight;
+
+                    if (imageWidth <= 320 || imageHeight <= 480) {
+
+                        dialog.style.setProperty(
+                            '--preview-max-width',
+                            '280px'
+                        );
+
+                    }
+
                     const panel = dialog.querySelector(
                         '.mobo-preview-panel'
                     );

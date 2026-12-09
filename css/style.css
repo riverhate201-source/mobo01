@@ -12317,11 +12317,9 @@ body.dark-mode .mobo-work-title-tooltip {
     position: fixed;
     inset: 0;
 
-    width: min(320px,
+    width: min(var(--preview-max-width, 320px),
             calc(100% - 48px),
             calc((100dvh - 48px) * 0.6667));
-    max-height: calc(100dvh - 32px);
-
     margin: auto;
     padding: 0;
 
