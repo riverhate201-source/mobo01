@@ -9,8 +9,8 @@ const {moboRunProductionDispatch} =
     require('./mobo-auto-production-dispatch.cjs');
 
 const PROJECT = 'mobo-web-2026';
-const SITE_NAME = 'mobo-demo';
-const SITE_ORIGIN = 'https://mobo-demo.netlify.app';
+const SITE_NAME = 'mobo-push-live';
+const SITE_ORIGIN = 'https://mobo-push-live.netlify.app';
 // Planned dedicated production reader; must be provisioned separately.
 const READER = 'mobo-production-reader@mobo-web-2026.iam.gserviceaccount.com';
 const SITE_ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
