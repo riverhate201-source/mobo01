@@ -69,13 +69,23 @@ function previewLimit(env) {
 function aggregate(stats) {
     // Explicit aggregate fields only. No UID, token, titles or error messages.
     const keys = ['scanned','eligible','skipped','ambiguousTokenUsers',
-        'notApproved','candidates','errors'];
+        'notApproved','candidates','errors','plannedGroups','maxGroupSubscribers','maxGroupCandidates'];
     const result = {};
     for (const key of keys) {
         if (!Number.isSafeInteger(stats?.[key]) || stats[key] < 0) {
             throw new Error('Invalid preview summary');
         }
         result[key] = stats[key];
+    }
+    if (result.eligible + result.skipped !== result.scanned ||
+        result.ambiguousTokenUsers > result.eligible ||
+        result.maxGroupSubscribers > 100 || result.maxGroupCandidates > 200 ||
+        result.maxGroupCandidates < result.maxGroupSubscribers ||
+        result.candidates > result.plannedGroups * result.maxGroupCandidates ||
+        (result.candidates === 0) !== (result.plannedGroups === 0) ||
+        (result.plannedGroups === 0) !== (result.maxGroupSubscribers === 0) ||
+        (result.plannedGroups === 0) !== (result.maxGroupCandidates === 0)) {
+        throw new Error('Invalid preview group summary');
     }
     return result;
 }
@@ -169,6 +179,7 @@ async function runSelfTest() {
                 assert.equal(args.send,undefined);
                 return {scanned:3,eligible:2,skipped:1,
                     ambiguousTokenUsers:0,notApproved:0,candidates:2,errors:0,
+                    plannedGroups:1,maxGroupSubscribers:2,maxGroupCandidates:2,
                     privateData:'must not appear'};
             }
         };
@@ -210,6 +221,9 @@ async function runSelfTest() {
         const result=await moboHandleProductionScheduled(input);
         assert.equal(result.status,'PRODUCTION_PREVIEW_COMPLETED');
         assert.equal(result.candidates,2);
+        assert.equal(result.plannedGroups,1);
+        assert.equal(result.maxGroupSubscribers,2);
+        assert.equal(result.maxGroupCandidates,2);
         assert.equal(result.privateData,undefined);
         assert.equal(opens,count+1);
     }
