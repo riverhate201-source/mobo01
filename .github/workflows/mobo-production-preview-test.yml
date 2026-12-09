@@ -42,3 +42,4 @@ jobs:
           node scripts/mobo-production-scale-model-test.cjs
           node scripts/mobo-production-recovery-review.cjs
           node scripts/mobo-production-capacity-review.cjs
+          node scripts/mobo-production-queue-state-review.cjs
