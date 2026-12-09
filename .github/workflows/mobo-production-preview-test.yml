@@ -1,7 +1,7 @@
 name: MoBo Production Preview Offline
 on:
   push:
-    branches: [production-preview-prep, production-consent-review]
+    branches: [production-preview-prep, production-consent-review, production-scale-offline-review]
   pull_request:
     branches: [main]
     paths:
@@ -39,3 +39,4 @@ jobs:
           node scripts/mobo-auto-production-candidates.cjs
           node scripts/mobo-auto-production-dispatch.cjs
           node scripts/mobo-auto-production-runtime.cjs
+          node scripts/mobo-production-scale-model-test.cjs
