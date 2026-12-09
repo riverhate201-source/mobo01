@@ -7840,6 +7840,73 @@ function isWorkOnBreakForViewedDay(work, dayStr) {
 // 새로 저장한 작품 표지 임시 캐시
 const moboCoverPreviewCache = new Map();
 
+/* =========================================
+   MOBO - 작품 표지 세션 이미지 캐시
+========================================= */
+
+const moboSessionCoverCache = new Map();
+
+const MOBO_SESSION_COVER_LIMIT = 40;
+
+
+/* 화면에 표시된 이미지 메모리에 유지 */
+
+function moboKeepCoverWarm(url) {
+
+    if (!url || typeof url !== 'string') return;
+
+    if (moboSessionCoverCache.has(url)) {
+
+        const image = moboSessionCoverCache.get(url);
+
+        // 최근 사용한 이미지를 마지막으로 이동
+
+        moboSessionCoverCache.delete(url);
+        moboSessionCoverCache.set(url, image);
+
+        return;
+    }
+
+    const image = new Image();
+
+    moboSessionCoverCache.set(url, image);
+
+    image.onerror = () => {
+
+        if (moboSessionCoverCache.get(url) === image) {
+            moboSessionCoverCache.delete(url);
+        }
+    };
+
+    image.src = url;
+
+
+    // 메모리 과다 사용 방지
+
+    while (
+        moboSessionCoverCache.size >
+        MOBO_SESSION_COVER_LIMIT
+    ) {
+
+        const oldest =
+            moboSessionCoverCache.keys().next().value;
+
+        moboSessionCoverCache.delete(oldest);
+    }
+}
+
+
+/* 이미 불러온 표지인지 확인 */
+
+function moboHasWarmCover(url) {
+
+    const image = moboSessionCoverCache.get(url);
+
+    return !!image &&
+        image.complete &&
+        image.naturalWidth > 0;
+}
+
 // 새로고침 후에도 유지되는 이미지 전용 캐시
 const moboCoverCacheReady = new Promise(resolve => {
 
@@ -8887,6 +8954,27 @@ function renderList(platform) {
                 loadedBackground;
 
             thumbnail.classList.remove('lazy-bg');
+
+        } else if (
+            thumbnail &&
+            moboHasWarmCover(work.img)
+        ) {
+
+            thumbnail.style.backgroundImage =
+                `url('${work.img}')`;
+
+            thumbnail.classList.remove('lazy-bg');
+        }
+
+
+        /* 이미 표시된 표지는 세션 캐시에 유지 */
+
+        if (
+            thumbnail &&
+            work.img &&
+            !thumbnail.classList.contains('lazy-bg')
+        ) {
+            moboKeepCoverWarm(work.img);
         }
 
         listEl.appendChild(card);
@@ -13886,12 +13974,41 @@ document.getElementById('image-input').addEventListener('change', function (e) {
         img.onload = function () {
             try {
                 const canvas = document.createElement('canvas');
-                let w = img.width, h = img.height;
-                if (w > 300) { h *= 300 / w; w = 300; }
-                canvas.width = w; canvas.height = h;
-                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
 
-                tempImg = canvas.toDataURL('image/jpeg', 0.7);
+                const MAX_WIDTH = 640;
+                const MAX_HEIGHT = 960;
+
+                // 원본 비율 유지 및 불필요한 확대 방지
+
+                const ratio = Math.min(
+                    1,
+                    MAX_WIDTH / img.width,
+                    MAX_HEIGHT / img.height
+                );
+
+                const w = Math.max(1, Math.round(img.width * ratio));
+                const h = Math.max(1, Math.round(img.height * ratio));
+
+                canvas.width = w;
+                canvas.height = h;
+
+                const ctx = canvas.getContext('2d');
+
+                // 투명 이미지의 배경 처리
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+
+                // 이미지 축소 시 품질 개선
+
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                ctx.drawImage(img, 0, 0, w, h);
+
+                // 화질과 용량의 균형 유지
+
+                tempImg = canvas.toDataURL('image/jpeg', 0.82);
 
                 document.getElementById('image-status-text').textContent = "사진 선택 완료!";
                 document.getElementById('image-status-text').style.color = "";
@@ -19798,6 +19915,10 @@ if (document.readyState === 'loading') {
 
             cancelPress();
 
+            // 길게 누르면서 발생한 텍스트 선택 해제
+
+            window.getSelection()?.removeAllRanges();
+
             if (openPreview(targetCard, preparedCover)) {
 
                 // 길게 누른 뒤 손을 떼면서
@@ -20040,36 +20161,85 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // 🚀 화면에 나타나는 순간 사진을 불러오는 레이지 로딩 감시자!
 function applyLazyLoading() {
-    const lazyBgs = document.querySelectorAll('.lazy-bg');
+
+    const lazyBgs =
+        document.querySelectorAll('.lazy-bg');
+
+
+    function loadCover(element) {
+
+        const url = element.dataset.bg;
+
+        if (url) {
+
+            const preview =
+                moboCoverPreviewCache.get(url);
+
+            element.style.backgroundImage = preview
+                ? `url('${url}'), url('${preview}')`
+                : `url('${url}')`;
+
+            moboKeepCoverWarm(url);
+        }
+
+        element.classList.remove('lazy-bg');
+    }
+
 
     if ('IntersectionObserver' in window) {
-        let lazyBgObserver = new IntersectionObserver(function (entries, observer) {
-            entries.forEach(function (entry) {
-                // 🌟 유저가 스크롤을 내려서 카드가 화면에 보이기 시작하면!
-                if (entry.isIntersecting) {
-                    let lazyBg = entry.target;
-                    if (lazyBg.dataset.bg) {
-                        // 숨겨놨던 주소를 꺼내서 진짜 배경 이미지로 넣어줍니다.
-                        const url = lazyBg.dataset.bg;
-                        const preview = moboCoverPreviewCache.get(url);
 
-                        lazyBg.style.backgroundImage = preview
-                            ? `url('${url}'), url('${preview}')`
-                            : `url('${url}')`;
+        const lazyBgObserver =
+            new IntersectionObserver(entries => {
+
+                entries.forEach(entry => {
+
+                    if (
+                        !entry.target.isConnected
+                    ) {
+
+                        lazyBgObserver.unobserve(
+                            entry.target
+                        );
+
+                        return;
                     }
-                    lazyBg.classList.remove('lazy-bg');
-                    lazyBgObserver.unobserve(lazyBg); // 일 다 했으니 감시 종료
-                }
+
+                    if (entry.isIntersecting) {
+
+                        loadCover(entry.target);
+
+                        lazyBgObserver.unobserve(
+                            entry.target
+                        );
+                    }
+
+                });
+
+            }, {
+
+                rootMargin: '120px',
+
+                threshold: 0
+
             });
+
+
+        lazyBgs.forEach(element => {
+
+            if (moboHasWarmCover(element.dataset.bg)) {
+
+                loadCover(element);
+
+            } else {
+
+                lazyBgObserver.observe(element);
+
+            }
         });
 
-        lazyBgs.forEach(function (lazyBg) {
-            lazyBgObserver.observe(lazyBg); // 감시 시작!
-        });
     } else {
-        // 혹시 아주 옛날 폰을 쓰는 유저를 위한 방어막
-        lazyBgs.forEach(function (lazyBg) {
-            if (lazyBg.dataset.bg) lazyBg.style.backgroundImage = `url('${lazyBg.dataset.bg}')`;
-        });
+
+        lazyBgs.forEach(loadCover);
+
     }
 }

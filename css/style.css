@@ -12564,19 +12564,24 @@ body.dark-mode .mobo-work-title-tooltip {
     }
 }
 
-
-/* 모바일 기본 길게 누르기 메뉴 방지 */
+/* 모바일 작품 카드 텍스트 선택 방지 */
 
 @media (any-pointer: coarse) {
 
-    #main-content-area .webtoon-card-link .card-thumbnail,
-    #main-content-area .webtoon-card-link .title {
+    #main-content-area .webtoon-card-link,
+    #main-content-area .webtoon-card-link *,
+    #mobo-work-preview,
+    #mobo-work-preview * {
+
         -webkit-touch-callout: none;
+
         -webkit-user-select: none;
+        -moz-user-select: none;
         user-select: none;
+
+        -webkit-tap-highlight-color: transparent;
     }
 }
-
 
 /* 시스템 모션 최소화 대응 */
 
