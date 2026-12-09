@@ -99,6 +99,45 @@ async function createOrReadRun(db,{date,slot,groups}={}){
         return {created:true,groupCount:refs.length,planned};
     });
 }
+// Read a previously committed immutable run, rather than regenerating its
+// membership from changed subscriber preferences. This is not send authority.
+async function readExistingRun(db,{date,slot}={}){
+    makeGroup({date,slot,index:0,planned:1});
+    return db.runTransaction(async tx=>{
+        const snap=await tx.get(db.collection(RUNS).doc(date+'_'+slot));
+        if(!snap.exists)return null;
+        const row=snap.data();
+        if(row?.version!==1||row.date!==date||row.slot!==slot||
+            !Number.isSafeInteger(row.groupCount)||row.groupCount<0||row.groupCount>10||
+            !Number.isSafeInteger(row.planned)||row.planned<0||row.planned>2000)
+            throw Error('Invalid stored run');
+        const refs=Array.from({length:row.groupCount},(_,i)=>
+            db.collection(GROUPS).doc(date+'_'+slot+'_'+String(i).padStart(3,'0')));
+        const docs=refs.length?await tx.getAll(...refs):[];
+        if(!Array.isArray(docs)||docs.length!==refs.length)throw Error('Incomplete stored run');
+        const byId=new Map(docs.map(d=>[d.id,d]));
+        if(byId.size!==refs.length)throw Error('Duplicate stored group');
+        const fingerprints=[],seenUids=new Set();
+        let planned=0;
+        for(let i=0;i<refs.length;i++){
+            const d=byId.get(refs[i].id);
+            if(!d?.exists)throw Error('Incomplete stored run');
+            const stored=d.data();
+            const m=manifest({date,slot,index:i,tasks:stored?.tasks});
+            validateStored(stored,m);
+            fingerprints.push(m.fingerprint);
+            planned+=m.tasks.length;
+            for(const uid of new Set(m.tasks.map(t=>t.uid))){
+                if(seenUids.has(uid))throw Error('Stored subscriber split across groups');
+                seenUids.add(uid);
+            }
+        }
+        if(planned!==row.planned||
+            createHash('sha256').update(JSON.stringify(fingerprints)).digest('hex')!==row.fingerprint)
+            throw Error('Stored run fingerprint mismatch');
+        return {created:false,groupCount:row.groupCount,planned};
+    });
+}
 // Trusted server-side orchestration candidate, not connected to a scheduler.
 // Separate read-only planning from writes; never pass task identities to logs.
 // Current review ceiling: 1000 registered devices, up to 10 groups.
@@ -111,13 +150,24 @@ async function prepareQueueReview(db,{slot,clock=Date.now,maxSubscribers=1000}={
     const kind=slot==='ATTENDANCE'?'attendance':'serial';
     const now=clock(),date=moboKSTDate(now);
     if(!moboFixedSlotDue(kind,now))return {status:'OUTSIDE_WINDOW',groupCount:0,planned:0};
+    // On replay, recover the original frozen manifest without another subscriber scan.
+    const existing=await readExistingRun(db,{date,slot});
+    if(existing)return {status:'EXISTING',groupCount:existing.groupCount,planned:existing.planned};
     const {stats,groups}=await moboPlanQueueReview({db,slot,clock:()=>now,maxSubscribers});
     if(stats.candidates!==groups.flat().length||stats.plannedGroups!==groups.length)
         throw Error('Queue plan summary mismatch');
     const latest=clock();
     if(moboKSTDate(latest)!==date||!moboFixedSlotDue(kind,latest))
         return {status:'OUTSIDE_WINDOW',groupCount:0,planned:0};
-    const result=await createOrReadRun(db,{date,slot,groups});
+    let result;
+    try{result=await createOrReadRun(db,{date,slot,groups});}
+    catch(error){
+        // Concurrent preparation can produce a different plan. Only recover
+        // a valid, fully committed existing run; otherwise propagate failure.
+        if(error?.message!=='Immutable run manifest mismatch')throw error;
+        result=await readExistingRun(db,{date,slot});
+        if(!result)throw error;
+    }
     return {status:result.created?'PREPARED':'EXISTING',groupCount:result.groupCount,planned:result.planned};
 }
 async function reconcileStoredGroup(db,{date,slot,index,now,expectedRevision}={}){
@@ -228,7 +278,14 @@ async function runSelfTest(){
         {status:'OUTSIDE_WINDOW',groupCount:0,planned:0});
     assert.deepEqual(await prepareQueueReview(adapter,{slot,clock:at('22:30')}),
         {status:'PREPARED',groupCount:2,planned:101});
-    assert.deepEqual(await prepareQueueReview(adapter,{slot,clock:at('22:31')}),
+    // Change consent between invocations. Frozen membership is unchanged;
+    // future send must still re-check current settings before claiming.
+    active[0].sub.consentVersion=0;
+    const noRescan={...adapter,collection(name){
+        if(name==='pushSubscriptions')throw Error('Unexpected subscriber rescan');
+        return adapter.collection(name);
+    }};
+    assert.deepEqual(await prepareQueueReview(noRescan,{slot,clock:at('22:31')}),
         {status:'EXISTING',groupCount:2,planned:101});
     const saved=await reconcileStoredGroup(adapter,{date:planDate,slot,index:0,
         expectedRevision:0,now:at('22:35')()});
@@ -239,4 +296,4 @@ async function runSelfTest(){
     console.log('PASS: immutable queue manifest, transaction adapter, concurrent create/update, claim recovery and expiry (fake storage only)');
 }
 if(require.main===module)runSelfTest().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={createOrReadGroup,createOrReadRun,prepareQueueReview,reconcileStoredGroup,runSelfTest};
+module.exports={createOrReadGroup,createOrReadRun,readExistingRun,prepareQueueReview,reconcileStoredGroup,runSelfTest};
