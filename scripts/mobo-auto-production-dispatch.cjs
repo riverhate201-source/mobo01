@@ -4,7 +4,7 @@
 // No Firebase initialization or automatic execution. LIVE requires a future
 // trusted server-side authorization policy and explicit per-user consent.
 const assert = require('node:assert/strict');
-const {moboReadProductionSubscribers, moboIsEligibleSubscriber} =
+const {moboReadPagedProductionSubscribers, moboIsEligibleSubscriber} =
     require('./mobo-auto-production-source.cjs');
 const {moboPlanProductionCandidates} =
     require('./mobo-auto-production-candidates.cjs');
@@ -136,7 +136,7 @@ async function moboRunProductionDispatch({
         stats.outsideWindow = true;
         return stats;
     }
-    const source = await moboReadProductionSubscribers(db, maxSubscribers);
+    const source = await moboReadPagedProductionSubscribers(db, maxSubscribers);
     stats.scanned = source.scanned;
     stats.eligible = source.size;
     stats.skipped = source.skipped;
@@ -144,11 +144,7 @@ async function moboRunProductionDispatch({
     // Two UIDs sharing a token can disclose one user's notifications to
     // another. Defer both rather than choosing a winner arbitrarily.
     const records = source.docs.map(doc => ({uid: doc.id, sub: doc.data()}));
-    const tokenCounts = new Map();
-    for (const {sub} of records) {
-        const key = sub.token.trim();
-        tokenCounts.set(key, (tokenCounts.get(key) || 0) + 1);
-    }
+    const tokenCounts = source.tokenCounts;
 
     // A record remains sequential internally; only independent records may overlap.
     // Default is unchanged. The source limit and LIVE authorization stay intact.
@@ -294,11 +290,16 @@ async function runSelfTest() {
                 where(field, op, value) {
                     assert.equal(name, 'pushSubscriptions');
                     assert.deepEqual([field, op, value], ['enabled', '==', true]);
-                    return {limit(n) {return {async get() {
-                        const docs = [...subs].filter(([, s]) => s.enabled)
-                            .slice(0, n).map(([id, s]) => ({id, data: () => s}));
-                        return {size: docs.length, docs};
-                    }};}};
+                    const query = (after = null) => ({
+                        startAfter(doc) {return query(doc.id);},
+                        limit(n) {assert.ok(n <= 100); return {async get() {
+                            const docs = [...subs].filter(([id,s]) => s.enabled && (after===null || id>after))
+                                .sort(([a],[b])=>a<b?-1:a>b?1:0)
+                                .slice(0,n).map(([id,s])=>({id,data:()=>s}));
+                            return {size:docs.length,docs};
+                        }};}
+                    });
+                    return {orderBy(field){assert.equal(field,'__name__');return query();}};
                 },
                 doc(id) {return {
                     async get() {
@@ -470,7 +471,7 @@ async function runSelfTest() {
     console.log('PASS: invalid token retirement, refreshed token protection, generic errors retained');
 
     // Exercise the real engine with a fake database and injected synthetic sender.
-    // Attendance needs no schedule documents. Existing 50-record guard remains.
+    // Attendance needs no schedule documents. The default 50-record guard remains.
     subs.clear(); claims.clear();
     for(let i=0;i<50;i++){
         subs.set('SyntheticScale_'+i,{...base,token:'SYNTHETIC_SCALE_TOKEN_'+i});
@@ -500,6 +501,32 @@ async function runSelfTest() {
     await assert.rejects(()=>moboRunProductionDispatch(scale),/안전 조회 한도/);
     assert.equal(attempts,50);
     console.log('PASS: bounded four-worker synthetic dispatch, replay and existing limit');
+    // Larger runs require explicit bounded configuration. The scheduled
+    // runtime still rejects LIVE and never invokes this path.
+    for(let i=52;i<=1000;i++){
+        subs.set('SyntheticScale_'+i,{...base,token:'SYNTHETIC_SCALE_TOKEN_'+i});
+    }
+    assert.equal(subs.size,1000);
+    const larger=await moboRunProductionDispatch({...scale,maxSubscribers:1000});
+    assert.equal(larger.scanned,1000);
+    assert.equal(larger.acceptedByFCM,950);
+    assert.equal(larger.alreadyClaimed,50);
+    assert.equal(larger.errors,0);
+    assert.equal(attempts,1000);
+    assert.equal((await moboRunProductionDispatch({...scale,maxSubscribers:1000})).alreadyClaimed,1000);
+    assert.equal(attempts,1000);
+    // Collision across pages with a legacy registration: neither may send.
+    claims.clear();attempted.clear();attempts=0;
+    subs.set('SyntheticScale_1000',{...subs.get('SyntheticScale_1000'),
+        consentVersion:0,token:subs.get('SyntheticScale_0').token});
+    const collision=await moboRunProductionDispatch({...scale,maxSubscribers:1000});
+    assert.equal(collision.eligible,999);
+    assert.equal(collision.ambiguousTokenUsers,1);
+    assert.equal(collision.acceptedByFCM,998);
+    assert.equal(attempted.has(subs.get('SyntheticScale_0').token),false);
+    assert.equal(attempts,998);
+    await assert.rejects(()=>moboRunProductionDispatch({...scale,maxSubscribers:1001}),/제한 설정/);
+    console.log('PASS: paged 1000-record synthetic dispatch, replay, legacy collision and review ceiling');
     console.log('MOBO production dispatch V1 PASS (in-memory only)');
     console.log('Real Firebase reads/writes: 0; real FCM sends: 0');
 }
