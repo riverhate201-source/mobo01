@@ -101,10 +101,11 @@ async function readDoc(db, collection, uid) {
 
 async function moboRunProductionDispatch({
     db, slot, mode = 'PREVIEW', clock = Date.now, maxSubscribers = 50,
-    authorizeLive, isApprovedSubscriber, send, targets
+    authorizeLive, isApprovedSubscriber, send, targets, concurrency = 1
 } = {}) {
     if (!['SERIAL_EXPIRE', 'ATTENDANCE'].includes(slot) ||
-        !['PREVIEW', 'LIVE'].includes(mode) || typeof clock !== 'function') {
+        !['PREVIEW', 'LIVE'].includes(mode) || typeof clock !== 'function' ||
+        !Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 4) {
         throw new Error('Invalid production dispatch configuration');
     }
     // These policies must be supplied by trusted server code, never by an
@@ -149,13 +150,15 @@ async function moboRunProductionDispatch({
         tokenCounts.set(key, (tokenCounts.get(key) || 0) + 1);
     }
 
-    for (const {uid, sub} of records) {
-        if (!UID_PATTERN.test(uid)) { stats.skipped++; continue; }
+    // A record remains sequential internally; only independent records may overlap.
+    // Default is unchanged. The source limit and LIVE authorization stay intact.
+    async function processRecord({uid, sub}) {
+        if (!UID_PATTERN.test(uid)) { stats.skipped++; return; }
         if (tokenCounts.get(sub.token.trim()) !== 1) {
             stats.ambiguousTokenUsers++;
-            continue;
+            return;
         }
-        if (!approved(uid, sub)) { stats.notApproved++; continue; }
+        if (!approved(uid, sub)) { stats.notApproved++; return; }
         try {
             const schedule = slot === 'ATTENDANCE' ? null :
                 await readDoc(db, 'pushSchedules', uid);
@@ -163,7 +166,7 @@ async function moboRunProductionDispatch({
                 uid, sub, schedule, slot, now
             });
             stats.candidates += planned.length;
-            if (mode === 'PREVIEW') continue;
+            if (mode === 'PREVIEW') return;
 
             for (const initial of planned) {
                 // Record the direct send error only, never a Firestore
@@ -241,6 +244,15 @@ async function moboRunProductionDispatch({
             stats.errors++;
         }
     }
+    let next = 0;
+    const worker = async () => {
+        for (;;) {
+            const index = next++;
+            if (index >= records.length) return;
+            await processRecord(records[index]);
+        }
+    };
+    await Promise.all(Array.from({length:Math.min(concurrency,records.length)},worker));
     return stats;
 }
 
@@ -457,6 +469,37 @@ async function runSelfTest() {
     assert.equal(subs.has(a), false);
     console.log('PASS: invalid token retirement, refreshed token protection, generic errors retained');
 
+    // Exercise the real engine with a fake database and injected synthetic sender.
+    // Attendance needs no schedule documents. Existing 50-record guard remains.
+    subs.clear(); claims.clear();
+    for(let i=0;i<50;i++){
+        subs.set('SyntheticScale_'+i,{...base,token:'SYNTHETIC_SCALE_TOKEN_'+i});
+    }
+    let inFlight=0, peak=0, attempts=0;
+    const attempted=new Set();
+    const scale={...live,slot:'ATTENDANCE',concurrency:4,
+        clock:()=>Date.parse(date+'T22:35:00+09:00'),
+        send:async message=>{
+            assert.ok(!attempted.has(message.token));
+            attempted.add(message.token);
+            attempts++; inFlight++; peak=Math.max(peak,inFlight);
+            try{await new Promise(resolve=>setImmediate(resolve));}
+            finally{inFlight--;}
+        }};
+    const parallel=await moboRunProductionDispatch(scale);
+    assert.equal(parallel.acceptedByFCM,50);
+    assert.equal(parallel.errors,0);
+    assert.equal(peak,4);
+    assert.equal(attempts,50);
+    assert.equal((await moboRunProductionDispatch(scale)).alreadyClaimed,50);
+    assert.equal(attempts,50);
+    for(const concurrency of [0,5,1.5,NaN]){
+        await assert.rejects(()=>moboRunProductionDispatch({...scale,concurrency}),/configuration/);
+    }
+    subs.set('SyntheticScale_51',{...base,token:'SYNTHETIC_SCALE_TOKEN_51'});
+    await assert.rejects(()=>moboRunProductionDispatch(scale),/안전 조회 한도/);
+    assert.equal(attempts,50);
+    console.log('PASS: bounded four-worker synthetic dispatch, replay and existing limit');
     console.log('MOBO production dispatch V1 PASS (in-memory only)');
     console.log('Real Firebase reads/writes: 0; real FCM sends: 0');
 }
