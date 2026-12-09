@@ -11,14 +11,15 @@ const PAGE_SIZE = 100;
 const MAX_PREVIEW = 10000;
 const UID_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
 
-async function moboRunScaledPreview({db,slot,mode='PREVIEW',clock=Date.now,maxSubscribers=1000}={}) {
+async function planScaled({db,slot,mode='PREVIEW',clock=Date.now,maxSubscribers=1000}={},collectGroups=false) {
     if(mode!=='PREVIEW'||!['SERIAL_EXPIRE','ATTENDANCE'].includes(slot)||
         !Number.isSafeInteger(maxSubscribers)||maxSubscribers<1||maxSubscribers>MAX_PREVIEW||
         typeof clock!=='function')throw Error('Invalid read-only preview configuration');
     const now=clock();
     const stats={scanned:0,eligible:0,skipped:0,ambiguousTokenUsers:0,
         notApproved:0,candidates:0,errors:0,plannedGroups:0,maxGroupSubscribers:0,maxGroupCandidates:0};
-    if(!moboFixedSlotDue(slot==='ATTENDANCE'?'attendance':'serial',now))return stats;
+    const groups=[];
+    if(!moboFixedSlotDue(slot==='ATTENDANCE'?'attendance':'serial',now))return {stats,groups};
     const base=db.collection('pushSubscriptions').where('enabled','==',true).orderBy('__name__');
     const records=[],seenIds=new Set(),tokenCounts=new Map();
     let cursor=null;
@@ -57,21 +58,24 @@ async function moboRunScaledPreview({db,slot,mode='PREVIEW',clock=Date.now,maxSu
     });
     // Compute an in-memory work partition. No task identities are returned
     // or persisted, and no worker is invoked. Empty groups are omitted.
-    let groupSubscribers=0,groupCandidates=0;
+    let groupSubscribers=0,groupCandidates=0,groupTasks=[];
     function flushGroup(){
         if(!groupSubscribers)return;
         stats.plannedGroups++;
         stats.maxGroupSubscribers=Math.max(stats.maxGroupSubscribers,groupSubscribers);
         stats.maxGroupCandidates=Math.max(stats.maxGroupCandidates,groupCandidates);
-        groupSubscribers=0;groupCandidates=0;
+        if(collectGroups)groups.push(groupTasks);
+        groupSubscribers=0;groupCandidates=0;groupTasks=[];
     }
     function count(r,schedule){
         try{
-            const n=moboPlanProductionCandidates({...r,schedule,slot,now}).length;
+            const candidates=moboPlanProductionCandidates({...r,schedule,slot,now});
+            const n=candidates.length;
             if(!n)return;
             stats.candidates+=n;
             groupSubscribers++;
             groupCandidates+=n;
+            if(collectGroups)for(const {uid,date,kind} of candidates)groupTasks.push({uid,date,kind});
             if(groupSubscribers===PAGE_SIZE)flushGroup();
         }catch{stats.errors++;}
     }
@@ -96,7 +100,18 @@ async function moboRunScaledPreview({db,slot,mode='PREVIEW',clock=Date.now,maxSu
         }
     }
     flushGroup();
-    return stats;
+    return {stats,groups};
+}
+
+// The public preview returns only counts. The separate server-only plan is
+// deliberately not called by the scheduled runtime and never writes or sends.
+async function moboRunScaledPreview(input){return (await planScaled(input)).stats;}
+async function moboPlanQueueReview(input={}){
+    const limit=input.maxSubscribers??1000;
+    if(!Number.isSafeInteger(limit)||limit<1||limit>1000)throw Error('Queue review limit exceeded');
+    const result=await planScaled({...input,maxSubscribers:limit},true);
+    if(result.stats.errors)throw Error('Queue planning errors');
+    return result;
 }
 
 // Synthetic in-memory tests. No credentials, network, writes or notifications.
@@ -149,6 +164,13 @@ async function runSelfTest(){
         assert.equal(attendance.maxGroupCandidates,Math.min(n,PAGE_SIZE));
         assert.equal(f.counts().batches,Math.ceil(n/PAGE_SIZE));
     }
+    const queue=fixture(1000);
+    const plan=await moboPlanQueueReview({db:queue.db,slot:'SERIAL_EXPIRE',clock:at('22:00')});
+    assert.equal(plan.groups.length,10);
+    assert.equal(plan.groups.flat().length,2000);
+    for(const task of plan.groups.flat())assert.deepEqual(Object.keys(task).sort(),['date','kind','uid']);
+    assert.equal((await moboRunScaledPreview({db:queue.db,slot:'SERIAL_EXPIRE',clock:at('22:00')})).groups,undefined);
+    await assert.rejects(()=>moboPlanQueueReview({db:queue.db,slot:'SERIAL_EXPIRE',clock:at('22:00'),maxSubscribers:1001}),/limit/);
     const f=fixture(202);
     f.subs[201].sub.token=f.subs[0].sub.token;
     f.subs[100].sub.consentVersion=0;
@@ -178,4 +200,4 @@ async function runSelfTest(){
     console.log('Scaled read-only PREVIEW PASS: 0/50/100/101/1000/10000, cross-page duplicate, consent, budget and LIVE rejection');
 }
 if(require.main===module)runSelfTest().catch(e=>{console.error('Scaled preview offline test failed:',e.message);process.exitCode=1;});
-module.exports={moboRunScaledPreview,runSelfTest};
+module.exports={moboRunScaledPreview,moboPlanQueueReview,runSelfTest};
