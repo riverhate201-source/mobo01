@@ -5,8 +5,8 @@
 const assert = require('node:assert/strict');
 const {moboPlanFixedScheduledPreview} =
     require('./mobo-auto-fixed-scheduled-contract.cjs');
-const {moboRunProductionDispatch} =
-    require('./mobo-auto-production-dispatch.cjs');
+const {moboRunScaledPreview, runSelfTest:runScaledPreviewSelfTest} =
+    require('./mobo-auto-production-scaled-preview.cjs');
 
 const PROJECT = 'mobo-web-2026';
 const SITE_NAME = 'mobo-push-live';
@@ -59,8 +59,8 @@ async function openPreviewDb(account) {
 }
 
 function previewLimit(env) {
-    const raw = env.MOBO_PRODUCTION_PREVIEW_LIMIT || '50';
-    if (!/^(?:[1-9]|[1-4][0-9]|50)$/.test(raw)) {
+    const raw = env.MOBO_PRODUCTION_PREVIEW_LIMIT || '1000';
+    if (!/^(?:[1-9][0-9]{0,3}|10000)$/.test(raw)) {
         throw new Error('Invalid production preview subscriber limit');
     }
     return Number(raw);
@@ -82,7 +82,7 @@ function aggregate(stats) {
 
 async function moboHandleProductionScheduled({
     slot, request, context, env = process.env, clock = Date.now,
-    openDb = openPreviewDb, dispatch = moboRunProductionDispatch
+    openDb = openPreviewDb, dispatch = moboRunScaledPreview
 } = {}) {
     if (!['SERIAL_EXPIRE', 'ATTENDANCE'].includes(slot)) {
         throw new Error('Invalid production slot');
@@ -165,7 +165,7 @@ async function runSelfTest() {
                 assert.equal(args.mode,'PREVIEW');
                 assert.equal(args.slot,slot);
                 assert.equal(args.clock(),now);
-                assert.equal(args.maxSubscribers,50);
+                assert.equal(args.maxSubscribers,1000);
                 assert.equal(args.send,undefined);
                 return {scanned:3,eligible:2,skipped:1,
                     ambiguousTokenUsers:0,notApproved:0,candidates:2,errors:0,
@@ -189,7 +189,7 @@ async function runSelfTest() {
             ...input,env:{...env,MOBO_PRODUCTION_SITE_ID:''}
         }),/site/);
         await assert.rejects(()=>moboHandleProductionScheduled({
-            ...input,env:{...env,MOBO_PRODUCTION_PREVIEW_LIMIT:'51'}
+            ...input,env:{...env,MOBO_PRODUCTION_PREVIEW_LIMIT:'10001'}
         }),/limit/);
         await assert.rejects(()=>moboHandleProductionScheduled({
             ...input,env:{...env,MOBO_PRODUCTION_READER_SA_JSON:
@@ -236,6 +236,7 @@ async function runSelfTest() {
     assert.deepEqual(check,{status:'PRODUCTION_READ_CONNECTION_OK',
         slot:'SERIAL_EXPIRE',activeSubscriptionExists:true});
     assert.equal(runs,2);
+    await runScaledPreviewSelfTest();
     console.log('MOBO production scheduled runtime PREVIEW contract PASS');
     console.log('LIVE blocked; real Firebase and FCM calls: 0');
 }
