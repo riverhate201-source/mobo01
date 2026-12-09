@@ -17,7 +17,7 @@ async function moboRunScaledPreview({db,slot,mode='PREVIEW',clock=Date.now,maxSu
         typeof clock!=='function')throw Error('Invalid read-only preview configuration');
     const now=clock();
     const stats={scanned:0,eligible:0,skipped:0,ambiguousTokenUsers:0,
-        notApproved:0,candidates:0,errors:0};
+        notApproved:0,candidates:0,errors:0,plannedGroups:0,maxGroupSubscribers:0,maxGroupCandidates:0};
     if(!moboFixedSlotDue(slot==='ATTENDANCE'?'attendance':'serial',now))return stats;
     const base=db.collection('pushSubscriptions').where('enabled','==',true).orderBy('__name__');
     const records=[],seenIds=new Set(),tokenCounts=new Map();
@@ -38,11 +38,14 @@ async function moboRunScaledPreview({db,slot,mode='PREVIEW',clock=Date.now,maxSu
             if(typeof doc.id!=='string'||seenIds.has(doc.id))throw Error('Invalid preview cursor');
             seenIds.add(doc.id);
             const sub=doc.data();
-            if(!moboIsEligibleSubscriber(sub)){stats.skipped++;continue;}
+            // A legacy or malformed active registration may still share a
+            // token with a consenting user. Count that collision as well.
+            if(sub?.enabled===true&&typeof sub.token==='string'&&sub.token.trim().length>=20){
+                const token=sub.token.trim();
+                tokenCounts.set(token,(tokenCounts.get(token)||0)+1);
+            }
+            if(!moboIsEligibleSubscriber(sub)||!UID_PATTERN.test(doc.id)){stats.skipped++;continue;}
             stats.eligible++;
-            if(!UID_PATTERN.test(doc.id)){stats.skipped++;continue;}
-            const token=sub.token.trim();
-            tokenCounts.set(token,(tokenCounts.get(token)||0)+1);
             records.push({uid:doc.id,sub});
         }
         if(snapshot.size<limit)break;
@@ -52,18 +55,33 @@ async function moboRunScaledPreview({db,slot,mode='PREVIEW',clock=Date.now,maxSu
         if(tokenCounts.get(r.sub.token.trim())!==1){stats.ambiguousTokenUsers++;return false;}
         return true;
     });
+    // Compute an in-memory work partition. No task identities are returned
+    // or persisted, and no worker is invoked. Empty groups are omitted.
+    let groupSubscribers=0,groupCandidates=0;
+    function flushGroup(){
+        if(!groupSubscribers)return;
+        stats.plannedGroups++;
+        stats.maxGroupSubscribers=Math.max(stats.maxGroupSubscribers,groupSubscribers);
+        stats.maxGroupCandidates=Math.max(stats.maxGroupCandidates,groupCandidates);
+        groupSubscribers=0;groupCandidates=0;
+    }
     function count(r,schedule){
         try{
-            stats.candidates+=moboPlanProductionCandidates({...r,schedule,slot,now}).length;
+            const n=moboPlanProductionCandidates({...r,schedule,slot,now}).length;
+            if(!n)return;
+            stats.candidates+=n;
+            groupSubscribers++;
+            groupCandidates+=n;
+            if(groupSubscribers===PAGE_SIZE)flushGroup();
         }catch{stats.errors++;}
-    }
-    if(slot==='ATTENDANCE'){
-        for(const r of eligible)count(r,null);
-        return stats;
     }
     // Batched document reads: no individual network request per subscriber.
     for(let i=0;i<eligible.length;i+=PAGE_SIZE){
         const batch=eligible.slice(i,i+PAGE_SIZE);
+        if(slot==='ATTENDANCE'){
+            for(const r of batch)count(r,null);
+            continue;
+        }
         const refs=batch.map(r=>db.collection('pushSchedules').doc(r.uid));
         const docs=await db.getAll(...refs);
         if(!Array.isArray(docs)||docs.length!==batch.length)throw Error('Invalid preview schedule batch');
@@ -77,6 +95,7 @@ async function moboRunScaledPreview({db,slot,mode='PREVIEW',clock=Date.now,maxSu
             count(r,d.exists?d.data():null);
         }
     }
+    flushGroup();
     return stats;
 }
 
@@ -120,9 +139,14 @@ async function runSelfTest(){
         const stats=await moboRunScaledPreview({db:f.db,slot:'SERIAL_EXPIRE',clock:at('22:00'),maxSubscribers:Math.max(1,n)});
         assert.equal(stats.scanned,n);assert.equal(stats.eligible,n);
         assert.equal(stats.candidates,n*2);assert.equal(stats.errors,0);
+        assert.equal(stats.plannedGroups,Math.ceil(n/PAGE_SIZE));
+        assert.equal(stats.maxGroupSubscribers,Math.min(n,PAGE_SIZE));
+        assert.equal(stats.maxGroupCandidates,Math.min(n,PAGE_SIZE)*2);
         assert.equal(f.counts().batches,Math.ceil(n/PAGE_SIZE));
         const attendance=await moboRunScaledPreview({db:f.db,slot:'ATTENDANCE',clock:at('22:30'),maxSubscribers:Math.max(1,n)});
         assert.equal(attendance.candidates,n);
+        assert.equal(attendance.plannedGroups,Math.ceil(n/PAGE_SIZE));
+        assert.equal(attendance.maxGroupCandidates,Math.min(n,PAGE_SIZE));
         assert.equal(f.counts().batches,Math.ceil(n/PAGE_SIZE));
     }
     const f=fixture(202);
@@ -131,6 +155,22 @@ async function runSelfTest(){
     const stats=await moboRunScaledPreview({db:f.db,slot:'SERIAL_EXPIRE',clock:at('22:00')});
     assert.equal(stats.scanned,202);assert.equal(stats.skipped,1);
     assert.equal(stats.ambiguousTokenUsers,2);assert.equal(stats.candidates,398);
+    assert.equal(stats.plannedGroups,2);
+    const legacy=fixture(201);
+    legacy.subs[200].sub.consentVersion=0;
+    legacy.subs[200].sub.token=legacy.subs[0].sub.token;
+    const guarded=await moboRunScaledPreview({db:legacy.db,slot:'SERIAL_EXPIRE',clock:at('22:00')});
+    assert.equal(guarded.eligible,200);
+    assert.equal(guarded.skipped,1);
+    assert.equal(guarded.ambiguousTokenUsers,1);
+    assert.equal(guarded.candidates,398);
+    assert.equal(guarded.plannedGroups,2);
+    const empty=fixture(103);
+    for(const row of empty.subs)row.sub.attendanceStatus={date,lezhin:true,bomtoon:true};
+    const none=await moboRunScaledPreview({db:empty.db,slot:'ATTENDANCE',clock:at('22:30')});
+    assert.equal(none.candidates,0);
+    assert.equal(none.plannedGroups,0);
+    assert.equal(none.maxGroupSubscribers,0);
     const over=fixture(101);
     await assert.rejects(()=>moboRunScaledPreview({db:over.db,slot:'SERIAL_EXPIRE',clock:at('22:00'),maxSubscribers:100}),/budget/);
     assert.equal(over.counts().batches,0);
