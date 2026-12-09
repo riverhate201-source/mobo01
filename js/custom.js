@@ -14010,6 +14010,12 @@ document.getElementById('image-input').addEventListener('change', function (e) {
 
                 tempImg = canvas.toDataURL('image/jpeg', 0.82);
 
+                alert(
+                    `원본 이미지: ${img.naturalWidth} × ${img.naturalHeight}px\n` +
+                    `압축 후 이미지: ${canvas.width} × ${canvas.height}px\n` +
+                    `압축 후 용량: ${Math.round(tempImg.length * 0.75 / 1024)}KB (약)`
+                );
+
                 document.getElementById('image-status-text').textContent = "사진 선택 완료!";
                 document.getElementById('image-status-text').style.color = "";
                 document.getElementById('image-status-text').className = "img-status-success"; // 🌟 완벽 해결!
