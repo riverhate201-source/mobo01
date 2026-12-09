@@ -48,6 +48,57 @@ async function createOrReadGroup(db,input){
         return {created:true,state:'pending',revision:0,planned:m.group.planned};
     });
 }
+// Freeze the entire slot in one atomic transaction, not one group at a time.
+const RUNS='pushWorkRuns';
+async function createOrReadRun(db,{date,slot,groups}={}){
+    makeGroup({date,slot,index:0,planned:1});
+    if(!Array.isArray(groups)||groups.length>10)throw Error('Invalid run groups');
+    const manifests=groups.map((tasks,index)=>manifest({date,slot,index,tasks}));
+    const keys=new Set(),uids=new Set();
+    for(const m of manifests){
+        const current=new Set(m.tasks.map(t=>t.uid));
+        for(const uid of current){
+            if(uids.has(uid))throw Error('Subscriber split across groups');
+            uids.add(uid);
+        }
+        for(const t of m.tasks){
+            const key=makeDeliveryKey(t.uid,date,t.kind);
+            if(keys.has(key))throw Error('Duplicate run task');
+            keys.add(key);
+        }
+    }
+    const planned=keys.size;
+    const fingerprint=createHash('sha256').update(JSON.stringify(manifests.map(m=>m.fingerprint))).digest('hex');
+    const id=date+'_'+slot;
+    const ref=db.collection(RUNS).doc(id);
+    const refs=manifests.map(m=>db.collection(GROUPS).doc(m.id));
+    return db.runTransaction(async tx=>{
+        const previous=await tx.get(ref);
+        const snapshots=refs.length?await tx.getAll(...refs):[];
+        if(snapshots.length!==refs.length)throw Error('Invalid run snapshots');
+        const byId=new Map(snapshots.map(s=>[s.id,s]));
+        if(byId.size!==refs.length||refs.some(r=>!byId.has(r.id)))throw Error('Invalid run group identity');
+        if(previous.exists){
+            const row=previous.data();
+            if(row.version!==1||row.date!==date||row.slot!==slot||
+                row.fingerprint!==fingerprint||row.planned!==planned||
+                row.groupCount!==refs.length)throw Error('Immutable run manifest mismatch');
+            for(const m of manifests){
+                const snap=byId.get(m.id);
+                if(!snap.exists)throw Error('Incomplete run manifest');
+                validateStored(snap.data(),m);
+            }
+            return {created:false,groupCount:refs.length,planned};
+        }
+        if(snapshots.some(s=>s.exists))throw Error('Orphan group detected');
+        tx.create(ref,{version:1,date,slot,groupCount:refs.length,planned,fingerprint});
+        for(let i=0;i<refs.length;i++){
+            const m=manifests[i];
+            tx.create(refs[i],{...m.group,tasks:m.tasks,fingerprint:m.fingerprint});
+        }
+        return {created:true,groupCount:refs.length,planned};
+    });
+}
 async function reconcileStoredGroup(db,{date,slot,index,now,expectedRevision}={}){
     // Validate identity before constructing a document path.
     const group=makeGroup({date,slot,index,planned:1});
@@ -80,7 +131,7 @@ async function reconcileStoredGroup(db,{date,slot,index,now,expectedRevision}={}
 
 async function runSelfTest(){
     // Serialized in-memory transaction double. No real database or FCM.
-    const tables=new Map([[GROUPS,new Map()],[CLAIMS,new Map()]]);
+    const tables=new Map([[GROUPS,new Map()],[CLAIMS,new Map()],[RUNS,new Map()]]);
     let tail=Promise.resolve();
     const snapshot=ref=>({id:ref.id,exists:tables.get(ref.name).has(ref.id),
         data:()=>structuredClone(tables.get(ref.name).get(ref.id))});
@@ -118,7 +169,22 @@ async function runSelfTest(){
     assert.equal(late.state,'review');
     assert.equal(JSON.stringify(late).includes('SyntheticStorage_'),false);
     assert.equal(JSON.stringify([...tables.get(GROUPS).values()]).includes('token'),false);
+    const runDate='2026-12-10';
+    const groups=Array.from({length:10},(_,g)=>Array.from({length:100},(_,i)=>({
+        uid:'SyntheticRun_'+(g*100+i),date:runDate,kind:'attendance'})));
+    const run={date:runDate,slot,groups};
+    const concurrent=await Promise.all([createOrReadRun(db,run),createOrReadRun(db,run)]);
+    assert.equal(concurrent.filter(x=>x.created).length,1);
+    assert.equal(concurrent[0].planned,1000);
+    assert.equal(tables.get(RUNS).size,1);
+    assert.equal(tables.get(GROUPS).size,11);
+    await assert.rejects(()=>createOrReadRun(db,{...run,groups:groups.slice(1)}),/manifest mismatch/);
+    await assert.rejects(()=>createOrReadRun(db,{...run,groups:[groups[0],groups[0]]}),/split/);
+    assert.equal(tables.get(GROUPS).size,11);
+    const empty=await createOrReadRun(db,{date:'2026-12-11',slot,groups:[]});
+    assert.deepEqual(empty,{created:true,groupCount:0,planned:0});
+    console.log('PASS: atomic whole-slot manifest with 1000 synthetic tasks and immutable replay');
     console.log('PASS: immutable queue manifest, transaction adapter, concurrent create/update, claim recovery and expiry (fake storage only)');
 }
 if(require.main===module)runSelfTest().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={createOrReadGroup,reconcileStoredGroup,runSelfTest};
+module.exports={createOrReadGroup,createOrReadRun,reconcileStoredGroup,runSelfTest};
