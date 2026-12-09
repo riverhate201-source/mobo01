@@ -40,3 +40,4 @@ jobs:
           node scripts/mobo-auto-production-dispatch.cjs
           node scripts/mobo-auto-production-runtime.cjs
           node scripts/mobo-production-scale-model-test.cjs
+          node scripts/mobo-production-recovery-review.cjs
