@@ -527,6 +527,37 @@ async function runSelfTest() {
     assert.equal(attempts,998);
     await assert.rejects(()=>moboRunProductionDispatch({...scale,maxSubscribers:1001}),/제한 설정/);
     console.log('PASS: paged 1000-record synthetic dispatch, replay, legacy collision and review ceiling');
+    // Connect actual synthetic dispatch claim records to queue reconciliation.
+    // No production database adapter or real sender is installed.
+    const {makeGroup,reconcileGroup,replaceIfCurrent}=require('./mobo-production-queue-state-review.cjs');
+    const allTasks=[...subs].filter(([uid,sub])=>sub.consentVersion===1 &&
+        uid!=='SyntheticScale_0').map(([uid])=>({uid,date,kind:'attendance'}));
+    let groupCount=0,verified=0;
+    for(let i=0;i<allTasks.length;i+=100){
+        const tasks=allTasks.slice(i,i+100);
+        const initial=makeGroup({date,slot:'ATTENDANCE',index:groupCount++,planned:tasks.length});
+        const next=reconcileGroup(initial,{tasks,claims,now:scale.clock()});
+        assert.equal(next.state,'complete');
+        assert.equal(replaceIfCurrent(initial,0,next).applied,true);
+        verified+=next.summary.sent;
+    }
+    assert.equal(groupCount,10);
+    assert.equal(verified,998);
+    // A failure in the actual claim path must never appear as a completed group.
+    claims.clear();attempted.clear();attempts=0;
+    const failed=await moboRunProductionDispatch({...scale,maxSubscribers:1000,
+        send:async()=>{throw Error('synthetic uncertain delivery');}});
+    assert.equal(failed.errors,998);
+    const sample=allTasks.slice(0,100);
+    const group=makeGroup({date,slot:'ATTENDANCE',index:0,planned:sample.length});
+    const reviewed=reconcileGroup(group,{tasks:sample,claims,now:scale.clock()});
+    assert.equal(reviewed.state,'review');
+    assert.equal(reviewed.summary.unresolved,100);
+    assert.equal(reviewed.summary.pending,0);
+    assert.equal((await moboRunProductionDispatch({...scale,maxSubscribers:1000})).alreadyClaimed,998);
+    assert.equal(attempts,0);
+    console.log('PASS: dispatch-to-queue reconciliation, 10 groups, 998 synthetic claims, uncertain results never replayed');
+
     console.log('MOBO production dispatch V1 PASS (in-memory only)');
     console.log('Real Firebase reads/writes: 0; real FCM sends: 0');
 }
