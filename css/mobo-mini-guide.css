@@ -147,3 +147,649 @@ body.dark-mode .mobo-mini-guide-bubble {
 #mobo-mini-guide[data-position="above"] .mobo-mini-guide-bubble::before {
     bottom: -5px;
 }
+
+/* =========================================
+   MOBO - 정산 기능 미리보기 가이드
+========================================= */
+
+#mobo-settlement-guide {
+    position: fixed;
+    inset: 0;
+
+    width: min(360px, calc(100% - 32px));
+    max-height: calc(100dvh - 40px);
+
+    margin: auto;
+    padding: 24px;
+
+    box-sizing: border-box;
+    overflow-y: auto;
+
+    border: none;
+    border-radius: 18px;
+
+    background: #fff;
+    color: #30313b;
+
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .2);
+
+    animation: moboSettlementGuideIn 220ms ease-out both;
+}
+
+#mobo-settlement-guide::backdrop {
+    background: rgba(0, 0, 0, .4);
+
+    animation: moboSettlementBackdropIn 220ms ease both;
+}
+
+
+/* 상단 안내 */
+
+.mobo-settlement-guide-label {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 12px;
+
+    font-size: 11px;
+    font-weight: 600;
+    color: #ad648a;
+}
+
+.mobo-settlement-guide-label svg {
+    width: 14px;
+    height: 14px;
+}
+
+#mobo-settlement-guide h3 {
+    margin: 0 0 10px;
+    font-size: 19px;
+    text-align: center;
+    color: inherit;
+}
+
+.mobo-settlement-guide-desc {
+    font-size: 13px;
+    line-height: 1.65;
+    color: #777;
+    word-break: keep-all;
+    text-align: center;
+}
+
+
+/* 예시 화면 */
+
+.mobo-settlement-example {
+    margin: 16px 0 12px;
+    padding: 14px;
+
+    background: #f7f7f8;
+    border: 1px solid #eee;
+    border-radius: 12px;
+}
+
+.mobo-settlement-example-label {
+    margin-bottom: 14px;
+
+    font-size: 11px;
+    color: #999;
+}
+
+.mobo-settlement-example-title {
+    margin-bottom: 14px;
+
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.mobo-settlement-example-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 7px 0;
+
+    font-size: 12px;
+}
+
+.mobo-settlement-example-row input {
+    flex-shrink: 0;
+
+    width: 15px;
+    height: 15px;
+    margin: 0;
+}
+
+.mobo-settlement-example-name {
+    flex: 1;
+    min-width: 0;
+
+    overflow-wrap: anywhere;
+}
+
+.mobo-settlement-example-price {
+    flex-shrink: 0;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+
+/* 예시 화면 버튼 */
+
+.mobo-settlement-example-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.mobo-settlement-example-actions span {
+    flex: 1;
+    padding: 9px 4px;
+
+    background: #eaeaec;
+    border-radius: 7px;
+
+    font-size: 10px;
+    text-align: center;
+}
+
+.mobo-settlement-example-actions span:last-child {
+    flex: 1.5;
+    background: #30313b;
+    color: #fff;
+}
+
+
+/* 월말정산 예시 */
+
+.mobo-settlement-receipt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding-bottom: 10px;
+    margin-bottom: 6px;
+
+    border-bottom: 1px solid #ddd;
+
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.mobo-settlement-example-save {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    padding: 5px 8px;
+
+    background: #c9538d;
+    color: #fff;
+    border-radius: 6px;
+
+    font-size: 10px;
+    font-weight: 500;
+}
+
+.mobo-settlement-example-save svg {
+    width: 12px;
+    height: 12px;
+}
+
+.mobo-settlement-receipt-total {
+    display: flex;
+    justify-content: space-between;
+
+    margin-top: 10px;
+    padding-top: 10px;
+
+    border-top: 1px dashed #ccc;
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+
+/* 하단 안내 */
+
+.mobo-settlement-guide-notice {
+    margin: 12px 0 16px;
+
+    font-size: 11px;
+    line-height: 1.6;
+    color: #999;
+    word-break: keep-all;
+}
+
+.mobo-settlement-guide-confirm {
+    width: 100%;
+    padding: 12px;
+
+    border: none;
+    border-radius: 9px;
+
+    background: #30313b;
+    color: #fff;
+
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mobo-settlement-guide-close {
+    position: absolute;
+    top: 17px;
+    right: 17px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 26px;
+    height: 26px;
+
+    border: none;
+    background: transparent;
+    color: #999;
+
+    cursor: pointer;
+}
+
+.mobo-settlement-guide-close svg {
+    width: 18px;
+    height: 18px;
+}
+
+
+/* 등장 및 퇴장 모션 */
+
+@keyframes moboSettlementGuideIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes moboSettlementGuideOut {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(10px) scale(.96);
+    }
+}
+
+@keyframes moboSettlementBackdropIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes moboSettlementBackdropOut {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+#mobo-settlement-guide.is-closing {
+    animation: moboSettlementGuideOut 180ms ease-in both;
+}
+
+#mobo-settlement-guide.is-closing::backdrop {
+    animation: moboSettlementBackdropOut 180ms ease-in both;
+}
+
+
+/* 다크모드 */
+
+body.dark-mode #mobo-settlement-guide {
+    background: #303033;
+    color: #eee;
+}
+
+body.dark-mode .mobo-settlement-example {
+    background: #3c3c40;
+    border-color: #48484d;
+}
+
+body.dark-mode .mobo-settlement-guide-desc {
+    color: #bbb;
+}
+
+body.dark-mode .mobo-settlement-guide-label {
+    color: #e0a0c0;
+}
+
+body.dark-mode .mobo-settlement-guide-confirm {
+    background: #eee;
+    color: #30313b;
+}
+
+body.dark-mode .mobo-settlement-example-actions span {
+    background: #515155;
+    color: #ddd;
+}
+
+body.dark-mode .mobo-settlement-example-actions span:last-child {
+    background: #ddd;
+    color: #30313b;
+}
+
+body.dark-mode .mobo-settlement-receipt-head,
+body.dark-mode .mobo-settlement-receipt-total {
+    border-color: #666;
+}
+
+
+/* 모션 최소화 설정 */
+
+@media (prefers-reduced-motion: reduce) {
+
+    #mobo-settlement-guide,
+    #mobo-settlement-guide::backdrop,
+    #mobo-settlement-guide.is-closing,
+    #mobo-settlement-guide.is-closing::backdrop {
+        animation: none;
+    }
+}
+
+/* =========================================
+   MOBO - 예시 영수증 미리보기 및 저장
+========================================= */
+
+.mobo-settlement-example-save {
+    border: none;
+    cursor: pointer;
+}
+
+.mobo-settlement-example-save:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+.mobo-sample-receipt[hidden] {
+    display: none;
+}
+
+.mobo-sample-receipt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 16px;
+
+    border-top: 1px dashed #ccc;
+
+    animation: moboSampleReceiptIn 220ms ease-out both;
+}
+
+.mobo-sample-receipt-image {
+    display: block;
+
+    width: 100%;
+    max-width: 220px;
+    height: auto;
+
+    border-radius: 4px;
+
+    box-shadow: 0 5px 16px rgba(0, 0, 0, .12);
+}
+
+.mobo-sample-receipt-download {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 6px;
+    width: 100%;
+    padding: 10px;
+
+    border: 1px solid #ddd;
+    border-radius: 8px;
+
+    background: #fff;
+    color: #555;
+
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+.mobo-sample-receipt-download svg {
+    width: 15px;
+    height: 15px;
+}
+
+@keyframes moboSampleReceiptIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+
+/* 다크모드 */
+
+body.dark-mode .mobo-sample-receipt {
+    border-color: #666;
+}
+
+body.dark-mode .mobo-sample-receipt-download {
+    background: #48484d;
+    color: #eee;
+    border-color: #666;
+}
+
+
+/* 모션 최소화 */
+
+@media (prefers-reduced-motion: reduce) {
+    .mobo-sample-receipt {
+        animation: none;
+    }
+}
+
+.mobo-sample-receipt.is-closing {
+    animation: moboSampleReceiptOut 180ms ease-in both;
+}
+
+@keyframes moboSampleReceiptOut {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+/* =========================================
+   MOBO - 정산 미니 가이드 공통 모달 연결
+========================================= */
+
+#mobo-settlement-guide {
+
+    --modal-edge: 20px;
+    --work-panel: #fff;
+
+    max-height: calc(100vh - 32px);
+
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+
+    padding: 20px;
+
+    overflow: hidden;
+}
+
+
+/* 모달이 열려 있을 때만 flex 적용 */
+
+#mobo-settlement-guide[open] {
+
+    display: flex;
+    flex-direction: column;
+
+    min-height: 0;
+}
+
+
+/* 상단 고정 */
+
+#mobo-settlement-guide .mobo-extra-header {
+
+    flex-shrink: 0;
+
+    padding-bottom: 12px;
+}
+
+#mobo-settlement-guide .mobo-settlement-guide-desc {
+    margin-bottom: 0;
+}
+
+
+/* 공통 본문 스크롤 영역 */
+
+#mobo-settlement-guide .mobo-modal-scroll {
+
+    flex: 1 1 auto;
+
+    min-height: 0;
+
+    padding-bottom: 8px;
+}
+
+
+/* 불필요한 본문 여백 제거 */
+
+#mobo-settlement-guide .mobo-settlement-example {
+
+    margin: 0;
+}
+
+
+/* 하단 고정 */
+
+#mobo-settlement-guide .mobo-extra-footer {
+
+    flex-shrink: 0;
+
+    background: var(--work-panel);
+}
+
+#mobo-settlement-guide .mobo-settlement-guide-notice {
+
+    margin: 8px 0 12px;
+}
+
+#mobo-settlement-guide .mobo-settlement-guide-confirm {
+
+    min-height: 44px;
+}
+
+
+/* 공통 스크롤 그림자 크기 조절 */
+
+#mobo-settlement-guide .mobo-extra-footer::before {
+
+    height: 16px;
+
+    background: linear-gradient(to top,
+            var(--work-scroll-shadow),
+            transparent);
+}
+
+
+/* 다크모드 */
+
+body.dark-mode #mobo-settlement-guide {
+
+    --work-panel: #303033;
+}
+
+/* =========================================
+   MOBO - 월말정산 예시 영수증 화면 전환
+========================================= */
+
+
+/* 영수증을 보는 동안 기존 정산 목록 숨기기 */
+
+#mobo-settlement-guide:has(.mobo-sample-receipt:not([hidden])) .mobo-settlement-example> :is(.mobo-settlement-example-label,
+    .mobo-settlement-example-row,
+    .mobo-settlement-receipt-total) {
+
+    display: none;
+}
+
+
+/* 영수증 미리보기 중 설명 영역 축소 */
+
+#mobo-settlement-guide:has(.mobo-sample-receipt:not([hidden])) .mobo-settlement-guide-desc {
+
+    display: none;
+}
+
+
+/* 영수증 주변 불필요한 간격 제거 */
+
+#mobo-settlement-guide .mobo-sample-receipt {
+
+    margin-top: 10px;
+    padding-top: 0;
+
+    border-top: none;
+
+    gap: 10px;
+}
+
+
+/* 화면 높이에 맞춰 영수증 크기 자동 조절 */
+
+#mobo-settlement-guide .mobo-sample-receipt-image {
+
+    width: auto;
+    height: auto;
+
+    max-width: 100%;
+
+    max-height: min(310px,
+            max(110px, calc(100dvh - 310px)));
+
+    object-fit: contain;
+}
+
+
+/* 이미지 저장 버튼 간격 조절 */
+
+#mobo-settlement-guide .mobo-sample-receipt-download {
+
+    min-height: 36px;
+
+    padding: 8px;
+}

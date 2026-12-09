@@ -11865,27 +11865,29 @@ body.dark-mode #custom-modal #batch-add-section .tag-wrapper {
     gap: 6px;
 }
 
+
 /* 현재 선택한 요일 표시를 더 분명하게 */
 #custom-modal .mobo-batch-day[aria-pressed="true"] {
     border-color: var(--schedule-border);
-    background: rgba(214, 168, 181, 0.22);
-    color: #7a4c58;
+    background: var(--status-active-bg, var(--schedule-bg));
+    color: var(--status-active-color, var(--schedule-color));
     font-weight: 700;
-    box-shadow: 0 0 0 1px rgba(214, 168, 181, 0.35);
+    box-shadow: 0 0 0 1px var(--schedule-border);
 }
 
-/* 선택 + 작품 있음 상태는 더 또렷하게 */
+/* 선택 + 작품 있음 */
 #custom-modal .mobo-batch-day.has-works[aria-pressed="true"] {
-    background: #f1d8df;
-    border-color: #d6a8b5;
-    color: #7a4c58;
+    background: var(--status-active-bg, var(--schedule-bg));
+    border-color: var(--schedule-border);
+    color: var(--status-active-color, var(--schedule-color));
 }
 
-/* 작품은 있는데 선택 안 된 경우도 통일감 있게 */
+/* 작품은 있지만 선택되지 않은 요일 */
 #custom-modal .mobo-batch-day.has-works:not([aria-pressed="true"]) {
-    background: #f7ecef;
-    color: #9a6d79;
+    background: var(--schedule-bg);
+    color: var(--schedule-color);
 }
+
 
 /* 패널 제목과 입력 영역 조금 더 컴팩트 */
 #custom-modal .mobo-batch-panel .batch-theme-text {
@@ -12461,14 +12463,29 @@ body.dark-mode .mobo-work-title-tooltip {
 }
 
 
-/* 표지가 없는 작품 */
+/* 표지가 없는 작품 - 중앙 정렬 */
 
 .mobo-preview-panel:not(.has-cover) {
     align-items: center;
+    justify-content: center;
 }
 
 .mobo-preview-panel:not(.has-cover) .mobo-preview-copy {
-    padding: 48px 24px 32px;
+    display: flex;
+    flex-direction: column;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    padding: 24px;
+
+    text-align: center;
+}
+
+.mobo-preview-panel:not(.has-cover) #mobo-preview-title {
+    width: 100%;
+    text-align: center;
 }
 
 
@@ -12592,6 +12609,85 @@ body.dark-mode .mobo-work-title-tooltip {
         animation: none;
     }
 }
+
+
+/* MOBO 접속 시 브랜드 롤링 애니메이션 */
+
+.mobo-brand-roll {
+    display: grid;
+    height: 1.2em;
+    overflow: hidden;
+}
+
+.mobo-brand-roll>span {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    height: 100%;
+}
+
+/* 브랜드 소개 문구 */
+.mobo-brand-tagline {
+    font-family: 'OngleipParkDahyeon', sans-serif !important;
+    font-size: 24px;
+    font-weight: 700;
+    animation: moboTaglineRoll 1.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 기존 MOBO 로고 */
+.mobo-brand-name {
+    font-family: 'OngleipParkDahyeon', sans-serif !important;
+    animation: moboLogoRoll 1.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes moboTaglineRoll {
+    0% {
+        transform: translateY(100%);
+    }
+
+    22%,
+    72% {
+        transform: translateY(0);
+    }
+
+    100% {
+        transform: translateY(-100%);
+    }
+}
+
+@keyframes moboLogoRoll {
+
+    0%,
+    72% {
+        transform: translateY(100%);
+    }
+
+    100% {
+        transform: translateY(0);
+    }
+}
+
+/* 작은 화면 대응 */
+@media screen and (max-width: 360px) {
+    .mobo-brand-tagline {
+        font-size: 14px;
+    }
+}
+
+/* 모션 감소 설정 대응 */
+@media (prefers-reduced-motion: reduce) {
+    .mobo-brand-tagline {
+        display: none;
+        animation: none;
+    }
+
+    .mobo-brand-name {
+        animation: none;
+        transform: none;
+    }
+}
+
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */
 

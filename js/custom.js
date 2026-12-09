@@ -15848,11 +15848,24 @@ function closeMonthlyReport() {
 
 
 // 플랫폼 낱장(미니 영수증)을 이미지로 저장해 주는 함수 (예은님 커스텀 반영)
-function saveSingleReceipt(plt, pltName) {
+function saveSingleReceipt(plt, pltName, onPreview = null) {
+
+    const isExample = typeof onPreview === 'function';
     const todayKST = getKSTDate();
     const monthKey = `${todayKST.getFullYear()}-${String(todayKST.getMonth() + 1).padStart(2, '0')}`;
-    const monthlyHistory = JSON.parse(localStorage.getItem('monthlyHistory')) || {};
-    const thisMonthData = monthlyHistory[monthKey];
+    const thisMonthData = isExample
+        ? {
+            bomtoon: {
+                '우리의 계절': 24,
+                '새벽의 온도': 16,
+                '봄이 오는 순간': 12
+            }
+        }
+        : (
+            JSON.parse(
+                localStorage.getItem('monthlyHistory')
+            ) || {}
+        )[monthKey];
 
     if (!thisMonthData || !thisMonthData[plt]) {
         alert("저장할 결제 내역이 없습니다!");
@@ -15910,7 +15923,7 @@ function saveSingleReceipt(plt, pltName) {
                         <span>TIME: ${String(todayKST.getHours()).padStart(2, '0')}:${String(todayKST.getMinutes()).padStart(2, '0')}</span>
                     </div>
                     <div style="display: flex; justify-content: space-between; margin-bottom: 8px; padding: 0 5px;">
-                        <span>POS: MOBO</span>
+                        <span>POS: MOBO${isExample ? ' / SAMPLE' : ''}</span>
                         <span>CASHIER: s_euni_</span>
                     </div>
 
@@ -15988,6 +16001,16 @@ function saveSingleReceipt(plt, pltName) {
             ctx.drawImage(textCanvas, 0, 0);
 
             const imgData = finalCanvas.toDataURL('image/png');
+            // 예시 모드에서는 자동 저장 대신 이미지 반환
+
+            if (isExample) {
+
+                document.body.removeChild(tempDiv);
+
+                onPreview(imgData);
+
+                return;
+            }
             const link = document.createElement('a');
             link.download = `모보_${todayKST.getMonth() + 1}월_${pltName}_정산서.png`;
             link.href = imgData;
@@ -15995,12 +16018,18 @@ function saveSingleReceipt(plt, pltName) {
 
             document.body.removeChild(tempDiv);
         }).catch(err => {
+            if (isExample) {
+                onPreview(null);
+            }
             alert('이미지 저장 중 오류가 발생했습니다.');
             document.body.removeChild(tempDiv);
         });
     };
 
     bgImage.onerror = () => {
+        if (isExample) {
+            onPreview(null);
+        }
         alert("배경 이미지(" + imgPath + ")를 찾을 수 없습니다. 경로를 다시 한번 확인해 주세요!");
     };
 }
@@ -16664,7 +16693,7 @@ function openFinishedCleanup() {
             if (work.status === '휴재' && returnDate) {
                 const dateText = document.createElement('small');
                 dateText.className = 'cleanup-return-date';
-                dateText.textContent = `${returnDate} 복귀`;
+                dateText.textContent = moboGetReturnBadgeText(work);
 
                 info.appendChild(dateText);
             }
@@ -17094,7 +17123,7 @@ function deleteFinishedSelected() {
                         String(work.breakDate || '').trim()
                     ) {
                         warningTypes.add(
-                            `복귀 예정: ${work.breakDate}`
+                            `복귀 예정: ${moboGetReturnBadgeText(work)}`
                         );
                     }
 
@@ -18969,6 +18998,24 @@ function moboInitModalScroll(modalId, scrollId, fieldsId) {
     }
 
     updateScrollState();
+
+    // 동적으로 생성되는 모달의 감시 기능 정리
+
+    return () => {
+
+        observer.disconnect();
+
+        scroll.removeEventListener(
+            'scroll',
+            updateScrollState
+        );
+
+        scroll.removeEventListener(
+            'mobo-work-layout',
+            updateScrollState
+        );
+
+    };
 }
 
 // 공통 모달 초기화
@@ -19835,7 +19882,7 @@ if (document.readyState === 'loading') {
                     const imageWidth = cover.img.naturalWidth;
                     const imageHeight = cover.img.naturalHeight;
 
-                    
+
 
                     if (imageWidth <= 320 || imageHeight <= 480) {
 

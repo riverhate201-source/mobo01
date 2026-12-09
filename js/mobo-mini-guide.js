@@ -437,6 +437,519 @@
     }
 
     /* =========================
+   정산 기능 미리보기
+========================= */
+
+    function showSettlementExample(key) {
+
+        if (document.getElementById('mobo-settlement-guide')) {
+            return false;
+        }
+
+        if (!window.HTMLDialogElement ||
+            !HTMLDialogElement.prototype.showModal) {
+            return false;
+        }
+
+        const isToday = key === 'today-deduction';
+
+        const title = isToday
+            ? '오늘 작품 정산'
+            : '이번 달 월말정산';
+
+        const description = isToday
+            ? '오늘 감상할 작품을 선택하면 필요한 재화를<br>한 번에 차감할 수 있어요.'
+            : '이번 달 감상한 작품에 사용한 재화를 플랫폼별로 확인하고 영수증 이미지로 저장할 수 있어요.';
+
+
+        /* 오늘 작품 정산 예시 */
+
+        const todayExample = `
+
+        <div class="mobo-settlement-example-label">
+            정산 화면 예시
+        </div>
+
+        <div class="mobo-settlement-example-title">
+            오늘 볼 3개 작품을 미리 정산할까요?
+        </div>
+
+        <label class="mobo-settlement-example-row">
+            <input type="checkbox" checked>
+
+            <span class="mobo-settlement-example-name">
+                [봄툰] 우리의 계절
+            </span>
+
+            <span class="mobo-settlement-example-price"
+                style="color:#d36a9c;">3 C</span>
+        </label>
+
+        <label class="mobo-settlement-example-row">
+            <input type="checkbox" checked>
+
+            <span class="mobo-settlement-example-name">
+                [봄툰] 새벽의 온도
+            </span>
+
+            <span class="mobo-settlement-example-price"
+                style="color:#d36a9c;">4 C</span>
+        </label>
+
+        <label class="mobo-settlement-example-row">
+            <input type="checkbox" checked>
+
+            <span class="mobo-settlement-example-name">
+                [레진] 다정한 순간
+            </span>
+
+            <span class="mobo-settlement-example-price"
+                style="color:#dc6269;">3 C</span>
+        </label>
+
+        <div class="mobo-settlement-receipt-total">
+            <span>선택한 작품</span>
+            <span class="mobo-settlement-example-count">
+                3개
+            </span>
+        </div>
+
+        <div class="mobo-settlement-example-actions"
+            aria-hidden="true">
+
+            <span>모두 건너뛰기</span>
+            <span>선택한 작품 정산</span>
+
+        </div>
+    `;
+
+
+        /* 월말정산 예시 */
+
+        const monthlyExample = `
+
+        <div class="mobo-settlement-example-label">
+            월말정산 예시
+        </div>
+
+        <div class="mobo-settlement-receipt-head">
+
+            <span>봄툰 정산</span>
+
+            <button type="button"
+    class="mobo-settlement-example-save">
+
+    <i data-lucide="eye"></i>
+    미리보기
+
+</button>
+
+        </div>
+
+        <div class="mobo-settlement-example-row">
+
+            <span class="mobo-settlement-example-name">
+                우리의 계절
+            </span>
+
+            <span>24 C</span>
+
+        </div>
+
+        <div class="mobo-settlement-example-row">
+
+            <span class="mobo-settlement-example-name">
+                새벽의 온도
+            </span>
+
+            <span>16 C</span>
+
+        </div>
+
+        <div class="mobo-settlement-example-row">
+
+            <span class="mobo-settlement-example-name">
+                봄이 오는 순간
+            </span>
+
+            <span>12 C</span>
+
+        </div>
+
+        <div class="mobo-settlement-receipt-total">
+
+            <span>소계</span>
+            <span>52 C</span>
+
+        </div>
+
+        <div class="mobo-sample-receipt" hidden>
+
+    <img class="mobo-sample-receipt-image"
+        alt="봄툰 예시 정산 영수증">
+
+    <a class="mobo-sample-receipt-download"
+        download="모보_봄툰_예시_정산서.png">
+
+        <i data-lucide="download"></i>
+        예시 영수증 이미지 저장
+
+    </a>
+
+</div>
+    `;
+
+
+        /* 예시 가이드 생성 */
+
+        const dialog = document.createElement('dialog');
+
+        dialog.id = 'mobo-settlement-guide';
+
+        dialog.setAttribute(
+            'aria-labelledby',
+            'mobo-settlement-guide-title'
+        );
+
+        dialog.innerHTML = `
+
+        <div class="mobo-settlement-guide-label">
+            <i data-lucide="info"></i>
+            처음 사용하는 기능이에요!
+        </div>
+
+        <button type="button"
+            class="mobo-settlement-guide-close"
+            aria-label="미리보기 닫기">
+
+            <i data-lucide="x"></i>
+
+        </button>
+
+        <h3 id="mobo-settlement-guide-title">
+            ${title}
+        </h3>
+
+        <p class="mobo-settlement-guide-desc">
+            ${description}
+        </p>
+
+        <div class="mobo-settlement-example">
+
+            ${isToday ? todayExample : monthlyExample}
+
+        </div>
+
+        <p class="mobo-settlement-guide-notice">
+
+            ${isToday
+                ? '예시 화면이므로 실제 재화는 차감되지 않아요.'
+                : '예시 화면으로 실제 감상 기록과는 무관해요.'}
+
+            확인 후 메뉴를 다시 누르면
+            실제 기능을 이용할 수 있어요.
+
+        </p>
+
+        <button type="button"
+            class="mobo-settlement-guide-confirm">
+
+            확인했어요
+
+        </button>
+    `;
+
+
+        /* 모보 공통 모달 레이아웃 연결 */
+
+        dialog.classList.add('mobo-extra-modal');
+
+        const header = document.createElement('div');
+        header.className = 'mobo-extra-header';
+
+        const scroll = document.createElement('div');
+        scroll.className = 'mobo-modal-scroll';
+        scroll.id = 'mobo-settlement-guide-scroll';
+
+        const fields = document.createElement('div');
+        fields.className = 'mobo-extra-fields';
+        fields.id = 'mobo-settlement-guide-fields';
+
+        const footer = document.createElement('div');
+        footer.className = 'mobo-extra-footer';
+
+
+        /* 상단 고정 영역 */
+
+        header.append(
+            dialog.querySelector('.mobo-settlement-guide-label'),
+            dialog.querySelector('#mobo-settlement-guide-title'),
+            dialog.querySelector('.mobo-settlement-guide-desc')
+        );
+
+
+        /* 본문 스크롤 영역 */
+
+        fields.append(
+            dialog.querySelector('.mobo-settlement-example')
+        );
+
+        scroll.appendChild(fields);
+
+
+        /* 하단 고정 영역 */
+
+        footer.append(
+            dialog.querySelector('.mobo-settlement-guide-notice'),
+            dialog.querySelector('.mobo-settlement-guide-confirm')
+        );
+
+        dialog.append(header, scroll, footer);
+
+        let disposeModalScroll = null;
+
+        /* 등장 후 닫기 처리 */
+
+        function closeExample() {
+
+            if (dialog.classList.contains('is-closing')) {
+                return;
+            }
+
+            function finish() {
+
+                disposeModalScroll?.();
+
+                if (dialog.open) dialog.close();
+
+                dialog.remove();
+            }
+
+            if (
+                window.matchMedia(
+                    '(prefers-reduced-motion: reduce)'
+                ).matches
+            ) {
+                finish();
+                return;
+            }
+
+            dialog.classList.add('is-closing');
+
+            setTimeout(finish, 200);
+        }
+
+        dialog.querySelector('.mobo-settlement-guide-close')
+            .addEventListener('click', closeExample);
+
+        dialog.querySelector('.mobo-settlement-guide-confirm')
+            .addEventListener('click', closeExample);
+
+        dialog.addEventListener('cancel', event => {
+
+            event.preventDefault();
+            closeExample();
+        });
+
+
+        /* 배경 클릭 시 닫기 */
+
+        dialog.addEventListener('click', event => {
+
+            if (event.target !== dialog) return;
+
+            const rect = dialog.getBoundingClientRect();
+
+            if (
+                event.clientX < rect.left ||
+                event.clientX > rect.right ||
+                event.clientY < rect.top ||
+                event.clientY > rect.bottom
+            ) {
+                closeExample();
+            }
+        });
+
+        /* 월말정산 예시 영수증 체험 */
+
+        if (!isToday) {
+
+            const previewButton = dialog.querySelector(
+                '.mobo-settlement-example-save'
+            );
+
+            const receipt = dialog.querySelector(
+                '.mobo-sample-receipt'
+            );
+
+            const receiptImage = receipt.querySelector('img');
+
+            const downloadLink = receipt.querySelector('a');
+
+            let generatedImage = null;
+
+
+            function updatePreviewButton(expanded) {
+
+                previewButton.innerHTML = expanded
+                    ? '<i data-lucide="eye-off"></i> 닫기'
+                    : '<i data-lucide="eye"></i> 미리보기';
+
+                previewButton.setAttribute(
+                    'aria-expanded',
+                    String(expanded)
+                );
+
+                window.lucide?.createIcons();
+            }
+
+
+            previewButton.setAttribute('aria-expanded', 'false');
+
+
+            previewButton.addEventListener('click', () => {
+
+                // 이미 생성한 영수증은 다시 생성하지 않음
+
+                if (generatedImage) {
+
+                    if (receipt.classList.contains('is-closing')) {
+                        return;
+                    }
+
+                    if (receipt.hidden) {
+
+                        receipt.hidden = false;
+
+                        updatePreviewButton(true);
+
+                    } else {
+
+                        updatePreviewButton(false);
+
+                        if (
+                            window.matchMedia(
+                                '(prefers-reduced-motion: reduce)'
+                            ).matches
+                        ) {
+                            receipt.hidden = true;
+                            return;
+                        }
+
+                        receipt.classList.add('is-closing');
+
+                        setTimeout(() => {
+
+                            receipt.hidden = true;
+
+                            receipt.classList.remove('is-closing');
+
+                        }, 180);
+                    }
+
+                    return;
+                }
+
+
+                previewButton.disabled = true;
+                previewButton.textContent = '생성 중...';
+
+
+                function handlePreview(imgData) {
+
+                    if (
+                        !dialog.isConnected ||
+                        dialog.classList.contains('is-closing')
+                    ) return;
+
+                    previewButton.disabled = false;
+
+                    if (!imgData) {
+
+                        updatePreviewButton(false);
+
+                        return;
+                    }
+
+                    generatedImage = imgData;
+
+                    receiptImage.src = imgData;
+                    downloadLink.href = imgData;
+
+                    receipt.hidden = false;
+
+                    updatePreviewButton(true);
+                }
+
+
+                try {
+
+                    saveSingleReceipt(
+                        'bomtoon',
+                        '봄툰',
+                        handlePreview
+                    );
+
+                } catch (error) {
+
+                    handlePreview(null);
+
+                    console.error(
+                        '예시 영수증 생성 실패:',
+                        error
+                    );
+                }
+
+            });
+
+        }
+
+        /* 예시 체크박스 체험 */
+
+        if (isToday) {
+
+            dialog.addEventListener('change', () => {
+
+                const count = dialog.querySelectorAll(
+                    'input[type="checkbox"]:checked'
+                ).length;
+
+                dialog.querySelector(
+                    '.mobo-settlement-example-count'
+                ).textContent = count + '개';
+
+            });
+        }
+
+
+        document.body.appendChild(dialog);
+
+        try {
+
+            window.lucide?.createIcons();
+
+            dialog.showModal();
+
+            if (typeof moboInitModalScroll === 'function') {
+
+                disposeModalScroll = moboInitModalScroll(
+                    dialog.id,
+                    scroll.id,
+                    fields.id
+                );
+            }
+
+            return true;
+
+        } catch {
+
+            dialog.remove();
+
+            return false;
+        }
+    }
+
+    /* =========================
        안내 표시
     ========================= */
 
@@ -716,6 +1229,26 @@
         }
 
         if (!key || !canShow(key)) return;
+
+        // 정산 기능은 말풍선 대신 예시 화면 표시
+
+        if (
+            key === 'today-deduction' ||
+            key === 'monthly-report'
+        ) {
+
+            hide();
+
+            if (showSettlementExample(key)) {
+
+                markSeen(key);
+
+                event.preventDefault();
+                event.stopImmediatePropagation();
+
+                return;
+            }
+        }
 
 
         // 처음에는 실제 기능 대신 안내 표시

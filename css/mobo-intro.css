@@ -1107,3 +1107,13 @@ body.dark-mode #mobo-intro .mi-brand {
     }
 
 }
+
+/* =========================================
+   MOBO - 다크모드 1페이지 일러스트 밝기 보정
+========================================= */
+
+body.dark-mode #mobo-intro .mi-content[data-art="reader"] .mi-reader,
+body.dark-mode #mobo-intro .mi-content[data-art="reader"] .mi-reader svg,
+body.dark-mode #mobo-intro .mi-content[data-art="reader"] .mi-reader img {
+    filter: brightness(1.45) contrast(1.15);
+}
