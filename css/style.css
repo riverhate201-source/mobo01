@@ -12223,6 +12223,372 @@ body.dark-mode #custom-modal .mobo-batch-scroll-btn {
     z-index: 1;
 }
 
+/* =========================================
+   MOBO - PC 작품 전체 제목 툴팁
+========================================= */
+
+.mobo-work-title-tooltip {
+    position: fixed;
+    z-index: 2500;
+
+    width: max-content;
+    max-width: min(300px, calc(100vw - 24px));
+
+    padding: 10px 13px;
+
+    background: #30313b;
+    color: #fff;
+
+    border-radius: 9px;
+
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.6;
+
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .15);
+
+    pointer-events: none;
+
+    animation: moboTitleTooltipIn 150ms ease-out both;
+}
+
+
+/* 등장 모션 */
+
+@keyframes moboTitleTooltipIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+
+/* 퇴장 모션 */
+
+.mobo-work-title-tooltip.is-closing {
+    animation: moboTitleTooltipOut 150ms ease-in forwards;
+}
+
+@keyframes moboTitleTooltipOut {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(4px) scale(0.98);
+    }
+}
+
+
+/* 다크모드 */
+
+body.dark-mode .mobo-work-title-tooltip {
+    background: #efeff2;
+    color: #30313b;
+}
+
+
+/* 모션 최소화 설정 */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .mobo-work-title-tooltip,
+    .mobo-work-title-tooltip.is-closing {
+        animation: none;
+    }
+}
+
+/* =========================================
+   MOBO - 모바일 작품 길게 누르기 프리뷰
+========================================= */
+
+#mobo-work-preview {
+    position: fixed;
+    inset: 0;
+
+    width: min(320px,
+            calc(100% - 48px),
+            calc((100dvh - 48px) * 0.6667));
+    max-height: calc(100dvh - 32px);
+
+    margin: auto;
+    padding: 0;
+
+    border: none;
+    border-radius: 20px;
+
+    background: var(--preview-color, #30313b);
+    color: #fff;
+
+    overflow: hidden;
+
+    box-shadow: 0 16px 50px rgba(0, 0, 0, .25);
+
+    animation: moboPreviewIn 220ms cubic-bezier(.2, .75, .2, 1) both;
+}
+
+
+/* 어두운 배경 */
+
+#mobo-work-preview::backdrop {
+    background: rgba(0, 0, 0, .48);
+    backdrop-filter: blur(5px);
+
+    animation: moboPreviewFadeIn 220ms ease both;
+}
+
+
+/* 프리뷰 내부 */
+
+.mobo-preview-panel {
+    position: relative;
+
+    display: flex;
+    align-items: flex-end;
+
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    min-height: 0;
+
+    isolation: isolate;
+    overflow: hidden;
+}
+
+
+/* 작품 표지 */
+
+.mobo-preview-image {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+    object-position: center;
+
+    z-index: -2;
+}
+
+
+/* 플랫폼별 대각선 그라데이션 */
+
+.mobo-preview-panel::before {
+    content: '';
+
+    position: absolute;
+    inset: 0;
+
+    background:
+        linear-gradient(35deg,
+            var(--preview-color) 0%,
+            var(--preview-color) 22%,
+            transparent 75%),
+        linear-gradient(to top,
+            rgba(0, 0, 0, .45),
+            transparent 55%);
+
+    z-index: -1;
+}
+
+
+/* 플랫폼 색상 */
+
+#mobo-work-preview[data-platform="lezhin"] {
+    --preview-color: #9b222f;
+}
+
+#mobo-work-preview[data-platform="bomtoon"] {
+    --preview-color: #8d245e;
+}
+
+#mobo-work-preview[data-platform="ridi"] {
+    --preview-color: #125590;
+}
+
+#mobo-work-preview[data-platform="mrblue"] {
+    --preview-color: #183b77;
+}
+
+
+/* 제목 영역 */
+
+.mobo-preview-copy {
+    width: 100%;
+    padding: 48px 24px 24px;
+}
+
+.mobo-preview-platform {
+    display: inline-flex;
+
+    padding: 5px 10px;
+    margin-bottom: 10px;
+
+    background: rgba(255, 255, 255, .18);
+    border-radius: 20px;
+
+    font-size: 11px;
+    font-weight: 600;
+    color: #fff;
+}
+
+#mobo-preview-title {
+    margin: 0;
+
+    max-height: min(180px, 40dvh);
+
+    font-size: clamp(20px, 5.5vw, 25px);
+    font-weight: 700;
+    line-height: 1.45;
+
+    color: #fff;
+
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    overflow-y: auto;
+
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+}
+
+
+/* 표지가 없는 작품 */
+
+.mobo-preview-panel:not(.has-cover) {
+    align-items: center;
+}
+
+.mobo-preview-panel:not(.has-cover) .mobo-preview-copy {
+    padding: 48px 24px 32px;
+}
+
+
+/* Lucide 닫기 버튼 */
+
+.mobo-preview-close {
+    position: absolute;
+
+    top: 14px;
+    right: 14px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+    padding: 0;
+
+    border: none;
+    border-radius: 50%;
+
+    background: rgba(0, 0, 0, .24);
+    color: #fff;
+
+    cursor: pointer;
+    z-index: 2;
+}
+
+.mobo-preview-close svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.8;
+}
+
+
+/* 등장 애니메이션 */
+
+@keyframes moboPreviewIn {
+    from {
+        opacity: 0;
+        transform: scale(.94) translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+
+/* 퇴장 애니메이션 */
+
+#mobo-work-preview.is-closing {
+    animation: moboPreviewOut 180ms ease-in both;
+}
+
+#mobo-work-preview.is-closing::backdrop {
+    animation: moboPreviewFadeOut 180ms ease both;
+}
+
+@keyframes moboPreviewOut {
+    from {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: scale(.94) translateY(10px);
+    }
+}
+
+@keyframes moboPreviewFadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes moboPreviewFadeOut {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+
+/* 모바일 기본 길게 누르기 메뉴 방지 */
+
+@media (any-pointer: coarse) {
+
+    #main-content-area .webtoon-card-link .card-thumbnail,
+    #main-content-area .webtoon-card-link .title {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+}
+
+
+/* 시스템 모션 최소화 대응 */
+
+@media (prefers-reduced-motion: reduce) {
+
+    #mobo-work-preview,
+    #mobo-work-preview::backdrop,
+    #mobo-work-preview.is-closing,
+    #mobo-work-preview.is-closing::backdrop {
+        animation: none;
+    }
+}
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */
 

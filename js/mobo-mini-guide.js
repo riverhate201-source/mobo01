@@ -82,6 +82,26 @@
                 '10일 주기로 연재되는 작품과 작품별 연재 일정을 확인할 수 있어요.'
         },
 
+        'attendance': {
+            title: '원클릭으로 출석하기!',
+            message:
+                '버튼을 누르면 해당 플랫폼의 출석 페이지로 이동하고, 모보의 출석 기록도 함께 반영돼요. 한 번 더 눌러 출석하러 가볼까요?'
+        },
+
+        'today-deduction': {
+            anchor: '#side-nav [onclick="deductToday()"]',
+            title: '오늘 볼 작품을 미리 정산해요!',
+            message:
+                '오늘 연재되는 작품 중 감상할 작품을 선택해 필요한 재화를 한 번에 차감할 수 있어요. 작품을 등록하고 확인해 보세요.'
+        },
+
+        'monthly-report': {
+            anchor: '#side-nav [onclick="showMonthlyReport()"]',
+            title: '이번 달 감상 기록을 한눈에!',
+            message:
+                '이번 달에 사용한 재화와 정산한 작품 기록을 플랫폼별 영수증으로 확인하고 이미지로 저장할 수 있어요.'
+        },
+
         'menu-help': {
             basic: true,
             anchor: '#side-nav .nav-header',
@@ -101,6 +121,7 @@
 
     let root = null;
     let currentGuide = null;
+    let currentAnchor = null;
     let frame = 0;
     let fullHeight = 0;
 
@@ -174,6 +195,12 @@
             window.moboReleaseAudience === 'existing' ||
             localStorage.getItem('moboReleaseAudienceV1') === 'existing';
 
+        // 메뉴 사용 가이드 안내는 건너뛰기·중단 사용자 기준
+
+        if (key === 'menu-help') {
+            return (skipped || paused) &&
+                !readSeen()[key];
+        }
         // 기존 사용자는 익숙한 기본 기능 안내 생략
         if (existing && !skipped && !paused && !progress) {
             return false;
@@ -251,7 +278,11 @@
 
         let targets = [];
 
-        if (currentGuide === 'work-add') {
+        if (currentAnchor) {
+
+            targets = [currentAnchor];
+
+        } else if (currentGuide === 'work-add') {
 
             targets = [
                 document.getElementById('add-mode-toggle-container')
@@ -402,13 +433,14 @@
 
         root = null;
         currentGuide = null;
+        currentAnchor = null;
     }
 
     /* =========================
        안내 표시
     ========================= */
 
-    function show(key) {
+    function show(key, anchor = null) {
 
         hide();
 
@@ -417,6 +449,7 @@
         const guide = GUIDES[key];
 
         currentGuide = key;
+        currentAnchor = anchor;
 
         fullHeight = Math.max(
             window.innerHeight,
@@ -462,6 +495,15 @@
         root.style.visibility = 'hidden';
 
         document.body.appendChild(root);
+
+        if (anchor) {
+
+            layout();
+
+            return !!root &&
+                root.style.visibility === 'visible';
+
+        }
 
         scheduleLayout();
     }
@@ -640,6 +682,62 @@
 
     window.addEventListener('pagehide', () => hide());
 
+    /* =========================================
+   MOBO - 최초 기능 실행 전 미니 가이드
+========================================= */
+
+    document.addEventListener('click', event => {
+
+        const button = event.target.closest('button');
+
+        if (!button) return;
+
+        let key = null;
+
+        const action =
+            button.getAttribute('onclick') || '';
+
+        // 원클릭 출석
+
+        if (action.includes('goToAttendance(')) {
+            key = 'attendance';
+        }
+
+        // 오늘 작품 정산
+
+        else if (action.includes('deductToday(')) {
+            key = 'today-deduction';
+        }
+
+        // 이번 달 월말정산
+
+        else if (action.includes('showMonthlyReport(')) {
+            key = 'monthly-report';
+        }
+
+        if (!key || !canShow(key)) return;
+
+
+        // 처음에는 실제 기능 대신 안내 표시
+
+        const displayed = show(key, button);
+
+        // 안내를 표시할 수 없으면 기존 기능 실행
+
+        if (!displayed) {
+            hide();
+            return;
+        }
+
+
+        // 다음 클릭부터는 정상적으로 기능 실행
+
+        markSeen(key);
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+    }, true);
     // 이후 다른 기능에서도 재사용
     window.moboMiniGuide = {
         show,

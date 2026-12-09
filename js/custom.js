@@ -2257,7 +2257,21 @@ function openNav() {
         localStorage.getItem('moboTourSkippedV1') === '1' ||
         localStorage.getItem('moboTourLaterV1') === '1'
     ) {
-        window.moboMiniGuide?.show('menu-help');
+        setTimeout(() => {
+
+            const nav = document.getElementById('side-nav');
+
+            if (
+                !nav ||
+                getComputedStyle(nav).display === 'none' ||
+                nav.classList.contains('is-closing')
+            ) {
+                return;
+            }
+
+            window.moboMiniGuide?.show('menu-help');
+
+        }, 350);
     }
 }
 
@@ -19245,6 +19259,654 @@ if (document.readyState === 'loading') {
     }
 
 })();
+
+/* =========================================
+   MOBO - PC 작품 전체 제목 호버
+========================================= */
+
+(function initMoboTitleTooltip() {
+
+    let tooltip = null;
+    let hoverTimer = null;
+    let hoveredCard = null;
+
+    const CARD_SELECTOR = '.webtoon-card-link .card-info .title';
+
+
+    /* 툴팁 제거 */
+
+    function hideTooltip() {
+
+        clearTimeout(hoverTimer);
+
+        hoverTimer = null;
+        hoveredCard = null;
+
+        if (!tooltip) return;
+
+        const closingTooltip = tooltip;
+
+        tooltip = null;
+
+        // 모션 최소화 설정 대응
+
+        if (
+            window.matchMedia(
+                '(prefers-reduced-motion: reduce)'
+            ).matches
+        ) {
+            closingTooltip.remove();
+            return;
+        }
+
+        // 퇴장 애니메이션 시작
+
+        closingTooltip.classList.add('is-closing');
+        closingTooltip.removeAttribute('id');
+
+        closingTooltip.addEventListener(
+            'animationend',
+            () => closingTooltip.remove(),
+            { once: true }
+        );
+
+        // 애니메이션 종료 이벤트 누락 방지
+
+        setTimeout(() => {
+            closingTooltip.remove();
+        }, 170);
+    }
+
+
+    /* 전체 제목 표시 */
+
+    function showTooltip(card, title) {
+
+        if (
+            !card.isConnected ||
+            !card.matches(':hover')
+        ) {
+            return;
+        }
+
+        tooltip = document.createElement('div');
+
+        tooltip.id = 'mobo-work-title-tooltip';
+        tooltip.className = 'mobo-work-title-tooltip';
+
+        tooltip.textContent = title.textContent.trim();
+
+        tooltip.setAttribute('aria-hidden', 'true');
+
+        tooltip.style.visibility = 'hidden';
+
+        document.body.appendChild(tooltip);
+
+
+        /* 제목 위치 계산 */
+
+        const rect = title.getBoundingClientRect();
+
+        const width = tooltip.offsetWidth;
+        const height = tooltip.offsetHeight;
+
+        const margin = 12;
+        const gap = 10;
+
+        let left =
+            rect.left + rect.width / 2 - width / 2;
+
+        left = Math.max(
+            margin,
+            Math.min(
+                left,
+                window.innerWidth - width - margin
+            )
+        );
+
+
+        /* 위쪽 공간이 부족하면 아래에 표시 */
+
+        let top = rect.top - height - gap;
+
+        if (top < margin) {
+            top = rect.bottom + gap;
+        }
+
+        top = Math.max(
+            margin,
+            Math.min(
+                top,
+                window.innerHeight - height - margin
+            )
+        );
+
+        tooltip.style.left = left + 'px';
+        tooltip.style.top = top + 'px';
+
+        tooltip.style.visibility = 'visible';
+    }
+
+
+    /* 작품 카드에 마우스를 올렸을 때 */
+
+    document.addEventListener('pointerover', event => {
+
+        // 모바일 터치에서는 실행하지 않기
+
+        if (event.pointerType !== 'mouse') return;
+
+        if (
+            !window.matchMedia(
+                '(any-hover: hover)'
+            ).matches
+        ) {
+            return;
+        }
+
+        const card = event.target.closest(CARD_SELECTOR);
+
+        if (!card || card === hoveredCard) return;
+
+        hideTooltip();
+
+        const title = card;
+
+        if (!title) return;
+
+
+        /* 제목이 실제로 잘렸을 때만 표시 */
+
+        if (title.scrollWidth <= title.clientWidth + 1) {
+            return;
+        }
+
+        hoveredCard = card;
+
+        hoverTimer = setTimeout(() => {
+
+            if (hoveredCard === card) {
+                showTooltip(card, title);
+            }
+
+        }, 250);
+
+    });
+
+
+    /* 작품 카드에서 마우스가 벗어났을 때 */
+
+    document.addEventListener('pointerout', event => {
+
+        if (!hoveredCard) return;
+
+        if (
+            event.relatedTarget instanceof Node &&
+            hoveredCard.contains(event.relatedTarget)
+        ) {
+            return;
+        }
+
+        hideTooltip();
+
+    });
+
+
+    /* 다른 화면을 조작하면 자동 제거 */
+
+    document.addEventListener('pointerdown', hideTooltip, true);
+
+    window.addEventListener('scroll', hideTooltip, true);
+
+    window.addEventListener('resize', hideTooltip);
+
+    window.addEventListener('blur', hideTooltip);
+
+})();
+
+/* =========================================
+   MOBO - 모바일 작품 길게 누르기 프리뷰
+========================================= */
+
+(function initMoboWorkPreview() {
+
+    const CARD_SELECTOR =
+        '#main-content-area .webtoon-card-link';
+
+    const HOLD_TIME = 500;
+    const MOVE_LIMIT = 10;
+
+    const platformNames = {
+        lezhin: '레진',
+        bomtoon: '봄툰',
+        ridi: '리디',
+        mrblue: '미스터블루'
+    };
+
+    let press = null;
+    let holdTimer = null;
+
+    let preview = null;
+
+    let suppressClick = false;
+    let releaseTimer = null;
+
+
+    /* 길게 누르기 감지 취소 */
+
+    function cancelPress() {
+
+        clearTimeout(holdTimer);
+
+        holdTimer = null;
+        press = null;
+    }
+
+
+    /* 프리뷰 닫기 */
+
+    function closePreview() {
+
+        if (
+            !preview ||
+            preview.classList.contains('is-closing')
+        ) return;
+
+        const dialog = preview;
+
+        function finish() {
+
+            if (dialog.open) dialog.close();
+
+            dialog.remove();
+
+            if (preview === dialog) {
+                preview = null;
+            }
+        }
+
+        if (
+            window.matchMedia(
+                '(prefers-reduced-motion: reduce)'
+            ).matches
+        ) {
+            finish();
+            return;
+        }
+
+        dialog.classList.add('is-closing');
+
+        setTimeout(finish, 200);
+    }
+
+    /* 작품 표지 사전 로딩 */
+
+    function prepareCover(card) {
+
+        const imageUrl =
+            card.querySelector('.card-thumbnail')
+                ?.dataset.bg || '';
+
+        if (!imageUrl) return null;
+
+        const cachedImage =
+            typeof moboCoverPreviewCache !== 'undefined'
+                ? moboCoverPreviewCache.get(imageUrl)
+                : null;
+
+        const img = new Image();
+
+        img.className = 'mobo-preview-image';
+        img.alt = '';
+        img.draggable = false;
+
+        const ready = new Promise(resolve => {
+
+            let usedCache = !!cachedImage;
+
+            img.onload = async () => {
+
+                try {
+                    await img.decode();
+                } catch { }
+
+                resolve(img.naturalWidth > 0);
+            };
+
+            img.onerror = () => {
+
+                if (usedCache) {
+                    usedCache = false;
+                    img.src = imageUrl;
+                    return;
+                }
+
+                resolve(false);
+            };
+
+            // 저장된 이미지 캐시 우선 사용
+
+            img.src = cachedImage || imageUrl;
+        });
+
+        return { img, ready };
+    }
+
+    /* 작품 프리뷰 생성 */
+
+    function openPreview(card, cover = null) {
+
+        if (preview || !card.isConnected) return false;
+
+        if (
+            typeof HTMLDialogElement === 'undefined' ||
+            !HTMLDialogElement.prototype.showModal
+        ) return false;
+
+        const title = card.querySelector('.card-info .title');
+
+        const thumbnail =
+            card.querySelector('.card-thumbnail');
+
+        if (!title) return false;
+
+
+        /* 플랫폼 확인 */
+
+        const platform = Object.keys(platformNames)
+            .find(key => card.classList.contains(key + '-card'));
+
+
+        /* 기존에 저장된 작품 이미지 */
+
+        const imageUrl = thumbnail?.dataset.bg || '';
+
+
+        const dialog = document.createElement('dialog');
+
+        dialog.id = 'mobo-work-preview';
+        dialog.dataset.platform = platform || '';
+
+        dialog.setAttribute(
+            'aria-labelledby',
+            'mobo-preview-title'
+        );
+
+        dialog.innerHTML = `
+            <div class="mobo-preview-panel">
+
+                <button type="button"
+                    class="mobo-preview-close"
+                    aria-label="작품 미리보기 닫기">
+
+                    <i data-lucide="x"></i>
+
+                </button>
+
+                <div class="mobo-preview-copy">
+
+                    <span class="mobo-preview-platform"></span>
+
+                    <h2 id="mobo-preview-title"></h2>
+
+                </div>
+
+            </div>
+        `;
+
+
+        /* 작품 제목과 플랫폼명 */
+
+        dialog.querySelector(
+            '#mobo-preview-title'
+        ).textContent = title.textContent.trim();
+
+        dialog.querySelector(
+            '.mobo-preview-platform'
+        ).textContent = platformNames[platform] || 'MOBO';
+
+
+
+
+
+        /* 닫기 버튼 */
+
+        dialog.querySelector('.mobo-preview-close')
+            .addEventListener('click', closePreview);
+
+
+        /* 바깥 영역 터치 */
+
+        dialog.addEventListener('click', event => {
+
+            if (event.target === dialog) {
+                closePreview();
+            }
+        });
+
+
+        /* ESC 및 기본 닫기 요청 */
+
+        dialog.addEventListener('cancel', event => {
+
+            event.preventDefault();
+            closePreview();
+        });
+
+
+        preview = dialog;
+
+        async function revealPreview() {
+
+            if (cover) {
+
+                const loaded = await Promise.race([
+
+                    cover.ready,
+
+                    new Promise(resolve =>
+                        setTimeout(() => resolve(false), 700)
+                    )
+
+                ]);
+
+                if (loaded) {
+
+                    const panel = dialog.querySelector(
+                        '.mobo-preview-panel'
+                    );
+
+                    panel.prepend(cover.img);
+                    panel.classList.add('has-cover');
+                }
+            }
+
+            if (preview !== dialog) return;
+
+            document.body.appendChild(dialog);
+
+            try {
+
+                window.lucide?.createIcons();
+
+                dialog.showModal();
+
+            } catch (error) {
+
+                dialog.remove();
+                preview = null;
+            }
+        }
+
+        revealPreview();
+
+        return true;
+    }
+
+
+    /* 화면 터치 시작 */
+
+    document.addEventListener('pointerdown', event => {
+
+        clearTimeout(releaseTimer);
+
+        suppressClick = false;
+
+        cancelPress();
+
+        // PC 마우스에는 적용하지 않음
+
+        if (event.pointerType !== 'touch') return;
+
+        if (!event.isPrimary || preview) return;
+
+        if (
+            window.moboIsTourBlockingMiniGuide?.() ||
+            document.getElementById('mobo-tour-root')
+        ) return;
+
+
+        const card = event.target.closest(CARD_SELECTOR);
+
+        if (!card) return;
+
+
+        // 더보기, +1화, +1주 등 조작 버튼은 제외
+
+        if (
+            event.target.closest(
+                'button, input, select, textarea'
+            )
+        ) return;
+
+
+        press = {
+            card,
+            cover: prepareCover(card),
+            pointerId: event.pointerId,
+            x: event.clientX,
+            y: event.clientY
+        };
+
+
+        holdTimer = setTimeout(() => {
+
+            if (!press) return;
+
+            const targetCard = press.card;
+            const preparedCover = press.cover;
+
+            cancelPress();
+
+            if (openPreview(targetCard, preparedCover)) {
+
+                // 길게 누른 뒤 손을 떼면서
+                // 기존 작품 링크가 열리는 현상 방지
+
+                suppressClick = true;
+            }
+
+        }, HOLD_TIME);
+
+    }, true);
+
+
+    /* 손가락 이동 시 길게 누르기 취소 */
+
+    document.addEventListener('pointermove', event => {
+
+        if (!press) return;
+
+        if (press.pointerId !== event.pointerId) return;
+
+        const distance = Math.hypot(
+            event.clientX - press.x,
+            event.clientY - press.y
+        );
+
+        if (distance > MOVE_LIMIT) {
+            cancelPress();
+        }
+
+    }, { passive: true, capture: true });
+
+
+    /* 손가락을 뗐을 때 */
+
+    function endPress() {
+
+        cancelPress();
+
+        if (suppressClick) {
+
+            clearTimeout(releaseTimer);
+
+            releaseTimer = setTimeout(() => {
+                suppressClick = false;
+            }, 700);
+        }
+    }
+
+    document.addEventListener(
+        'pointerup',
+        endPress,
+        true
+    );
+
+    document.addEventListener(
+        'pointercancel',
+        endPress,
+        true
+    );
+
+
+    /* 길게 누른 직후 발생하는 클릭 차단 */
+
+    document.addEventListener('click', event => {
+
+        if (!suppressClick) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        suppressClick = false;
+
+    }, true);
+
+
+    /* 모바일 기본 컨텍스트 메뉴 방지 */
+
+    document.addEventListener('contextmenu', event => {
+
+        if (
+            (press || suppressClick) &&
+            (
+                event.target.closest(CARD_SELECTOR) ||
+                event.target.closest('#mobo-work-preview')
+            )
+        ) {
+            event.preventDefault();
+        }
+
+    }, true);
+
+
+    /* 스크롤 중에는 프리뷰 실행하지 않기 */
+
+    window.addEventListener(
+        'scroll',
+        cancelPress,
+        true
+    );
+
+    window.addEventListener(
+        'blur',
+        cancelPress
+    );
+
+})();
+
+// 여기서부터 건들지 말기 ----------------------------------------------
 
 /* =========================================================================
    🚚 [최종형] 유저 안심 실시간 현황 바 + 6초 안전 딜레이 통합 이사 시스템

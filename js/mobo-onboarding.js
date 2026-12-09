@@ -3193,17 +3193,60 @@
         }
 
         // 튜토리얼 완성 후 실제 측정 시간으로 변경
-        const estimatedTourTime = '';
+        /* 최초 튜토리얼 시작 화면 - 소요 시간 및 목차 */
 
-        if (!isFinal && estimatedTourTime) {
-            const duration = document.createElement('p');
+        if (!isFinal) {
 
-            duration.className = 'mobo-tour-duration';
-            duration.textContent =
-                `예상 소요 시간 · ${estimatedTourTime}`;
+            const overview = document.createElement('div');
+
+            overview.className = 'mobo-tour-overview-info';
+
+            overview.innerHTML = `
+        <div class="mobo-tour-duration">
+            <i data-lucide="clock"></i>
+            <span>약 5~10분 · 총 5개 챕터</span>
+        </div>
+
+        <div class="mobo-tour-chapter-list">
+
+            <div>
+                <span>01</span>
+                <strong>첫 작품 등록하기</strong>
+            </div>
+
+            <div>
+                <span>02</span>
+                <strong>등록한 작품 관리하기</strong>
+            </div>
+
+            <div>
+                <span>03</span>
+                <strong>내 재화 관리하기</strong>
+            </div>
+
+            <div>
+                <span>04</span>
+                <strong>빠른 차감과 정주행 계산기</strong>
+            </div>
+
+            <div>
+                <span>05</span>
+                <strong>백업 및 복구</strong>
+            </div>
+
+        </div>
+
+        <div class="mobo-tour-resume-notice">
+            <i data-lucide="info"></i>
+            <span>
+                중간에 나가도 진행하던 단계부터
+                이어할 수 있어요.
+            </span>
+        </div>
+    `;
 
             bg.querySelector('.mobo-tour-welcome-copy')
-                .appendChild(duration);
+                .appendChild(overview);
         }
 
         const startBtn = bg.querySelector('.mobo-tour-next');
