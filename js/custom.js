@@ -19834,6 +19834,11 @@ if (document.readyState === 'loading') {
                     const imageWidth = cover.img.naturalWidth;
                     const imageHeight = cover.img.naturalHeight;
 
+                    alert(
+                        `이미지 해상도: ${imageWidth} × ${imageHeight}px\n` +
+                        `화면 픽셀 밀도: ${window.devicePixelRatio}`
+                    );
+
                     if (imageWidth <= 320 || imageHeight <= 480) {
 
                         dialog.style.setProperty(
