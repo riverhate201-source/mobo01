@@ -54,6 +54,53 @@ async function moboReadProductionSubscribers(
     };
 }
 
+// Review-branch paged reader for the dispatch engine. The default remains
+// 50; a trusted caller may explicitly request a bounded larger review run.
+// No remote access occurs unless a caller supplies a real database adapter.
+const MAX_PAGED_DISPATCH_REVIEW = 1000;
+const DISPATCH_PAGE_SIZE = 100;
+async function moboReadPagedProductionSubscribers(db, maxSubscribers = MAX_SUBSCRIBERS) {
+    if (!db || typeof db.collection !== 'function') {
+        throw new Error('Firestore 연결이 없습니다.');
+    }
+    if (!Number.isSafeInteger(maxSubscribers) || maxSubscribers < 1 ||
+        maxSubscribers > MAX_PAGED_DISPATCH_REVIEW) {
+        throw new Error('구독자 조회 제한 설정 오류');
+    }
+    const base = db.collection('pushSubscriptions')
+        .where('enabled', '==', true).orderBy('__name__');
+    const docs = [], seen = new Set(), tokenCounts = new Map();
+    let scanned = 0, cursor = null;
+    for (;;) {
+        const limit = Math.min(DISPATCH_PAGE_SIZE, maxSubscribers - scanned + 1);
+        const query = cursor ? base.startAfter(cursor) : base;
+        const page = await query.limit(limit).get();
+        if (!Array.isArray(page?.docs) || page.size !== page.docs.length ||
+            page.size > limit) throw Error('Invalid dispatch page');
+        scanned += page.size;
+        if (scanned > maxSubscribers) throw Error('구독자 안전 조회 한도를 초과했습니다.');
+        for (const doc of page.docs) {
+            if (typeof doc.id !== 'string' || seen.has(doc.id) ||
+                typeof doc.data !== 'function') throw Error('Invalid dispatch cursor');
+            seen.add(doc.id);
+            const sub = doc.data();
+            // Compare all active registrations, even those lacking current consent.
+            if (sub?.enabled === true && typeof sub.token === 'string' &&
+                sub.token.trim().length >= 20) {
+                const token = sub.token.trim();
+                tokenCounts.set(token, (tokenCounts.get(token) || 0) + 1);
+            }
+            if (moboIsEligibleSubscriber(sub) &&
+                /^[A-Za-z0-9_-]{8,128}$/.test(doc.id)) {
+                docs.push({id: doc.id, data: () => sub});
+            }
+        }
+        if (page.size < limit) break;
+        cursor = page.docs[page.docs.length - 1];
+    }
+    return {docs, size: docs.length, scanned, skipped: scanned - docs.length, tokenCounts};
+}
+
 // In-memory self-test only. No remote Firebase or FCM access.
 async function runSelfTest() {
     const base = {
@@ -156,5 +203,6 @@ if (require.main === module) {
 
 module.exports = {
     moboIsEligibleSubscriber,
-    moboReadProductionSubscribers
+    moboReadProductionSubscribers,
+    moboReadPagedProductionSubscribers
 };
