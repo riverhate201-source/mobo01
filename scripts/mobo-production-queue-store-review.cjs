@@ -99,6 +99,27 @@ async function createOrReadRun(db,{date,slot,groups}={}){
         return {created:true,groupCount:refs.length,planned};
     });
 }
+// Trusted server-side orchestration candidate, not connected to a scheduler.
+// Separate read-only planning from writes; never pass task identities to logs.
+// Current review ceiling: 1000 registered devices, up to 10 groups.
+async function prepareQueueReview(db,{slot,clock=Date.now,maxSubscribers=1000}={}){
+    const {moboPlanQueueReview}=require('./mobo-auto-production-scaled-preview.cjs');
+    const {moboFixedSlotDue}=require('./mobo-auto-fixed-time-policy.cjs');
+    const {moboKSTDate}=require('./mobo-scheduler-clock.cjs');
+    if(!['SERIAL_EXPIRE','ATTENDANCE'].includes(slot)||typeof clock!=='function')
+        throw Error('Invalid queue preparation');
+    const kind=slot==='ATTENDANCE'?'attendance':'serial';
+    const now=clock(),date=moboKSTDate(now);
+    if(!moboFixedSlotDue(kind,now))return {status:'OUTSIDE_WINDOW',groupCount:0,planned:0};
+    const {stats,groups}=await moboPlanQueueReview({db,slot,clock:()=>now,maxSubscribers});
+    if(stats.candidates!==groups.flat().length||stats.plannedGroups!==groups.length)
+        throw Error('Queue plan summary mismatch');
+    const latest=clock();
+    if(moboKSTDate(latest)!==date||!moboFixedSlotDue(kind,latest))
+        return {status:'OUTSIDE_WINDOW',groupCount:0,planned:0};
+    const result=await createOrReadRun(db,{date,slot,groups});
+    return {status:result.created?'PREPARED':'EXISTING',groupCount:result.groupCount,planned:result.planned};
+}
 async function reconcileStoredGroup(db,{date,slot,index,now,expectedRevision}={}){
     // Validate identity before constructing a document path.
     const group=makeGroup({date,slot,index,planned:1});
@@ -184,7 +205,38 @@ async function runSelfTest(){
     const empty=await createOrReadRun(db,{date:'2026-12-11',slot,groups:[]});
     assert.deepEqual(empty,{created:true,groupCount:0,planned:0});
     console.log('PASS: atomic whole-slot manifest with 1000 synthetic tasks and immutable replay');
+    const planDate='2026-12-12';
+    const active=Array.from({length:101},(_,i)=>({
+        id:'SyntheticPlan_'+String(i).padStart(3,'0'),
+        sub:{enabled:true,consentVersion:1,timezone:'Asia/Seoul',attendance:true,
+            attendanceTime:'22:30',attendanceStatus:{date:planDate,lezhin:false,bomtoon:false},
+            token:'SYNTHETIC_PLAN_TOKEN_'+i}
+    }));
+    const adapter={...db,collection(name){
+        if(name!=='pushSubscriptions')return db.collection(name);
+        const query=(offset=0)=>({
+            startAfter(doc){return query(active.findIndex(r=>r.id===doc.id)+1);},
+            limit(n){return {async get(){
+                const docs=active.slice(offset,offset+n).map(r=>({id:r.id,data:()=>r.sub}));
+                return {docs,size:docs.length};
+            }};}
+        });
+        return {where(){return {orderBy(){return query();}};}};
+    }};
+    const at=time=>()=>Date.parse(planDate+'T'+time+':00+09:00');
+    assert.deepEqual(await prepareQueueReview(adapter,{slot,clock:at('22:29')}),
+        {status:'OUTSIDE_WINDOW',groupCount:0,planned:0});
+    assert.deepEqual(await prepareQueueReview(adapter,{slot,clock:at('22:30')}),
+        {status:'PREPARED',groupCount:2,planned:101});
+    assert.deepEqual(await prepareQueueReview(adapter,{slot,clock:at('22:31')}),
+        {status:'EXISTING',groupCount:2,planned:101});
+    const saved=await reconcileStoredGroup(adapter,{date:planDate,slot,index:0,
+        expectedRevision:0,now:at('22:35')()});
+    assert.equal(saved.summary.pending,100);
+    assert.equal(JSON.stringify(saved).includes('SyntheticPlan_'),false);
+    console.log('PASS: real paged candidate planner to atomic queue persistence and reconciliation (fake adapter)');
+
     console.log('PASS: immutable queue manifest, transaction adapter, concurrent create/update, claim recovery and expiry (fake storage only)');
 }
 if(require.main===module)runSelfTest().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={createOrReadGroup,createOrReadRun,reconcileStoredGroup,runSelfTest};
+module.exports={createOrReadGroup,createOrReadRun,prepareQueueReview,reconcileStoredGroup,runSelfTest};
