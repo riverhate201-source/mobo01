@@ -43,3 +43,4 @@ jobs:
           node scripts/mobo-production-recovery-review.cjs
           node scripts/mobo-production-capacity-review.cjs
           node scripts/mobo-production-queue-state-review.cjs
+          node scripts/mobo-production-queue-store-review.cjs
