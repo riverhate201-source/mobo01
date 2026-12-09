@@ -1,0 +1,124 @@
+'use strict';
+
+// Server-only queue storage candidate. No Firebase initialization, credentials,
+// Netlify entrypoint or sending. Only a supplied adapter is used. Never expose
+// this collection to browsers. Store minimal task identifiers, not tokens/titles.
+const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
+const {makeDeliveryKey}=require('./mobo-push-dedupe.cjs');
+const {makeGroup,reconcileGroup}=require('./mobo-production-queue-state-review.cjs');
+
+const GROUPS='pushWorkGroups';
+const CLAIMS='pushDeliveryClaims';
+
+function manifest({date,slot,index,tasks}={}){
+    if(!Array.isArray(tasks))throw Error('Invalid task manifest');
+    const group=makeGroup({date,slot,index,planned:tasks.length});
+    const allowed=slot==='ATTENDANCE'?['attendance']:['serial','expire'];
+    const seen=new Set(),uids=new Set();
+    const clean=tasks.map(task=>{
+        if(!task||task.date!==date||!allowed.includes(task.kind))throw Error('Invalid manifest task');
+        const key=makeDeliveryKey(task.uid,date,task.kind);
+        if(seen.has(key))throw Error('Duplicate manifest task');
+        seen.add(key);uids.add(task.uid);
+        return {uid:task.uid,date,kind:task.kind};
+    });
+    if(uids.size>100)throw Error('Group subscriber limit exceeded');
+    clean.sort((a,b)=>a.uid<b.uid?-1:a.uid>b.uid?1:a.kind<b.kind?-1:a.kind>b.kind?1:0);
+    const fingerprint=createHash('sha256').update(JSON.stringify(clean)).digest('hex');
+    return {group,tasks:clean,fingerprint,id:date+'_'+slot+'_'+String(index).padStart(3,'0')};
+}
+function validateStored(row,expected){
+    const check=manifest({...expected.group,tasks:row?.tasks});
+    if(row?.fingerprint!==expected.fingerprint||check.fingerprint!==expected.fingerprint||
+        ['version','date','slot','index','planned'].some(k=>row[k]!==expected.group[k]))
+        throw Error('Immutable queue manifest mismatch');
+    return row;
+}
+async function createOrReadGroup(db,input){
+    const m=manifest(input);
+    const ref=db.collection(GROUPS).doc(m.id);
+    return db.runTransaction(async tx=>{
+        const doc=await tx.get(ref);
+        if(doc.exists){
+            const row=validateStored(doc.data(),m);
+            return {created:false,state:row.state,revision:row.revision,planned:row.planned};
+        }
+        tx.create(ref,{...m.group,tasks:m.tasks,fingerprint:m.fingerprint});
+        return {created:true,state:'pending',revision:0,planned:m.group.planned};
+    });
+}
+async function reconcileStoredGroup(db,{date,slot,index,now,expectedRevision}={}){
+    // Validate identity before constructing a document path.
+    const group=makeGroup({date,slot,index,planned:1});
+    if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||!Number.isFinite(now))
+        throw Error('Invalid reconciliation request');
+    const ref=db.collection(GROUPS).doc(group.date+'_'+slot+'_'+String(index).padStart(3,'0'));
+    return db.runTransaction(async tx=>{
+        const doc=await tx.get(ref);
+        if(!doc.exists)throw Error('Missing queue group');
+        const row=doc.data();
+        const m=manifest({date,slot,index,tasks:row.tasks});
+        validateStored(row,m);
+        if(row.revision!==expectedRevision)return {applied:false,revision:row.revision};
+        const keys=m.tasks.map(t=>makeDeliveryKey(t.uid,t.date,t.kind));
+        // All reads precede the write, so a transaction can retry safely.
+        const snapshots=await tx.getAll(...keys.map(k=>db.collection(CLAIMS).doc(k)));
+        if(!Array.isArray(snapshots)||snapshots.length!==keys.length)throw Error('Invalid claim snapshots');
+        const claims=new Map(),seen=new Set(),expected=new Set(keys);
+        for(const snap of snapshots){
+            if(!expected.has(snap.id)||seen.has(snap.id)||typeof snap.exists!=='boolean')
+                throw Error('Invalid claim snapshot');
+            seen.add(snap.id);
+            if(snap.exists)claims.set(snap.id,snap.data());
+        }
+        const next=reconcileGroup(row,{tasks:m.tasks,claims,now});
+        tx.update(ref,{revision:next.revision,state:next.state,summary:next.summary});
+        return {applied:true,revision:next.revision,state:next.state,summary:next.summary};
+    });
+}
+
+async function runSelfTest(){
+    // Serialized in-memory transaction double. No real database or FCM.
+    const tables=new Map([[GROUPS,new Map()],[CLAIMS,new Map()]]);
+    let tail=Promise.resolve();
+    const snapshot=ref=>({id:ref.id,exists:tables.get(ref.name).has(ref.id),
+        data:()=>structuredClone(tables.get(ref.name).get(ref.id))});
+    const db={collection:name=>({doc:id=>({name,id})}),runTransaction(fn){
+        const run=tail.then(async()=>{
+            const writes=[];
+            const tx={get:async ref=>snapshot(ref),getAll:async(...refs)=>refs.map(snapshot).reverse(),
+                create:(ref,row)=>writes.push(()=>{assert.ok(!tables.get(ref.name).has(ref.id));tables.get(ref.name).set(ref.id,structuredClone(row));}),
+                update:(ref,row)=>writes.push(()=>tables.get(ref.name).set(ref.id,{...tables.get(ref.name).get(ref.id),...structuredClone(row)}))};
+            const result=await fn(tx);for(const w of writes)w();return result;
+        });
+        tail=run.catch(()=>{});return run;
+    }};
+    const date='2026-12-09',slot='ATTENDANCE',index=0;
+    const tasks=Array.from({length:100},(_,i)=>({uid:'SyntheticStorage_'+i,date,kind:'attendance'}));
+    const input={date,slot,index,tasks};
+    const created=await Promise.all([createOrReadGroup(db,input),createOrReadGroup(db,input)]);
+    assert.equal(created.filter(x=>x.created).length,1);
+    assert.equal(tables.get(GROUPS).size,1);
+    assert.equal((await createOrReadGroup(db,{...input,tasks:[...tasks].reverse()})).created,false);
+    await assert.rejects(()=>createOrReadGroup(db,{...input,tasks:tasks.slice(1)}),/manifest mismatch/);
+    await assert.rejects(()=>createOrReadGroup(db,{...input,tasks:[tasks[0],tasks[0]]}),/Duplicate/);
+    for(let i=0;i<70;i++)tables.get(CLAIMS).set(makeDeliveryKey(tasks[i].uid,date,'attendance'),
+        {version:1,date,kind:'attendance',status:i===69?'needs_review':'sent'});
+    const opts={date,slot,index,now:Date.parse(date+'T22:35:00+09:00'),expectedRevision:0};
+    const updates=await Promise.all([reconcileStoredGroup(db,opts),reconcileStoredGroup(db,opts)]);
+    assert.equal(updates.filter(x=>x.applied).length,1);
+    const applied=updates.find(x=>x.applied);
+    assert.equal(applied.summary.sent,69);
+    assert.equal(applied.summary.unresolved,1);
+    assert.equal(applied.summary.pending,30);
+    const late=await reconcileStoredGroup(db,{...opts,expectedRevision:1,now:Date.parse(date+'T22:50:00+09:00')});
+    assert.equal(late.summary.expired,30);
+    assert.equal(late.summary.pending,0);
+    assert.equal(late.state,'review');
+    assert.equal(JSON.stringify(late).includes('SyntheticStorage_'),false);
+    assert.equal(JSON.stringify([...tables.get(GROUPS).values()]).includes('token'),false);
+    console.log('PASS: immutable queue manifest, transaction adapter, concurrent create/update, claim recovery and expiry (fake storage only)');
+}
+if(require.main===module)runSelfTest().catch(e=>{console.error(e.message);process.exitCode=1;});
+module.exports={createOrReadGroup,reconcileStoredGroup,runSelfTest};
