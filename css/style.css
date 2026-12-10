@@ -12690,6 +12690,7 @@ body.dark-mode .mobo-work-title-tooltip {
 }
 
 /* PC 브랜드 롤링 선명도 개선 */
+/* PC 브랜드 롤링 선명도 개선 */
 @media (hover: hover) and (pointer: fine) {
 
     .mobo-brand-roll>span {
@@ -12698,26 +12699,38 @@ body.dark-mode .mobo-work-title-tooltip {
     }
 
     .mobo-brand-tagline {
-        animation-name: moboTaglineRollPC;
+        visibility: hidden;
+        animation-name: none;
     }
 
     .mobo-brand-name {
+        animation-name: none;
+    }
+
+    .mobo-brand-roll.is-brand-ready .mobo-brand-tagline {
+        visibility: visible;
+        animation-name: moboTaglineRollPC;
+    }
+
+    .mobo-brand-roll.is-brand-ready .mobo-brand-name {
         animation-name: moboLogoRollPC;
     }
 }
 
 @keyframes moboTaglineRollPC {
     0% {
-        top: 100%;
+        top: 40px;
+        animation-timing-function: steps(40, end);
     }
 
     22%,
     72% {
         top: 0;
+        animation-timing-function: steps(40, end);
     }
 
     100% {
-        top: -100%;
+        top: -40px;
     }
 }
 
@@ -12725,7 +12738,8 @@ body.dark-mode .mobo-work-title-tooltip {
 
     0%,
     72% {
-        top: 100%;
+        top: 40px;
+        animation-timing-function: steps(40, end);
     }
 
     100% {
@@ -12786,6 +12800,42 @@ body.dark-mode .mobo-work-title-tooltip {
         animation: none;
         clip-path: none;
     }
+}
+
+/* 요일 전체 작품 모달 - 독립 스크롤 유지 */
+
+#drawer-modal>.modal-content {
+    min-height: 0;
+    max-height: 75dvh !important;
+    overflow: hidden;
+}
+
+#drawer-modal #drawer-list {
+    min-height: 0;
+    overscroll-behavior: contain;
+}
+
+
+/* =========================================
+   MOBO 월말정산 - 독립 스크롤 그림자
+========================================= */
+
+/* 상단 스크롤 그림자 */
+#monthly-report-modal.mobo-extra-modal .mobo-extra-header::after {
+    height: 10px;
+    top: 100%;
+    background: linear-gradient(to bottom,
+            var(--work-scroll-shadow),
+            transparent);
+}
+
+/* 하단 스크롤 그림자 */
+#monthly-report-modal.mobo-extra-modal .mobo-extra-footer::before {
+    height: 10px;
+    bottom: 100%;
+    background: linear-gradient(to top,
+            var(--work-scroll-shadow),
+            transparent);
 }
 
 

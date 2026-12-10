@@ -133,7 +133,13 @@
         'work-cleanup': {
             allUsers: true,
             title: '여러 작품을 한 번에 관리해요!',
-            message: '삭제할 작품을 선택해 한꺼번에 정리할 수 있어요. 휴재 목록에서는 장기휴재 작품만 연재중으로 전환할 수도 있어요.'
+            message: '삭제할 작품을 선택해 한꺼번에 정리할 수 있어요.'
+        },
+
+        'hiatus-cleanup': {
+            allUsers: true,
+            title: '휴재 작품도 한 번에 관리해요!',
+            message: '장기휴재 작품만 선택해 한꺼번에 연재중으로 전환할 수 있어요. 더 이상 감상하지 않는 작품은 선택해서 삭제할 수도 있어요.'
         },
 
         'pending-schedule': {
@@ -1363,11 +1369,24 @@
                 modal.querySelector('#deduction-skip-notice')
             )
         },
+
         {
             id: 'finished-cleanup-modal',
             key: 'work-cleanup',
-            anchor: '.cleanup-modal-header'
+            anchor: '.cleanup-modal-header',
+            ready: modal => !modal.querySelector(
+                '#finished-cleanup-title'
+            )?.textContent.includes('휴재 작품 관리 및 정리')
         },
+        {
+            id: 'finished-cleanup-modal',
+            key: 'hiatus-cleanup',
+            anchor: '.cleanup-modal-header',
+            ready: modal => !!modal.querySelector(
+                '#finished-cleanup-title'
+            )?.textContent.includes('휴재 작품 관리 및 정리')
+        },
+
         {
             id: 'mobo-pending-schedule-modal',
             key: 'pending-schedule',
@@ -1537,12 +1556,14 @@
 
         for (const cfg of CONTEXT_MODALS) {
 
-            if (!visibleElement(
-                document.getElementById(cfg.id)
-            )) {
-                shownInOpenModal.delete(cfg.id);
-            }
+            const modal = document.getElementById(cfg.id);
 
+            if (
+                !visibleElement(modal) ||
+                (cfg.ready && !cfg.ready(modal))
+            ) {
+                shownInOpenModal.delete(cfg.key);
+            }
         }
 
         if (
@@ -1573,12 +1594,13 @@
         if (overlay) {
 
             const cfg = CONTEXT_MODALS.find(
-                item => item.id === overlay.id
+                item => item.id === overlay.id &&
+                    (!item.ready || item.ready(overlay))
             );
 
             if (
                 !cfg ||
-                shownInOpenModal.has(cfg.id) ||
+                shownInOpenModal.has(cfg.key) ||
                 !canShow(cfg.key) ||
                 (cfg.ready && !cfg.ready(overlay))
             ) return;
@@ -1595,7 +1617,7 @@
                 })
             ) {
 
-                shownInOpenModal.add(cfg.id);
+                shownInOpenModal.add(cfg.key);
 
             } else if (currentGuide === cfg.key) {
 

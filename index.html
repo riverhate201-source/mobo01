@@ -82,6 +82,49 @@
             </div>
         </div>
     </header>
+
+
+    <script>
+        (async function () {
+
+            if (!window.matchMedia(
+                '(hover: hover) and (pointer: fine)'
+            ).matches) return;
+
+            if (window.matchMedia(
+                '(prefers-reduced-motion: reduce)'
+            ).matches) return;
+
+            const brand = document.querySelector(
+                '.mobo-brand-roll'
+            );
+
+            if (!brand || !document.fonts) return;
+
+            try {
+
+                await Promise.all([
+                    document.fonts.load(
+                        '700 16px Pretendard',
+                        '나만의 웹툰 스케줄러'
+                    ),
+                    document.fonts.load(
+                        '700 32px OngleipParkDahyeon',
+                        'MOBO'
+                    )
+                ]);
+
+                requestAnimationFrame(() => {
+                    brand.classList.add('is-brand-ready');
+                });
+
+            } catch (error) {
+                console.warn('브랜드 폰트 로딩 실패', error);
+            }
+
+        })();
+    </script>
+
     <main>
         <div id="side-nav" class="nav-overlay" style="display:none;">
             <div class="nav-content">

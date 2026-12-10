@@ -2275,12 +2275,28 @@ function openNav() {
     }
 }
 
-function closeNav() {
+function closeNav(immediate = false) {
 
     const nav = document.getElementById('side-nav');
     const topBar = document.querySelector('.top-util-bar');
 
     if (!nav) return;
+
+    // 다른 모달로 전환할 때 메뉴 즉시 닫기
+    if (immediate === true) {
+
+        clearTimeout(moboNavCloseTimer);
+        moboNavCloseTimer = null;
+
+        nav.style.display = 'none';
+        nav.classList.remove('is-closing');
+
+        if (topBar) topBar.style.opacity = '1';
+
+        window.moboMiniGuide?.hide();
+
+        return;
+    }
 
     // 이미 닫혀 있거나 닫는 중이면 중복 실행 방지
     if (
@@ -13881,6 +13897,8 @@ async function saveWorkFinal(buyCount = null) {
             controller.abort();
         }, 40000);
 
+
+
         try {
 
             finalImgUrl = await uploadImageToImgBB(
@@ -15878,7 +15896,7 @@ setInterval(() => {
 // 🌟 [교체] 개별 저장 버튼이 달린 월말정산 영수증 띄우기!
 // [신규 기능] 이번 달 월말정산 예쁜 영수증 띄우기!
 function showMonthlyReport() {
-    closeNav();
+    closeNav(true);
 
     const todayKST = getKSTDate();
     const monthKey = `${todayKST.getFullYear()}-${String(todayKST.getMonth() + 1).padStart(2, '0')}`;
@@ -19192,7 +19210,6 @@ function moboConnectExtraModals() {
     const configs = [
         ['deduction-modal', '#deduction-msg', '.modal-btns'],
         ['search-modal', '#search-result-list'],
-        ['drawer-modal', '#drawer-list'],
         ['reorder-modal', '#reorder-list'],
 
         ['finished-cleanup-modal',
