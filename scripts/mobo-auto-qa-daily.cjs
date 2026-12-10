@@ -42,7 +42,7 @@ function buildMessage(item,token){
     const title='MoBo QA 자동 '+NAMES[item.kind]+' 알림';
     const body=item.kind==='serial'?'확인할 연재 작품 '+item.count+'개가 있어요.':
         item.kind==='expire'?'소멸 예정 재화가 있는 플랫폼 '+item.count+'개를 확인해 주세요.':
-        '오늘 출석 기록을 확인해 주세요.';
+        [item.missingLezhin===true?'레진':'',item.missingBomtoon===true?'봄툰':''].filter(Boolean).join('·')+' 출석 기록이 아직 남아 있어요. 자정 전에 확인해 주세요.';
     const tag='mobo-qa-daily-'+item.kind;
     const headers={TTL:'600',Urgency:'high'};
     if(item.i===0)return {token,data:{moboQaProbe:'DAILY_TEST',kind:item.kind,title,body},webpush:{headers}};
@@ -157,6 +157,11 @@ async function selfTest(){
     assert.equal(simultaneous.reduce((n,x)=>n+x.acceptedByFCM,0),1);
     assert.equal(simultaneous.reduce((n,x)=>n+x.alreadyClaimed,0),1);
     assert.equal(sent[2].data.kind,'attendance');assert.equal(sent.length,3);assert.equal(records.size,3);
+    assert.equal(sent[2].data.body,'레진·봄툰 출석 기록이 아직 남아 있어요. 자정 전에 확인해 주세요.');
+    for(const [missingLezhin,missingBomtoon,name] of [[true,false,'레진'],[false,true,'봄툰'],[true,true,'레진·봄툰']]){
+        const message=buildMessage({i:0,kind:'attendance',missingLezhin,missingBomtoon},subs[0].token);
+        assert.equal(message.data.body,name+' 출석 기록이 아직 남아 있어요. 자정 전에 확인해 주세요.');
+    }
     assert.equal(buildMessage({i:0,kind:'expire',count:1},subs[0].token).data.kind,'expire');
     subs[0].attendanceStatus={date,lezhin:true,bomtoon:true};
     assert.equal((await handle(b)).planned,0);
