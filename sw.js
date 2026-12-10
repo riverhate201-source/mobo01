@@ -206,7 +206,7 @@ moboFirebaseMessaging.onBackgroundMessage(async payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v99';
+const CACHE_NAME = 'mobo-qa-cache-v103';
 const DYNAMIC_CACHE = 'mobo-dynamic-v19'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
@@ -259,7 +259,13 @@ const urlsToCache = [
 
 self.addEventListener('install', event => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
+        caches.open(CACHE_NAME).then(cache =>
+            cache.addAll(
+                urlsToCache.map(url =>
+                    new Request(url, { cache: 'reload' })
+                )
+            )
+        )
     );
     self.skipWaiting();
 });
@@ -289,6 +295,15 @@ self.addEventListener('fetch', event => {
 
     // 업데이트 공지는 이전 캐시 대신 서버에서 직접 확인
     const requestUrl = new URL(event.request.url);
+
+    // 비상용 표지 다운로드는 일반 동적 캐시에 중복 저장하지 않음
+    if (
+        requestUrl.hostname === 'i.ibb.co' &&
+        event.request.mode === 'cors' &&
+        event.request.cache === 'no-store'
+    ) {
+        return;
+    }
 
 
     // 사용 가이드는 최신 버전 우선 불러오기

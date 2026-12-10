@@ -7357,6 +7357,13 @@ function saveData(silent = false) {
         moboQueueScheduleAutoSync();
     }
 
+    // 작품 데이터 저장 성공 후 비상 표지 관리
+    if (
+        typeof moboScheduleEmergencyTracking === 'function'
+    ) {
+        moboScheduleEmergencyTracking();
+    }
+
     return true;
 }
 
@@ -7853,6 +7860,1048 @@ function isWorkOnBreakForViewedDay(work, dayStr) {
 }
 
 
+/* =========================================
+   MOBO - 저용량 표지 비상 저장소
+========================================= */
+
+const MOBO_EMERGENCY_COVER_LIMIT = 30 * 1024;
+const MOBO_EMERGENCY_TOTAL_LIMIT = 30 * 1024 * 1024;
+const MOBO_EMERGENCY_QUALITY_VERSION = 2;
+
+
+// 비상 저장소 연결
+
+function moboOpenEmergencyDB() {
+
+    return new Promise((resolve, reject) => {
+
+        const request = indexedDB.open(
+            'mobo-cover-emergency-v1', 1
+        );
+
+        request.onupgradeneeded = () => {
+
+            const db = request.result;
+
+            if (!db.objectStoreNames.contains('covers')) {
+                db.createObjectStore('covers');
+            }
+
+            if (!db.objectStoreNames.contains('meta')) {
+                db.createObjectStore('meta');
+            }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+
+    });
+}
+
+
+// 비상용 이미지 압축
+
+async function moboCompressEmergencyCover(blob) {
+
+    const objectUrl = URL.createObjectURL(blob);
+
+    try {
+
+        const image = new Image();
+        image.src = objectUrl;
+
+        await image.decode();
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        if (!ctx) return null;
+
+        for (const width of [320, 256, 192]) {
+
+            const ratio = Math.min(
+                width / image.naturalWidth,
+                (width * 1.5) / image.naturalHeight,
+                1
+            );
+
+            canvas.width = Math.max(
+                1, Math.round(image.naturalWidth * ratio)
+            );
+
+            canvas.height = Math.max(
+                1, Math.round(image.naturalHeight * ratio)
+            );
+
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.drawImage(
+                image, 0, 0, canvas.width, canvas.height
+            );
+
+            for (const quality of [0.8, 0.72, 0.64, 0.55, 0.45]) {
+
+                const compressed = await new Promise(resolve => {
+                    canvas.toBlob(resolve, 'image/jpeg', quality);
+                });
+
+                if (
+                    compressed &&
+                    compressed.size > 0 &&
+                    compressed.size <= MOBO_EMERGENCY_COVER_LIMIT
+                ) {
+                    return compressed;
+                }
+            }
+        }
+
+        return null;
+
+    } finally {
+
+        URL.revokeObjectURL(objectUrl);
+
+    }
+}
+
+
+// 비상 표지 저장 및 전체 용량 제한
+
+async function moboSaveEmergencyCover(url, source) {
+
+    let db;
+
+    try {
+
+        const parsed = new URL(url);
+
+        if (
+            parsed.protocol !== 'https:' ||
+            parsed.hostname !== 'i.ibb.co' ||
+            !(source instanceof Blob) ||
+            !source.type.startsWith('image/')
+        ) return false;
+
+        const blob = await moboCompressEmergencyCover(source);
+
+        if (!blob) return false;
+
+        db = await moboOpenEmergencyDB();
+
+        return await new Promise((resolve, reject) => {
+
+            const tx = db.transaction(
+                ['covers', 'meta'], 'readwrite'
+            );
+
+            const covers = tx.objectStore('covers');
+            const meta = tx.objectStore('meta');
+
+            let saved = false;
+
+            tx.oncomplete = () => resolve(saved);
+            tx.onabort = () => reject(tx.error);
+
+            const existing = covers.get(url);
+
+
+            existing.onsuccess = () => {
+
+                const oldBlob = existing.result;
+
+                const quality = meta.get('quality:' + url);
+
+                quality.onsuccess = () => {
+
+                    // 이미 개선된 표지는 중복 저장하지 않음
+                    if (
+                        oldBlob instanceof Blob &&
+                        quality.result === MOBO_EMERGENCY_QUALITY_VERSION
+                    ) {
+                        saved = true;
+                        return;
+                    }
+
+                    const usage = meta.get('totalBytes');
+
+                    usage.onsuccess = () => {
+
+                        const total = usage.result ?? 0;
+
+                        const oldBytes =
+                            oldBlob instanceof Blob
+                                ? oldBlob.size
+                                : 0;
+
+                        // 교체되는 기존 이미지 용량 제외
+                        const nextTotal =
+                            total - oldBytes + blob.size;
+
+                        if (
+                            !Number.isSafeInteger(total) ||
+                            total < oldBytes ||
+                            nextTotal > MOBO_EMERGENCY_TOTAL_LIMIT
+                        ) return;
+
+                        // 정상적으로 확보한 새 이미지로 교체
+                        covers.put(blob, url);
+
+                        meta.put(
+                            nextTotal,
+                            'totalBytes'
+                        );
+
+                        meta.put(
+                            MOBO_EMERGENCY_QUALITY_VERSION,
+                            'quality:' + url
+                        );
+
+                        saved = true;
+                    };
+                };
+            };
+
+        });
+
+    } catch (error) {
+
+        console.warn('[MoBo] 비상 표지 저장 실패', error);
+
+        return false;
+
+    } finally {
+
+        db?.close();
+
+    }
+}
+
+
+// ==========================================
+// MOBO - 기존 표지 비상 저장 자동 확보
+// ==========================================
+
+// 동일 세션 내 중복 요청 방지
+const moboEmergencyAttempted = new Set();
+
+// 이미지 다운로드를 한 장씩 순차 처리
+let moboEmergencyQueue = Promise.resolve();
+
+
+// 기존 비상 표지 및 저장 용량 확인
+async function moboGetEmergencyStatus(url) {
+
+    const db = await moboOpenEmergencyDB();
+
+    try {
+
+        return await new Promise((resolve, reject) => {
+
+            const tx = db.transaction(
+                ['covers', 'meta'], 'readonly'
+            );
+
+            const existing = tx
+                .objectStore('covers')
+                .getKey(url);
+
+            const usage = tx
+                .objectStore('meta')
+                .get('totalBytes');
+
+            const quality = tx
+                .objectStore('meta')
+                .get('quality:' + url);
+
+            tx.oncomplete = () => {
+
+                resolve({
+                    exists:
+                        existing.result !== undefined &&
+                        quality.result === MOBO_EMERGENCY_QUALITY_VERSION,
+
+                    totalBytes: usage.result ?? 0
+                });
+
+            };
+
+            tx.onabort = () => reject(tx.error);
+
+        });
+
+    } finally {
+
+        db.close();
+
+    }
+}
+
+
+// 정상적으로 로딩된 표지의 비상용 사본 확보
+function moboQueueEmergencyCover(url) {
+
+    try {
+
+        const parsed = new URL(url);
+
+        if (
+            parsed.protocol !== 'https:' ||
+            parsed.hostname !== 'i.ibb.co' ||
+            !navigator.onLine ||
+            moboEmergencyAttempted.has(url)
+        ) return;
+
+    } catch {
+
+        return;
+
+    }
+
+    moboEmergencyAttempted.add(url);
+
+    moboEmergencyQueue = moboEmergencyQueue
+        .then(async () => {
+
+            if (!navigator.onLine) return;
+
+            const status =
+                await moboGetEmergencyStatus(url);
+
+            // 이미 저장한 표지는 다시 다운로드하지 않음
+            if (
+                status.exists ||
+                status.totalBytes >= MOBO_EMERGENCY_TOTAL_LIMIT
+            ) return;
+
+            const controller = new AbortController();
+
+            const timer = setTimeout(
+                () => controller.abort(),
+                15000
+            );
+
+            try {
+
+                const response = await fetch(url, {
+                    mode: 'cors',
+                    credentials: 'omit',
+                    cache: 'no-store',
+                    signal: controller.signal
+                });
+
+                // 정상적인 이미지 응답만 저장
+                if (
+                    !response.ok ||
+                    !response.headers
+                        .get('content-type')
+                        ?.startsWith('image/')
+                ) return;
+
+                const blob = await response.blob();
+
+                const saved =
+                    await moboSaveEmergencyCover(url, blob);
+
+                if (saved) {
+
+                    console.log(
+                        '[MoBo] 비상 표지 저장 완료:',
+                        url
+                    );
+
+                }
+
+            } finally {
+
+                clearTimeout(timer);
+
+            }
+
+        })
+        .catch(error => {
+
+            console.warn(
+                '[MoBo] 비상 표지 확보 건너뜀:',
+                error
+            );
+
+        });
+}
+
+
+// ==========================================
+// MOBO - 비상 표지 불러오기 및 화면 표시
+// ==========================================
+
+async function moboReadEmergencyCover(url) {
+
+    let db;
+
+    try {
+
+        db = await moboOpenEmergencyDB();
+
+        return await new Promise((resolve, reject) => {
+
+            const tx = db.transaction(
+                'covers', 'readonly'
+            );
+
+            const request = tx
+                .objectStore('covers')
+                .get(url);
+
+            tx.oncomplete = () => {
+
+                const blob = request.result;
+
+                resolve(
+                    blob instanceof Blob &&
+                        blob.size > 0 &&
+                        blob.size <= MOBO_EMERGENCY_COVER_LIMIT
+                        ? blob
+                        : null
+                );
+
+            };
+
+            tx.onabort = () => reject(tx.error);
+
+        });
+
+    } catch {
+
+        return null;
+
+    } finally {
+
+        db?.close();
+
+    }
+}
+
+
+// 메인 카드에 비상용 표지 추가
+
+async function moboApplyEmergencyBackground(element) {
+
+    if (!element) return;
+
+    const url = element.dataset.bg;
+
+    try {
+
+        const parsed = new URL(url);
+
+        if (
+            parsed.protocol !== 'https:' ||
+            parsed.hostname !== 'i.ibb.co'
+        ) return;
+
+        const blob = await moboReadEmergencyCover(url);
+
+        if (!blob) return;
+
+        const emergency = await new Promise(
+            (resolve, reject) => {
+
+                const reader = new FileReader();
+
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error);
+
+                reader.readAsDataURL(blob);
+
+            }
+        );
+
+        // 화면 전환 중 다른 작품으로 바뀌었는지 확인
+        if (
+            !element.isConnected ||
+            element.dataset.bg !== url ||
+            element.classList.contains('lazy-bg')
+        ) return;
+
+        const preview =
+            moboCoverPreviewCache.get(url);
+
+        const layers = [
+            url,
+            preview,
+            emergency
+        ].filter(Boolean);
+
+        // 기존 고화질 → 임시 표지 → 비상 표지
+        element.style.backgroundImage = layers
+            .map(source => `url(${JSON.stringify(source)})`)
+            .join(', ');
+
+    } catch {
+
+        // 비상 표지 오류가 기존 화면에 영향을 주지 않음
+
+    }
+}
+
+
+// ==========================================
+// MOBO - 수정창 및 확대 화면 비상 표지
+// ==========================================
+
+const moboCoverImageRequests = new WeakMap();
+
+function moboLoadCoverImage(img, url) {
+
+    const previous = moboCoverImageRequests.get(img);
+
+    // 같은 이미지 중복 로딩 방지
+    if (url && previous?.url === url) {
+        return previous.ready;
+    }
+
+    previous?.cancel();
+
+    img.onload = null;
+    img.onerror = null;
+
+    if (!url) {
+
+        moboCoverImageRequests.delete(img);
+        img.removeAttribute('src');
+
+        return Promise.resolve(false);
+    }
+
+    let finish;
+
+    const ready = new Promise(resolve => {
+        finish = resolve;
+    });
+
+    const request = {
+        url,
+        ready,
+        cancel: () => finish(false)
+    };
+
+    moboCoverImageRequests.set(img, request);
+
+    const isCurrent = () =>
+        moboCoverImageRequests.get(img) === request;
+
+    function failed() {
+
+        if (!isCurrent()) return;
+
+        img.onload = null;
+        img.onerror = null;
+
+        moboCoverImageRequests.delete(img);
+
+        finish(false);
+    }
+
+    function display(source, onError) {
+
+        if (!isCurrent()) return;
+
+        img.onload = () => {
+
+            if (!isCurrent()) return;
+
+            img.onload = null;
+            img.onerror = null;
+
+            finish(img.naturalWidth > 0);
+        };
+
+        img.onerror = onError;
+
+        img.src = source;
+    }
+
+    // 저용량 비상 표지 불러오기
+    async function useEmergency() {
+
+        try {
+
+            const blob =
+                await moboReadEmergencyCover(url);
+
+            if (!isCurrent()) return;
+
+            if (!blob) {
+                failed();
+                return;
+            }
+
+            const source = await new Promise(
+                (resolve, reject) => {
+
+                    const reader = new FileReader();
+
+                    reader.onload = () =>
+                        resolve(reader.result);
+
+                    reader.onerror = () =>
+                        reject(reader.error);
+
+                    reader.readAsDataURL(blob);
+                }
+            );
+
+            display(source, failed);
+
+        } catch {
+
+            failed();
+
+        }
+    }
+
+    // 기존 임시 표지가 있으면 먼저 활용
+    function useLocalPreview() {
+
+        const preview =
+            moboCoverPreviewCache.get(url);
+
+        if (preview && preview !== url) {
+
+            display(preview, useEmergency);
+
+        } else {
+
+            useEmergency();
+
+        }
+    }
+
+    // 고화질 원본 우선 표시
+    display(url, useLocalPreview);
+
+    return ready;
+}
+
+
+// ==========================================
+// MOBO - 비상 표지 저장소 사용량 검사
+// ==========================================
+
+// 현재 저장된 전체 작품의 이미지 주소 수집
+function moboGetEmergencyCoverReferences() {
+
+    const raw = localStorage.getItem(STORAGE_KEY);
+
+    if (!raw) {
+        throw new Error('저장된 작품 데이터 없음');
+    }
+
+    const saved = JSON.parse(raw);
+
+    if (
+        !saved.state ||
+        typeof saved.state !== 'object'
+    ) {
+        throw new Error('작품 데이터 확인 실패');
+    }
+
+    const urls = new Set();
+
+    // 숨겨진 플랫폼과 모든 요일 포함
+    for (const platform of [
+        'lezhin', 'bomtoon', 'ridi', 'mrblue'
+    ]) {
+
+        const dayMap = saved.state[platform];
+
+        if (
+            !dayMap ||
+            typeof dayMap !== 'object' ||
+            Array.isArray(dayMap)
+        ) {
+            throw new Error('플랫폼 데이터 확인 실패');
+        }
+
+        for (const works of Object.values(dayMap)) {
+
+            if (!Array.isArray(works)) {
+                throw new Error('작품 목록 확인 실패');
+            }
+
+            for (const work of works) {
+
+                if (!work || typeof work !== 'object') {
+                    throw new Error('작품 정보 확인 실패');
+                }
+
+                if (
+                    typeof work.img === 'string' &&
+                    work.img.startsWith('https://i.ibb.co/')
+                ) {
+                    urls.add(work.img);
+                }
+
+            }
+        }
+    }
+
+    return urls;
+}
+
+
+// 비상 저장소 실제 사용량 검사
+async function moboInspectEmergencyStorage() {
+
+    let db;
+
+    try {
+
+        const snapshot =
+            localStorage.getItem(STORAGE_KEY);
+
+        const references =
+            moboGetEmergencyCoverReferences();
+
+        db = await moboOpenEmergencyDB();
+
+        return await new Promise((resolve, reject) => {
+
+            const tx = db.transaction(
+                ['covers', 'meta'], 'readonly'
+            );
+
+            const covers = tx.objectStore('covers');
+            const meta = tx.objectStore('meta');
+
+            const usage = meta.get('totalBytes');
+
+            const cursor = covers.openCursor();
+
+            let count = 0;
+            let totalBytes = 0;
+            let activeCount = 0;
+            let orphanCount = 0;
+            let orphanBytes = 0;
+
+            cursor.onsuccess = () => {
+
+                const entry = cursor.result;
+
+                if (!entry) return;
+
+                const blob = entry.value;
+
+                if (blob instanceof Blob) {
+
+                    count++;
+                    totalBytes += blob.size;
+
+                    if (references.has(entry.key)) {
+
+                        activeCount++;
+
+                    } else {
+
+                        orphanCount++;
+                        orphanBytes += blob.size;
+
+                    }
+                }
+
+                entry.continue();
+            };
+
+            tx.oncomplete = () => {
+
+                if (
+                    localStorage.getItem(STORAGE_KEY)
+                    !== snapshot
+                ) {
+                    reject(new Error(
+                        '검사 중 작품 데이터 변경'
+                    ));
+                    return;
+                }
+
+                resolve({
+                    count,
+                    totalBytes,
+                    activeCount,
+                    orphanCount,
+                    orphanBytes,
+
+                    missingCount:
+                        references.size - activeCount,
+
+                    recordedBytes:
+                        usage.result ?? 0,
+
+                    limit:
+                        MOBO_EMERGENCY_TOTAL_LIMIT
+                });
+
+            };
+
+            tx.onabort = () => reject(tx.error);
+
+        });
+
+    } catch (error) {
+
+        console.warn(
+            '[MoBo] 비상 저장소 검사 실패:',
+            error
+        );
+
+        return null;
+
+    } finally {
+
+        db?.close();
+
+    }
+}
+
+
+// ==========================================
+// MOBO - 비상 표지 정리 유예 기간 관리
+// ==========================================
+
+const MOBO_EMERGENCY_GRACE_MS =
+    7 * 24 * 60 * 60 * 1000;
+
+
+// 사용하지 않는 비상 표지 추적
+
+async function moboTrackEmergencyOrphans() {
+
+    let db;
+
+    try {
+
+        db = await moboOpenEmergencyDB();
+
+        const snapshot =
+            localStorage.getItem(STORAGE_KEY);
+
+        const references =
+            moboGetEmergencyCoverReferences();
+
+        const now = Date.now();
+
+        return await new Promise((resolve, reject) => {
+
+            const tx = db.transaction(
+                ['covers', 'meta'], 'readwrite'
+            );
+
+            const covers = tx.objectStore('covers');
+            const meta = tx.objectStore('meta');
+
+            let pending = 0;
+            let eligible = 0;
+
+            const cursor = covers.openCursor();
+
+            cursor.onsuccess = () => {
+
+                // 검사 중 작품 데이터가 바뀌면 중단
+                if (
+                    localStorage.getItem(STORAGE_KEY)
+                    !== snapshot
+                ) {
+                    tx.abort();
+                    return;
+                }
+
+                const entry = cursor.result;
+
+                if (!entry) return;
+
+                const url = entry.key;
+                const marker = 'orphanSince:' + url;
+
+                // 현재 등록된 작품의 표지는 계속 보호
+                if (references.has(url)) {
+
+                    meta.delete(marker);
+
+                    entry.continue();
+                    return;
+                }
+
+                // 사용하지 않는 표지의 최초 확인 날짜
+                const request = meta.get(marker);
+
+                request.onsuccess = () => {
+
+                    const since = request.result;
+
+                    if (
+                        !Number.isFinite(since) ||
+                        since <= 0 ||
+                        since > now
+                    ) {
+
+                        meta.put(now, marker);
+                        pending++;
+
+                    } else if (
+                        now - since >=
+                        MOBO_EMERGENCY_GRACE_MS
+                    ) {
+
+                        eligible++;
+
+                    } else {
+
+                        pending++;
+
+                    }
+
+                    entry.continue();
+                };
+            };
+
+            tx.oncomplete = () => {
+
+                resolve({
+                    pending,
+                    eligible
+                });
+
+            };
+
+            tx.onabort = () => reject(tx.error);
+
+        });
+
+    } catch (error) {
+
+        console.warn(
+            '[MoBo] 비상 표지 정리 검사 중단:',
+            error
+        );
+
+        return null;
+
+    } finally {
+
+        db?.close();
+
+    }
+}
+
+
+// ==========================================
+// MOBO - 비상 표지 정리 후보 자동 관리
+// ==========================================
+
+let moboEmergencyTrackingTimer = null;
+
+let moboEmergencyTrackingRunning = false;
+
+let moboEmergencyLastReferences = null;
+
+
+function moboScheduleEmergencyTracking(force = false) {
+
+    clearTimeout(moboEmergencyTrackingTimer);
+
+    moboEmergencyTrackingTimer = setTimeout(
+        async () => {
+
+            if (moboEmergencyTrackingRunning) {
+
+                moboScheduleEmergencyTracking(force);
+                return;
+
+            }
+
+            try {
+
+                // 오래된 탭에서는 정리 후보 변경 금지
+                if (moboMainTabIsStale()) return;
+
+                // 작품 저장 및 삭제 실행 취소 중에는 보류
+                if (
+                    moboWorkSaving ||
+                    stateBackupForUndo
+                ) {
+
+                    moboScheduleEmergencyTracking(force);
+                    return;
+
+                }
+
+                const references = JSON.stringify(
+                    [...moboGetEmergencyCoverReferences()]
+                        .sort()
+                );
+
+                // 이미지 주소에 변화가 없다면 검사 생략
+                if (
+                    !force &&
+                    references === moboEmergencyLastReferences
+                ) return;
+
+                moboEmergencyTrackingRunning = true;
+
+                const result =
+                    await moboTrackEmergencyOrphans();
+
+                if (result) {
+
+                    moboEmergencyLastReferences =
+                        references;
+
+                    console.log(
+                        '[MoBo] 비상 표지 정리 후보:',
+                        result
+                    );
+
+                }
+
+            } catch (error) {
+
+                console.warn(
+                    '[MoBo] 비상 표지 관리 건너뜀:',
+                    error
+                );
+
+            } finally {
+
+                moboEmergencyTrackingRunning = false;
+
+            }
+
+        },
+        2000
+    );
+}
+
+
+// 앱 실행 시 정리 후보 검사
+window.addEventListener('load', () => {
+
+    moboScheduleEmergencyTracking(true);
+
+});
+
+
+// 앱을 다시 활성화했을 때 유예 기간 재확인
+document.addEventListener('visibilitychange', () => {
+
+    if (document.visibilityState === 'visible') {
+
+        moboScheduleEmergencyTracking(true);
+
+    }
+
+});
+
+
 // 새로 저장한 작품 표지 임시 캐시
 const moboCoverPreviewCache = new Map();
 
@@ -7886,6 +8935,13 @@ function moboKeepCoverWarm(url) {
     const image = new Image();
 
     moboSessionCoverCache.set(url, image);
+
+    // 정상적으로 불러온 표지만 비상 저장
+    image.onload = () => {
+        if (image.naturalWidth > 0) {
+            moboQueueEmergencyCover(url);
+        }
+    };
 
     image.onerror = () => {
 
@@ -7989,6 +9045,8 @@ const moboCoverCacheReady = new Promise(resolve => {
                     `url('${url}'), url('${preview}')`;
 
                 thumb.classList.remove('lazy-bg');
+
+                moboApplyEmergencyBackground(thumb);
             });
 
             resolve(db);
@@ -8190,6 +9248,8 @@ async function moboTryFinalizeCover(url, preview) {
                 `url('${url}')`;
 
             thumb.classList.remove('lazy-bg');
+
+            moboApplyEmergencyBackground(thumb);
 
         });
 
@@ -8994,6 +10054,15 @@ function renderList(platform) {
         }
 
         listEl.appendChild(card);
+
+        // 이미 로딩된 카드에도 비상 표지 적용
+        if (
+            thumbnail &&
+            work.img &&
+            !thumbnail.classList.contains('lazy-bg')
+        ) {
+            moboApplyEmergencyBackground(thumbnail);
+        }
     });
 
     checkScrollArrows();
@@ -10926,11 +11995,13 @@ function moboRefreshPhotoUI() {
     );
 
     if (hasCover) {
-        if (preview.getAttribute('src') !== tempImg) {
-            preview.src = tempImg;
-        }
+
+        moboLoadCoverImage(preview, tempImg);
+
     } else {
-        preview.removeAttribute('src');
+
+        moboLoadCoverImage(preview, '');
+
     }
 
     preview.hidden = !hasCover;
@@ -11008,7 +12079,7 @@ function moboSetCoverMenu(open, restoreFocus = false) {
             actions.hidden = true;
             actions.classList.remove('is-closing');
 
-            focus.removeAttribute('src');
+            moboLoadCoverImage(focus, '');
 
             moboCoverCloseTimer = null;
 
@@ -11072,7 +12143,7 @@ function moboSetCoverMenu(open, restoreFocus = false) {
     document.body.appendChild(actions);
 
     // 표지를 밝게 강조
-    focus.src = tempImg;
+    moboLoadCoverImage(focus, tempImg);
 
     focus.style.left = `${rect.left}px`;
     focus.style.top = `${rect.top}px`;
@@ -17844,7 +18915,56 @@ async function uploadImageToImgBB(base64Data, signal) {
             throw new Error(data.error.message);
         }
 
-        return data.data.url;
+
+        // ImgBB 업로드 성공 주소
+        const uploadedUrl = data.data.url;
+
+        // 업로드에 사용한 이미지로 비상용 표지 저장
+        // 비상 저장 실패가 기존 작품 등록을 막지 않도록 보호
+        let emergencyTimer;
+
+        try {
+
+            const saved = await Promise.race([
+
+                moboSaveEmergencyCover(
+                    uploadedUrl,
+                    fileBlob
+                ),
+
+                new Promise(resolve => {
+                    emergencyTimer = setTimeout(
+                        () => resolve(false),
+                        2000
+                    );
+                })
+
+            ]);
+
+            if (saved) {
+
+                console.log(
+                    '[MoBo] 신규 비상 표지 저장 완료:',
+                    uploadedUrl
+                );
+
+            }
+
+        } catch (error) {
+
+            console.warn(
+                '[MoBo] 신규 비상 표지 저장 건너뜀:',
+                error
+            );
+
+        } finally {
+
+            clearTimeout(emergencyTimer);
+
+        }
+
+        return uploadedUrl;
+
 
     } catch (error) {
         console.error("업로드 함수 에러:", error);
@@ -19855,6 +20975,7 @@ if (document.readyState === 'loading') {
 
     /* 작품 표지 사전 로딩 */
 
+
     function prepareCover(card) {
 
         const imageUrl =
@@ -19863,48 +20984,18 @@ if (document.readyState === 'loading') {
 
         if (!imageUrl) return null;
 
-        const cachedImage =
-            typeof moboCoverPreviewCache !== 'undefined'
-                ? moboCoverPreviewCache.get(imageUrl)
-                : null;
-
         const img = new Image();
 
         img.className = 'mobo-preview-image';
         img.alt = '';
         img.draggable = false;
 
-        const ready = new Promise(resolve => {
-
-            let usedCache = !!cachedImage;
-
-            img.onload = async () => {
-
-                try {
-                    await img.decode();
-                } catch { }
-
-                resolve(img.naturalWidth > 0);
-            };
-
-            img.onerror = () => {
-
-                if (usedCache) {
-                    usedCache = false;
-                    img.src = imageUrl;
-                    return;
-                }
-
-                resolve(false);
-            };
-
-            // 저장된 이미지 캐시 우선 사용
-
-            img.src = cachedImage || imageUrl;
-        });
+        const ready =
+            moboLoadCoverImage(img, imageUrl);
 
         return { img, ready };
     }
+
 
     /* 작품 프리뷰 생성 */
 
@@ -20396,6 +21487,8 @@ function applyLazyLoading() {
         }
 
         element.classList.remove('lazy-bg');
+
+        moboApplyEmergencyBackground(element);
     }
 
 
