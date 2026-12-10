@@ -10,6 +10,8 @@ const {moboKSTDate}=require('./mobo-scheduler-clock.cjs');
 const {claimDeliveryOnce}=require('./mobo-push-dedupe.cjs');
 const {moboCompleteClaimedSend}=require('./mobo-auto-send-result.cjs');
 const {moboQAPushTargets}=require('./mobo-qa-push-targets.cjs');
+const {moboBuildSerialNotificationBody}=require('./mobo-auto-notification-text.cjs');
+const {moboFixedSubscriptionReady,moboFixedSlotDue}=require('./mobo-auto-fixed-time-policy.cjs');
 const COLLECTION='qaDailyDeliveryClaims';
 const LABELS=['GALAXY','IPAD'];
 const NAMES={serial:'연재',expire:'재화 소멸',attendance:'미출석'};
@@ -37,10 +39,29 @@ function candidates(records,slot,now){
     return records.flatMap((r,i)=>moboPlanProductionCandidates({...r,slot,now})
         .filter(x=>EXPECTED[i].includes(x.kind)).map(x=>({...x,i})));
 }
-function buildMessage(item,token){
+// Diagnostic-only: never changes planner eligibility or exposes UID/token/title.
+function exclusionReasons(records,planned,slot,now){
+    const date=moboKSTDate(now);
+    return records.flatMap((r,i)=>EXPECTED[i].filter(kind=>slot==='ATTENDANCE'?kind==='attendance':kind!=='attendance').filter(kind=>!planned.some(x=>x.i===i&&x.kind===kind)).map(kind=>{
+        const {sub,schedule}=r;
+        let reason='NO_ELIGIBLE_CANDIDATE';
+        if(sub.enabled!==true)reason='NOTIFICATIONS_DISABLED';
+        else if(sub[kind]!==true)reason='KIND_DISABLED';
+        else if(!moboFixedSlotDue(kind,now))reason='OUTSIDE_SLOT';
+        else if(kind==='attendance'){
+            if(!moboFixedSubscriptionReady(kind,sub))reason='ATTENDANCE_SETTINGS_MISMATCH';
+            else if(sub.attendanceStatus?.date===date&&sub.attendanceStatus.lezhin===true&&sub.attendanceStatus.bomtoon===true)reason='ATTENDANCE_COMPLETE';
+            else reason='ATTENDANCE_DATA_NOT_ELIGIBLE';
+        }else if(!schedule)reason='SCHEDULE_MISSING';
+        else if(!moboFixedSubscriptionReady(kind,sub,schedule))reason='SCHEDULE_SETTINGS_MISMATCH';
+        else if(!schedule.days.some(x=>typeof x==='string'&&x.startsWith(date+'~')))reason='NO_SLOT_DATE_ENTRY';
+        return {device:LABELS[i],kind,reason};
+    }));
+}
+function buildMessage(item,token,sub,schedule){
     if(!Object.hasOwn(NAMES,item.kind)||![0,1].includes(item.i))throw Error('QA_KIND_INVALID');
     const title='MoBo QA 자동 '+NAMES[item.kind]+' 알림';
-    const body=item.kind==='serial'?'확인할 연재 작품 '+item.count+'개가 있어요.':
+    const body=item.kind==='serial'?moboBuildSerialNotificationBody(item.count,item.date,sub?.consentVersion===1?sub:null,schedule):
         item.kind==='expire'?'소멸 예정 재화가 있는 플랫폼 '+item.count+'개를 확인해 주세요.':
         [item.missingLezhin===true?'레진':'',item.missingBomtoon===true?'봄툰':''].filter(Boolean).join('·')+' 출석 기록이 아직 남아 있어요. 자정 전에 확인해 주세요.';
     const tag='mobo-qa-daily-'+item.kind;
@@ -55,7 +76,7 @@ async function runSlot({db,send,pair,slot,now,clock,mode}){
     const records=await readPair(db,pair);
     const planned=candidates(records,slot,now);
     const result={status:mode==='CHECK'?'QA_DAILY_CHECK_OK':'QA_DAILY_COMPLETED',slot,planned:planned.length,
-        acceptedByFCM:0,alreadyClaimed:0,skipped:0,errors:0,devices:[]};
+        acceptedByFCM:0,alreadyClaimed:0,skipped:0,errors:0,devices:[],excluded:exclusionReasons(records,planned,slot,now)};
     for(const item of planned){
         const row={device:LABELS[item.i],kind:item.kind,transport:item.i===0?'DATA':'NOTIFICATION'};
         if(mode==='CHECK'){result.devices.push({...row,status:'PLANNED'});continue;}
@@ -71,7 +92,7 @@ async function runSlot({db,send,pair,slot,now,clock,mode}){
                 result.alreadyClaimed++;result.devices.push({...row,status:'ALREADY_CLAIMED'});continue;
             }
             await moboCompleteClaimedSend({db:scoped,uid:item.uid,date,kind:item.kind,
-                send:()=>send(buildMessage(latest,fresh[item.i].sub.token))});
+                send:()=>send(buildMessage(latest,fresh[item.i].sub.token,fresh[item.i].sub,fresh[item.i].schedule))});
             result.acceptedByFCM++;result.devices.push({...row,status:'FCM_ACCEPTED'});
         }catch(error){
             if(error?.fcmAccepted===true)result.acceptedByFCM++;
@@ -150,7 +171,7 @@ async function selfTest(){
     const first=await handle(a);
     assert.equal(first.acceptedByFCM,2);
     assert.equal(sent[0].token,subs[0].token);assert.equal(sent[0].notification,undefined);
-    assert.equal(sent[0].data.kind,'serial');assert.equal(sent[0].data.moboQaProbe,'DAILY_TEST');
+    assert.equal(sent[0].data.body,'확인할 연재 작품 2개가 있어요!');assert.equal(sent[0].data.kind,'serial');assert.equal(sent[0].data.moboQaProbe,'DAILY_TEST');
     assert.equal(sent[1].token,subs[1].token);assert.ok(sent[1].notification);assert.equal(sent[1].data,undefined);
     assert.equal((await handle(a)).alreadyClaimed,2);
     const simultaneous=await Promise.all([handle(b),handle(b)]);
@@ -165,6 +186,14 @@ async function selfTest(){
     assert.equal(buildMessage({i:0,kind:'expire',count:1},subs[0].token).data.kind,'expire');
     subs[0].attendanceStatus={date,lezhin:true,bomtoon:true};
     assert.equal((await handle(b)).planned,0);
+    const testItem={i:0,kind:'serial',count:2,date};
+    const titleSchedule={serialTitlesByDate:{[date]:['가상 작품 A','가상 작품 B']}};
+    for(const sub of [{serialTitles:true},{consentVersion:1,serialTitles:false}]){
+        assert.equal(buildMessage(testItem,subs[0].token,sub,titleSchedule).data.body,'확인할 연재 작품 2개가 있어요!');
+    }
+    assert.equal(buildMessage(testItem,subs[0].token,{consentVersion:1,serialTitles:true},titleSchedule).data.body,'확인할 연재 작품 2개가 있어요!\n가상 작품 A\n가상 작품 B');
+    const excluded=exclusionReasons(subs.map((sub,i)=>({sub,uid:pair[i],schedule:{...schedule,days:[]}})),[],'SERIAL_EXPIRE',a.clock());
+    assert.deepEqual(excluded,[{device:'GALAXY',kind:'serial',reason:'NO_SLOT_DATE_ENTRY'},{device:'IPAD',kind:'expire',reason:'NO_SLOT_DATE_ENTRY'}]);
     subs[1].token=subs[0].token;
     await assert.rejects(()=>handle(a),/DEVICE_IDENTITY_INVALID/);
     assert.equal(sent.length,3);
