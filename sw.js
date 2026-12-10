@@ -206,7 +206,7 @@ moboFirebaseMessaging.onBackgroundMessage(async payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v95';
+const CACHE_NAME = 'mobo-qa-cache-v96';
 const DYNAMIC_CACHE = 'mobo-dynamic-v19'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
@@ -289,6 +289,48 @@ self.addEventListener('fetch', event => {
 
     // 업데이트 공지는 이전 캐시 대신 서버에서 직접 확인
     const requestUrl = new URL(event.request.url);
+
+
+    // 사용 가이드는 최신 버전 우선 불러오기
+    if (
+        requestUrl.origin === self.location.origin &&
+        requestUrl.pathname.endsWith('/guide.html')
+    ) {
+
+        event.respondWith((async () => {
+
+            const cache = await caches.open(CACHE_NAME);
+
+            try {
+
+                const response = await fetch(event.request, {
+                    cache: 'no-store'
+                });
+
+                if (response.ok) {
+                    await cache.put(
+                        event.request,
+                        response.clone()
+                    ).catch(() => { });
+                }
+
+                return response;
+
+            } catch (error) {
+
+                return (
+                    await cache.match(event.request) ||
+                    await cache.match('./guide.html') ||
+                    Response.error()
+                );
+
+            }
+
+        })());
+
+        return;
+    }
+
 
     // Live Server에서는 HTML, JS, CSS의 최신 수정본을 바로 읽기
     const localPreview = ['127.0.0.1', 'localhost', '[::1]']
