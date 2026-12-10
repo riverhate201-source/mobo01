@@ -1117,3 +1117,42 @@ body.dark-mode #mobo-intro .mi-content[data-art="reader"] .mi-reader svg,
 body.dark-mode #mobo-intro .mi-content[data-art="reader"] .mi-reader img {
     filter: brightness(1.45) contrast(1.15);
 }
+
+
+/* =========================================
+   MOBO - 폴더블 및 모바일 화면 높이 보정
+========================================= */
+
+#mobo-intro[open] {
+    inset: 0 0 auto 0;
+
+    height: 100vh;
+    height: 100dvh;
+    height: min(100dvh,
+            var(--mi-visible-height, 100svh));
+
+    box-sizing: border-box;
+
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+/* 본문 영역만 스크롤 */
+
+#mobo-intro .mi-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* 하단 버튼 영역 유지 */
+
+#mobo-intro .mi-footer {
+    position: relative;
+    min-width: 0;
+    flex-shrink: 0;
+}
+
+#mobo-intro .mi-next {
+    flex-shrink: 0;
+    min-height: 48px;
+}

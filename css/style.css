@@ -11640,7 +11640,7 @@ body.dark-mode #custom-modal #batch-add-section .tag-wrapper {
 /* 특수 연재 버튼 영역 */
 
 #custom-modal .mobo-batch-tools {
-    margin-top: -4px;
+    margin-top: 0;
 }
 
 #custom-modal #mobo-batch-special {
@@ -11863,6 +11863,7 @@ body.dark-mode #custom-modal #batch-add-section .tag-wrapper {
 #custom-modal #mobo-batch-days,
 #custom-modal #mobo-batch-special {
     gap: 6px;
+    padding: 3px 2px;
 }
 
 

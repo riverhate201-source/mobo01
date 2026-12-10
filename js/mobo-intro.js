@@ -133,6 +133,71 @@
 
             dialog.showModal();
 
+
+            // 실제 표시 가능한 화면 높이 계산
+            const introViewport = window.visualViewport;
+
+            function syncIntroHeight() {
+                if (!dialog.isConnected || !dialog.open) return;
+
+                const height =
+                    introViewport && introViewport.scale === 1
+                        ? Math.min(
+                            window.innerHeight,
+                            introViewport.height
+                        )
+                        : window.innerHeight;
+
+                if (height > 0) {
+                    dialog.style.setProperty(
+                        '--mi-visible-height',
+                        Math.floor(height) + 'px'
+                    );
+                }
+            }
+
+            // 최초 실행 시 화면 높이 보정
+            syncIntroHeight();
+
+            requestAnimationFrame(() => {
+                syncIntroHeight();
+                requestAnimationFrame(syncIntroHeight);
+            });
+
+            const introResizeTimer =
+                setTimeout(syncIntroHeight, 300);
+
+            // 화면 접기·펼치기 및 화면 크기 변경 대응
+            window.addEventListener(
+                'resize', syncIntroHeight
+            );
+
+            window.addEventListener(
+                'pageshow', syncIntroHeight
+            );
+
+            introViewport?.addEventListener(
+                'resize', syncIntroHeight
+            );
+
+            // 인트로 종료 시 이벤트 정리
+            dialog.addEventListener('close', () => {
+                clearTimeout(introResizeTimer);
+
+                window.removeEventListener(
+                    'resize', syncIntroHeight
+                );
+
+                window.removeEventListener(
+                    'pageshow', syncIntroHeight
+                );
+
+                introViewport?.removeEventListener(
+                    'resize', syncIntroHeight
+                );
+            }, { once: true });
+
+
         } catch (error) {
             dialog.remove();
             console.warn(error);

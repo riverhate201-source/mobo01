@@ -102,6 +102,48 @@
                 '이번 달에 사용한 재화와 정산한 작품 기록을 플랫폼별 영수증으로 확인하고 이미지로 저장할 수 있어요.'
         },
 
+
+        /* 추가 기능 안내 - 모든 이용자 */
+
+        'work-card-preview': {
+            allUsers: true,
+            title: '작품을 조금 더 자세히 볼까요?',
+            message: '작품 카드를 길게 누르면 큰 표지와 작품 제목을 확인할 수 있어요.',
+            desktopMessage: '작품 제목이 잘려 보인다면 제목 위에 마우스를 올려 전체 제목을 확인해 보세요.'
+        },
+
+        'webtoon-day-clock': {
+            allUsers: true,
+            title: '밤 10시부터 내일의 연재 일정!',
+            message: '모보의 연재 일정은 밤 10시에 다음 날로 바뀌어요. 출석 기록은 자정을 기준으로 확인해요.'
+        },
+
+        'notification-settings': {
+            allUsers: true,
+            title: '모보가 대신 기억해 드려요!',
+            message: '전체 알림을 켜고 원하는 알림을 선택한 뒤 정보 전송에 동의해 저장해 주세요. 기기의 알림 권한도 허용해야 해요.'
+        },
+
+        'past-deduction': {
+            allUsers: true,
+            title: '밀린 감상 기록을 정리해요!',
+            message: '같은 작품의 미정산 회차는 한 묶음으로 표시돼요. 실제 정산할 작품만 선택해 주세요. 선택하지 않은 내역은 다시 표시되지 않아요.'
+        },
+
+        'work-cleanup': {
+            allUsers: true,
+            title: '여러 작품을 한 번에 관리해요!',
+            message: '삭제할 작품을 선택해 한꺼번에 정리할 수 있어요. 휴재 목록에서는 장기휴재 작품만 연재중으로 전환할 수도 있어요.'
+        },
+
+        'pending-schedule': {
+            allUsers: true,
+            title: '아직 연재일이 설정되지 않았어요!',
+            message: '작품의 수정 버튼을 눌러 실제 격주·10일 연재일을 설정해 주세요. 설정이 끝난 작품은 이 목록에서 자동으로 제외돼요.'
+        },
+
+
+
         'menu-help': {
             basic: true,
             anchor: '#side-nav .nav-header',
@@ -122,6 +164,7 @@
     let root = null;
     let currentGuide = null;
     let currentAnchor = null;
+    let currentContext = null;
     let frame = 0;
     let fullHeight = 0;
 
@@ -168,6 +211,8 @@
             return false;
         }
 
+        // 신규 세부 안내는 모든 이용자에게 표시
+        if (guide.allUsers) return !readSeen()[key];
         const completed =
             localStorage.getItem('moboTourCompletedV1') === '1';
 
@@ -249,6 +294,11 @@
         if (!root || !currentGuide) return;
 
         if (window.moboIsTourBlockingMiniGuide?.()) {
+            hide();
+            return;
+        }
+
+        if (currentContext && !contextStillOpen(currentContext)) {
             hide();
             return;
         }
@@ -434,6 +484,7 @@
         root = null;
         currentGuide = null;
         currentAnchor = null;
+        currentContext = null;
     }
 
     /* =========================
@@ -953,7 +1004,8 @@
        안내 표시
     ========================= */
 
-    function show(key, anchor = null) {
+
+    function show(key, anchor = null, context = null) {
 
         hide();
 
@@ -963,6 +1015,7 @@
 
         currentGuide = key;
         currentAnchor = anchor;
+        currentContext = context;
 
         fullHeight = Math.max(
             window.innerHeight,
@@ -971,21 +1024,40 @@
 
         root = document.createElement('div');
         root.id = 'mobo-mini-guide';
+        root.dataset.guideKey = key;
+
+        // 현재 모달보다 위에 미니가이드 표시
+        if (context?.modal) {
+            const z = Number(
+                getComputedStyle(context.modal).zIndex
+            );
+
+            if (Number.isFinite(z)) {
+                root.style.zIndex = String(
+                    Math.max(8000, z + 1)
+                );
+            }
+        }
+
+        // PC와 모바일 안내 문구 구분
+        const message = guide.desktopMessage && isMouseOnly()
+            ? guide.desktopMessage
+            : guide.message;
 
         root.innerHTML = `
-            <button type="button"
-                class="mobo-mini-guide-bubble">
+        <button type="button"
+            class="mobo-mini-guide-bubble">
 
-                <span class="mobo-mini-guide-copy">
-                    <span class="mobo-mini-guide-title"></span>
-                    <span class="mobo-mini-guide-message"></span>
-                </span>
+            <span class="mobo-mini-guide-copy">
+                <span class="mobo-mini-guide-title"></span>
+                <span class="mobo-mini-guide-message"></span>
+            </span>
 
-                <span class="mobo-mini-guide-close"
-                    aria-hidden="true">×</span>
+            <span class="mobo-mini-guide-close"
+                aria-hidden="true">×</span>
 
-            </button>
-        `;
+        </button>
+    `;
 
         root.querySelector(
             '.mobo-mini-guide-title'
@@ -993,16 +1065,15 @@
 
         root.querySelector(
             '.mobo-mini-guide-message'
-        ).textContent = guide.message;
+        ).textContent = message;
 
         const button = root.querySelector('button');
 
         button.setAttribute(
             'aria-label',
-            guide.title + ' ' + guide.message + ' 안내 닫기'
+            guide.title + ' ' + message + ' 안내 닫기'
         );
 
-        // 말풍선 어디를 눌러도 확인 처리
         button.addEventListener('click', () => hide(true));
 
         root.style.visibility = 'hidden';
@@ -1020,6 +1091,7 @@
 
         scheduleLayout();
     }
+
 
     /* =========================
        작품 추가 및 일정 설정
@@ -1271,6 +1343,441 @@
         event.stopImmediatePropagation();
 
     }, true);
+
+
+    /* =========================================
+       MOBO - 추가 세부 기능 안내
+    ========================================= */
+
+    const CONTEXT_MODALS = [
+        {
+            id: 'mobo-noti-modal',
+            key: 'notification-settings',
+            anchor: '.mobo-noti-header'
+        },
+        {
+            id: 'deduction-modal',
+            key: 'past-deduction',
+            anchor: '#deduction-msg',
+            ready: modal => visibleElement(
+                modal.querySelector('#deduction-skip-notice')
+            )
+        },
+        {
+            id: 'finished-cleanup-modal',
+            key: 'work-cleanup',
+            anchor: '.cleanup-modal-header'
+        },
+        {
+            id: 'mobo-pending-schedule-modal',
+            key: 'pending-schedule',
+            anchor: '.mobo-pending-schedule-header',
+            ready: modal => !!modal.querySelector(
+                '.mobo-pending-schedule-item'
+            )
+        }
+    ];
+
+    const OVERLAY_SELECTOR =
+        '.modal-overlay, #side-nav, #filter-modal, dialog[open], #mobo-tour-root';
+
+    const shownInOpenModal = new Set();
+    const shownOnHome = new Set();
+
+    let contextTimer = 0;
+
+
+    /* PC와 터치 기기 구분 */
+
+    function isMouseOnly() {
+
+        return window.matchMedia(
+            '(hover: hover) and (pointer: fine)'
+        ).matches && !window.matchMedia(
+            '(any-pointer: coarse)'
+        ).matches;
+
+    }
+
+
+    /* 실제 화면에 보이는 요소 확인 */
+
+    function visibleElement(el) {
+
+        if (!el?.isConnected || !el.getClientRects().length) {
+            return false;
+        }
+
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+
+        return style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            rect.width > 0 &&
+            rect.height > 0;
+
+    }
+
+
+    function onScreen(el) {
+
+        if (!visibleElement(el)) return false;
+
+        const rect = el.getBoundingClientRect();
+        const viewport = window.visualViewport;
+
+        const x = viewport?.offsetLeft || 0;
+        const y = viewport?.offsetTop || 0;
+
+        const right = x + (
+            viewport?.width || window.innerWidth
+        );
+
+        const bottom = y + (
+            viewport?.height || window.innerHeight
+        );
+
+        if (
+            rect.right <= x ||
+            rect.left >= right ||
+            rect.bottom <= y ||
+            rect.top >= bottom
+        ) {
+            return false;
+        }
+
+        const list = el.closest('.webtoon-list');
+
+        if (list) {
+
+            const clip = list.getBoundingClientRect();
+
+            if (
+                rect.right <= clip.left ||
+                rect.left >= clip.right ||
+                rect.bottom <= clip.top ||
+                rect.top >= clip.bottom
+            ) {
+                return false;
+            }
+
+        }
+
+        return true;
+
+    }
+
+
+    /* 가장 위에 열린 모달 확인 */
+
+    function topOverlay() {
+
+        const native = [
+            ...document.querySelectorAll('dialog[open]')
+        ].filter(visibleElement);
+
+        if (native.length) {
+            return native[native.length - 1];
+        }
+
+        let top = null;
+        let highest = -Infinity;
+
+        for (const el of document.querySelectorAll(
+            OVERLAY_SELECTOR
+        )) {
+
+            if (!visibleElement(el)) continue;
+
+            const z = Number(
+                getComputedStyle(el).zIndex
+            ) || 0;
+
+            if (z >= highest) {
+                top = el;
+                highest = z;
+            }
+
+        }
+
+        return top;
+
+    }
+
+
+    function contextStillOpen(context) {
+
+        const overlay = topOverlay();
+
+        return context.modal
+            ? overlay === context.modal &&
+            (!context.ready || context.ready(context.modal))
+            : !overlay;
+
+    }
+
+
+    /* 미니가이드 표시 예약 */
+
+    function scheduleContextCheck(delay = 180) {
+
+        clearTimeout(contextTimer);
+
+        contextTimer = setTimeout(
+            checkContext,
+            delay
+        );
+
+    }
+
+
+    /* 현재 화면에 맞는 미니가이드 확인 */
+
+    function checkContext() {
+
+        for (const cfg of CONTEXT_MODALS) {
+
+            if (!visibleElement(
+                document.getElementById(cfg.id)
+            )) {
+                shownInOpenModal.delete(cfg.id);
+            }
+
+        }
+
+        if (
+            currentContext &&
+            !contextStillOpen(currentContext)
+        ) {
+            hide();
+        }
+
+        // 기본 튜토리얼 진행 중 표시 금지
+        if (
+            window.moboIsTourBlockingMiniGuide?.() !== false
+        ) return;
+
+        // 이미 다른 안내가 표시 중이면 유지
+        if (currentGuide) return;
+
+        // 입력 중에는 안내 표시 금지
+        if (document.activeElement?.matches(
+            'input, textarea, select, [contenteditable="true"]'
+        )) return;
+
+
+        /* 모달별 안내 */
+
+        const overlay = topOverlay();
+
+        if (overlay) {
+
+            const cfg = CONTEXT_MODALS.find(
+                item => item.id === overlay.id
+            );
+
+            if (
+                !cfg ||
+                shownInOpenModal.has(cfg.id) ||
+                !canShow(cfg.key) ||
+                (cfg.ready && !cfg.ready(overlay))
+            ) return;
+
+            const anchor = overlay.querySelector(
+                cfg.anchor
+            );
+
+            if (
+                onScreen(anchor) &&
+                show(cfg.key, anchor, {
+                    modal: overlay,
+                    ready: cfg.ready
+                })
+            ) {
+
+                shownInOpenModal.add(cfg.id);
+
+            } else if (currentGuide === cfg.key) {
+
+                hide();
+
+            }
+
+            return;
+
+        }
+
+
+        /* 밤 10시 연재 일정 안내 */
+
+        const timeKey = 'webtoon-day-clock';
+
+        const dayNav =
+            document.querySelector('.day-nav');
+
+        if (
+            !shownOnHome.has(timeKey) &&
+            canShow(timeKey) &&
+            onScreen(dayNav)
+        ) {
+
+            if (show(timeKey, dayNav, {})) {
+
+                shownOnHome.add(timeKey);
+                return;
+
+            }
+
+            if (currentGuide === timeKey) hide();
+
+        }
+
+
+        /* 작품 카드 미리보기 안내 */
+
+        const cardKey = 'work-card-preview';
+
+        if (
+            shownOnHome.has(cardKey) ||
+            !canShow(cardKey)
+        ) return;
+
+        const desktop = isMouseOnly();
+
+        const selector = desktop
+            ? '#main-content-area .webtoon-card-link .card-info .title'
+            : '#main-content-area .webtoon-card-link';
+
+        const candidates = [
+            ...document.querySelectorAll(selector)
+        ].filter(onScreen);
+
+        const anchor = desktop
+            ? candidates.find(
+                el => el.scrollWidth > el.clientWidth + 1
+            ) || candidates[0]
+            : candidates[0];
+
+        if (anchor && show(cardKey, anchor, {})) {
+
+            shownOnHome.add(cardKey);
+
+        } else if (currentGuide === cardKey) {
+
+            hide();
+
+        }
+
+    }
+
+
+    /* 모달 및 작품 목록 변화 감시 */
+
+    const overlayObserver = new MutationObserver(
+        () => scheduleContextCheck()
+    );
+
+    for (const el of document.querySelectorAll(
+        '.modal-overlay, #side-nav, #filter-modal, dialog'
+    )) {
+
+        overlayObserver.observe(el, {
+            attributes: true,
+            attributeFilter: [
+                'style', 'class', 'hidden', 'open'
+            ]
+        });
+
+    }
+
+    for (const el of document.querySelectorAll(
+        '#main-content-area .webtoon-list'
+    )) {
+
+        overlayObserver.observe(el, {
+            childList: true
+        });
+
+    }
+
+
+    /* 동적으로 생성되는 모달 감시 */
+
+    const bodyObserver = new MutationObserver(records => {
+
+        for (const record of records) {
+
+            for (const node of [
+                ...record.addedNodes,
+                ...record.removedNodes
+            ]) {
+
+                if (
+                    !(node instanceof Element) ||
+                    !node.matches('dialog, #mobo-tour-root')
+                ) continue;
+
+                if (
+                    node.isConnected &&
+                    node.matches('dialog')
+                ) {
+
+                    overlayObserver.observe(node, {
+                        attributes: true,
+                        attributeFilter: [
+                            'open', 'class', 'style'
+                        ]
+                    });
+
+                }
+
+                scheduleContextCheck(320);
+
+            }
+
+        }
+
+    });
+
+    bodyObserver.observe(document.body, {
+        childList: true
+    });
+
+
+    /* 화면 진입 및 변경 시 안내 확인 */
+
+    window.addEventListener('load', () => {
+        scheduleContextCheck(450);
+    });
+
+    window.addEventListener('resize', () => {
+        scheduleContextCheck();
+    }, { passive: true });
+
+    window.addEventListener('scroll', () => {
+        scheduleContextCheck();
+    }, {
+        capture: true,
+        passive: true
+    });
+
+    document.addEventListener(
+        'mobo:mini-day-change',
+        () => scheduleContextCheck(300)
+    );
+
+    document.addEventListener('click', event => {
+
+        if (!event.target.closest('#mobo-mini-guide')) {
+            scheduleContextCheck(300);
+        }
+
+    }, true);
+
+    scheduleContextCheck(650);
+
+
+
     // 이후 다른 기능에서도 재사용
     window.moboMiniGuide = {
         show,
