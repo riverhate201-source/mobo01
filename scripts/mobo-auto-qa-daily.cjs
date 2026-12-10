@@ -1,5 +1,5 @@
 'use strict';
-// Two approved QA devices, one explicitly approved KST date. No production use.
+// Two approved QA devices. Explicit daily opt-in or one approved KST date. No production use.
 const assert=require('node:assert/strict');
 const {moboAssertQANetlifyRuntimeIdentity}=require('./mobo-auto-netlify-runtime-identity.cjs');
 const {moboSelectScopedQACredential}=require('./mobo-auto-qa-sender-policy.cjs');
@@ -109,7 +109,10 @@ async function handle({slot,request,context,env=process.env,clock=Date.now,open}
     if(!['CHECK','LIVE'].includes(mode)||env.MOBO_QA_PAIR_SEND_MODE!=='OFF'||
         env.MOBO_QA_PAIR_SEND_CONFIRM!=='NO'||(mode==='LIVE'&&env.MOBO_QA_DAILY_CONFIRM!=='YES'))throw Error('QA_DAILY_NOT_AUTHORIZED');
     const now=clock(),date=moboKSTDate(now);
-    if(env.MOBO_QA_DAILY_DATE!==date)return {status:'QA_DAILY_DATE_DISABLED',slot};
+    // Repeated QA runs require an explicit DAILY value and separate confirmation.
+    // Keep single-date behavior, OFF, site/project checks, fixed windows and UID scope.
+    const recurring=env.MOBO_QA_DAILY_DATE==='DAILY'&&env.MOBO_QA_RECURRING_CONFIRM==='YES';
+    if(!recurring&&env.MOBO_QA_DAILY_DATE!==date)return {status:'QA_DAILY_DATE_DISABLED',slot};
     const pair=pairFrom(env.MOBO_QA_MULTI_TEST_UIDS);
     let planTime=now;
     if(mode==='CHECK')planTime=Date.parse(date+'T'+(slot==='SERIAL_EXPIRE'?'22:00':'22:30')+':00+09:00');
@@ -165,6 +168,8 @@ async function selfTest(){
     await assert.rejects(()=>handle({...a,context:{...context,deploy:{context:'branch-deploy',published:false}}}),/PUBLISHED_REQUIRED/);
     assert.equal((await handle({...a,clock:()=>a.clock()-1})).status,'EARLY_SKIP');
     assert.equal((await handle({...a,clock:()=>a.clock()+1200000})).status,'STALE_SKIP');
+    assert.equal((await handle({...a,env:{...env,MOBO_QA_DAILY_DATE:'DAILY'}})).status,'QA_DAILY_DATE_DISABLED');
+    assert.equal((await handle({...a,env:{...env,MOBO_QA_DAILY_DATE:'DAILY',MOBO_QA_RECURRING_CONFIRM:'YES'},clock:()=>a.clock()-1})).status,'EARLY_SKIP');
     assert.equal(opens,0);
     const check=await handle({...a,env:{...env,MOBO_QA_DAILY_MODE:'CHECK',MOBO_QA_DAILY_CONFIRM:'NO'}});
     assert.equal(check.planned,2);assert.equal(records.size,0);assert.equal(sent.length,0);
@@ -194,6 +199,16 @@ async function selfTest(){
     assert.equal(buildMessage(testItem,subs[0].token,{consentVersion:1,serialTitles:true},titleSchedule).data.body,'확인할 연재 작품 2개가 있어요!\n가상 작품 A\n가상 작품 B');
     const excluded=exclusionReasons(subs.map((sub,i)=>({sub,uid:pair[i],schedule:{...schedule,days:[]}})),[],'SERIAL_EXPIRE',a.clock());
     assert.deepEqual(excluded,[{device:'GALAXY',kind:'serial',reason:'NO_SLOT_DATE_ENTRY'},{device:'IPAD',kind:'expire',reason:'NO_SLOT_DATE_ENTRY'}]);
+    // Test recurring mode on two dates in CHECK only, without any FCM.
+    const recurringEnv={...env,MOBO_QA_DAILY_DATE:'DAILY',MOBO_QA_RECURRING_CONFIRM:'YES',MOBO_QA_DAILY_MODE:'CHECK',MOBO_QA_DAILY_CONFIRM:'NO'};
+    const recurringCheck=await handle({...a,env:recurringEnv});
+    assert.equal(recurringCheck.status,'QA_DAILY_CHECK_OK');
+    assert.equal(recurringCheck.planned,2);
+    const nextCheck=await handle({...a,env:recurringEnv,clock:()=>a.clock()+86400000});
+    assert.equal(nextCheck.status,'QA_DAILY_CHECK_OK');
+    assert.equal(nextCheck.planned,0);
+    assert.equal(sent.length,3);
+    assert.equal(records.size,3);
     subs[1].token=subs[0].token;
     await assert.rejects(()=>handle(a),/DEVICE_IDENTITY_INVALID/);
     assert.equal(sent.length,3);
