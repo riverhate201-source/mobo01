@@ -11864,6 +11864,8 @@ function moboCaptureWorkDraft() {
 // 사용자가 X 버튼을 눌렀을 때
 function moboRequestCloseWorkModal() {
 
+    if (moboWorkSaving || addDeductSaving) return;
+
     moboCloseWorkHelpBubbles();
     moboCloseCycleMenu();
 
@@ -11938,6 +11940,8 @@ function moboDiscardWorkDraft() {
 }
 
 function closeAddModal() {
+
+    if (moboWorkSaving) return;
     moboBatchDraftPlatform = null;
     document.dispatchEvent(
         new Event('mobo:mini-guide-hide')
@@ -13281,7 +13285,10 @@ function moboMoveDuplicateToPlatform(found, targetPlatform) {
 }
 
 
+let moboWorkSaving = false;
+
 async function saveWorkFinal(buyCount = null) {
+    if (moboWorkSaving) return false;
     const batchSection = document.getElementById('batch-add-section');
     const isBatchMode = batchSection && batchSection.style.display !== 'none';
 
@@ -13795,32 +13802,130 @@ async function saveWorkFinal(buyCount = null) {
     const localCoverPreview = tempImg;
     let finalImgUrl = tempImg;
 
+
     if (tempImg && tempImg.startsWith('data:image')) {
 
-        const saveButton = document.querySelector(
-            '#custom-modal .modal-btns .save-btn'
+        const modal = document.getElementById('custom-modal');
+
+        const saveButton = modal.querySelector(
+            '.modal-btns .save-btn'
         );
 
-        const originalText = saveButton.textContent;
+        const closeButton = modal.querySelector(
+            '.mobo-modal-close'
+        );
 
-        saveButton.disabled = true;
-        saveButton.textContent = '저장 중...';
+        const fields = document.getElementById(
+            'mobo-work-scroll'
+        );
+
+        const deductModal = document.getElementById(
+            'add-deduct-modal'
+        );
+
+        const deductPanel =
+            deductModal?.style.display === 'flex'
+                ? deductModal.querySelector('.modal-content')
+                : null;
+
+        const deductButton = deductPanel?.querySelector(
+            '#add-deduct-apply'
+        );
+
+        const buttons = [saveButton, deductButton]
+            .filter(Boolean)
+            .map(button => ({
+                button,
+                text: button.textContent,
+                disabled: button.disabled
+            }));
+
+        const originalCloseDisabled = closeButton.disabled;
+        const originalFieldsInert = fields.inert;
+        const originalDeductInert = deductPanel?.inert;
+
+        // 저장 중 모달 및 입력 잠금
+        moboWorkSaving = true;
+
+        modal.classList.add('is-work-saving');
+        modal.setAttribute('aria-busy', 'true');
+
+        closeButton.disabled = true;
+        fields.inert = true;
+
+        if (deductPanel) {
+            deductPanel.inert = true;
+        }
+
+        for (const item of buttons) {
+            item.button.disabled = true;
+            item.button.textContent = '저장 중';
+            item.button.classList.add('mobo-saving-btn');
+        }
+
+        // 저장이 길어질 때 안내
+        const delayNotice = setTimeout(() => {
+
+            if (moboWorkSaving) {
+                showToast(
+                    '저장이 조금 지연되고 있어요. 잠시만 기다려 주세요!'
+                );
+            }
+
+        }, 4000);
+
+        // 무한 대기 방지
+        const controller = new AbortController();
+
+        const uploadTimeout = setTimeout(() => {
+            controller.abort();
+        }, 40000);
 
         try {
-            finalImgUrl = await uploadImageToImgBB(localCoverPreview);
+
+            finalImgUrl = await uploadImageToImgBB(
+                localCoverPreview,
+                controller.signal
+            );
 
         } catch (e) {
-            console.error("사진 업로드 에러:", e);
 
-            alert("사진을 업로드하지 못했어요. 다시 시도해 주세요.");
+            console.error('사진 업로드 에러:', e);
 
-            return;
+            alert(
+                controller.signal.aborted
+                    ? '저장 시간이 너무 오래 걸리고 있어요. 다시 시도해 주세요.'
+                    : '사진을 업로드하지 못했어요. 다시 시도해 주세요.'
+            );
+
+            return false;
 
         } finally {
-            saveButton.disabled = false;
-            saveButton.textContent = originalText;
+
+            // 성공·실패 모두 잠금 해제
+            clearTimeout(delayNotice);
+            clearTimeout(uploadTimeout);
+
+            moboWorkSaving = false;
+
+            modal.classList.remove('is-work-saving');
+            modal.removeAttribute('aria-busy');
+
+            closeButton.disabled = originalCloseDisabled;
+            fields.inert = originalFieldsInert;
+
+            if (deductPanel) {
+                deductPanel.inert = originalDeductInert;
+            }
+
+            for (const item of buttons) {
+                item.button.disabled = item.disabled;
+                item.button.textContent = item.text;
+                item.button.classList.remove('mobo-saving-btn');
+            }
         }
     }
+
 
     // 🌟 텍스트 주소로 바뀐 새로운 workData!
     const workData = {
@@ -15654,6 +15759,16 @@ function moveFromAction() {
 // 🌟 [편의기능] 외부 영역(배경) 클릭 시 모든 창 닫기
 // ==========================================
 window.onclick = function (event) {
+    // 작품 저장 중에는 배경 클릭으로 닫지 않기
+    if (
+        (moboWorkSaving || addDeductSaving) &&
+        (
+            event.target.id === 'custom-modal' ||
+            event.target.id === 'add-deduct-modal'
+        )
+    ) {
+        return;
+    }
     // 1. 일반 모달창들
     // 계산기 모달은 바깥을 클릭해도 닫히지 않도록 보호
     if (
@@ -17564,6 +17679,12 @@ window.addEventListener('load', () => {
 
 window.addEventListener('popstate', (e) => {
 
+    // 작품 저장 중에는 뒤로가기 방지
+    if (moboWorkSaving || addDeductSaving) {
+        history.pushState(null, null, location.href);
+        return;
+    }
+
     // 튜토리얼 실행 중에는 기존 뒤로가기 기능을 건너뛰기
     // 튜토리얼 전용 뒤로가기 코드가 처리하도록 맡김
     if (document.getElementById('mobo-tour-root')) {
@@ -17672,7 +17793,7 @@ function initThemeSwitchSwipe() {
 }
 
 // ☁️ 고화질 사진을 ImgBB 창고에 올리고 '주소(URL)'를 받아오는 함수
-async function uploadImageToImgBB(base64Data) {
+async function uploadImageToImgBB(base64Data, signal) {
     const apiKey = '6963cfb507df01b542e8d66d26483e29';
 
     try {
@@ -17692,7 +17813,8 @@ async function uploadImageToImgBB(base64Data) {
 
         const response = await fetch(`https://api.imgbb.com/1/upload?key=${apiKey}`, {
             method: 'POST',
-            body: formData
+            body: formData,
+            signal: signal
         });
 
         const data = await response.json();
@@ -18836,15 +18958,25 @@ function setBreakMonths(arg1, arg2) {
     dateInput.classList.add('flash-effect');
 }
 
-// 🍞 토스트 팝업을 띄우는 마법의 함수!
-function showToast(message) {
-    const toast = document.getElementById('mobo-toast');
-    toast.innerText = message; // 원하는 메시지를 쏙 넣고
-    toast.classList.add('show'); // 짠! 하고 나타나게 함
 
-    // 2.5초 뒤에 알아서 스르륵 사라지게 타이머 설정
-    setTimeout(() => {
+let moboToastTimer = null;
+
+function showToast(message) {
+
+    const toast = document.getElementById('mobo-toast');
+
+    if (!toast) return;
+
+    clearTimeout(moboToastTimer);
+
+    toast.innerText = message;
+    toast.classList.add('show');
+
+    moboToastTimer = setTimeout(() => {
+
         toast.classList.remove('show');
+        moboToastTimer = null;
+
     }, 2500);
 }
 

@@ -12689,6 +12689,106 @@ body.dark-mode .mobo-work-title-tooltip {
     }
 }
 
+/* PC 브랜드 롤링 선명도 개선 */
+@media (hover: hover) and (pointer: fine) {
+
+    .mobo-brand-roll>span {
+        position: relative;
+        transform: none;
+    }
+
+    .mobo-brand-tagline {
+        animation-name: moboTaglineRollPC;
+    }
+
+    .mobo-brand-name {
+        animation-name: moboLogoRollPC;
+    }
+}
+
+@keyframes moboTaglineRollPC {
+    0% {
+        top: 100%;
+    }
+
+    22%,
+    72% {
+        top: 0;
+    }
+
+    100% {
+        top: -100%;
+    }
+}
+
+@keyframes moboLogoRollPC {
+
+    0%,
+    72% {
+        top: 100%;
+    }
+
+    100% {
+        top: 0;
+    }
+}
+
+
+/* =========================================
+   MOBO - 작품 저장 중 상태
+========================================= */
+
+/* 기존 저장 버튼 디자인 유지 */
+.mobo-saving-btn:disabled {
+    cursor: wait;
+    opacity: 0.85;
+}
+
+/* 작품 모달 닫기 버튼 비활성화 */
+#custom-modal.is-work-saving .mobo-modal-close {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+/* 저장 중 점 애니메이션 */
+.mobo-saving-btn::after {
+    content: '...';
+    display: inline-block;
+    text-align: left;
+    width: 1em;
+
+    animation: moboSavingDots 1.2s steps(1, end) infinite;
+}
+
+@keyframes moboSavingDots {
+
+    0% {
+        clip-path: inset(0 100% 0 0);
+    }
+
+    25% {
+        clip-path: inset(0 66% 0 0);
+    }
+
+    50% {
+        clip-path: inset(0 33% 0 0);
+    }
+
+    75%,
+    100% {
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .mobo-saving-btn::after {
+        animation: none;
+        clip-path: none;
+    }
+}
+
+
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */
 
