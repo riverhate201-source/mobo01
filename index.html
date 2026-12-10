@@ -243,7 +243,7 @@
 
                     </div>
 
-                    <a href="./guide.html" class="menu-item mobo-menu-guide-btn" onclick="closeNav()">
+                    <a href="./guide.html?v=20261210" class="menu-item mobo-menu-guide-btn" onclick="closeNav()">
                         <i data-lucide="book-open" aria-hidden="true"></i>
                         <span>모보 사용 가이드</span>
                         <i data-lucide="chevron-right" class="mobo-menu-guide-arrow" aria-hidden="true"></i>
@@ -3776,11 +3776,11 @@
                         let expireCount = 0;
                         const serialTitleNames = [];
 
-                        // 오늘 이미 지난 알림 시간은 제외
+                        // 서버 발송 허용 시간까지 당일 일정 유지
                         const serialTimeNotPassed =
                             offset > 0 ||
-                            hour * 60 + minute >
-                            now.getHours() * 60 + now.getMinutes();
+                            now.getHours() * 60 + now.getMinutes() <
+                            hour * 60 + minute + 20;
 
                         // 1. 연재 알림 계산
                         if (settings.serial && serialTimeNotPassed) {
