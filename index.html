@@ -684,6 +684,161 @@
 
     </dialog>
 
+    <!-- QA-047B | 오늘 모 볼까? -->
+    <!-- QA-047C | 오늘 모 볼까? -->
+    <dialog id="mobo-random-modal" aria-labelledby="mobo-random-title"
+        onclose="if (!this.open) moboResetRandomResult()">
+
+        <button type="button" class="mobo-modal-close" onclick="moboCloseRandomModal()" aria-label="닫기">
+
+            <i data-lucide="x" aria-hidden="true"></i>
+
+        </button>
+
+        <h3 id="mobo-random-title">
+            오늘 모 볼까?
+        </h3>
+
+        <!-- 추천 조건 선택 화면 -->
+        <div id="mobo-random-settings">
+
+            <p class="mobo-random-description">
+                등록한 작품 중 하나를 골라드려요!
+            </p>
+
+            <section class="mobo-random-section">
+
+                <h4>추천받을 플랫폼</h4>
+
+                <div id="mobo-random-platforms" role="group" aria-label="추천받을 플랫폼">
+                </div>
+
+            </section>
+
+            <section class="mobo-random-section">
+
+                <h4>추천 범위</h4>
+
+                <div class="mobo-random-options">
+
+                    <label class="mobo-random-option">
+
+                        <input type="checkbox" id="mobo-random-break" onchange="moboUpdateRandomCount()">
+
+                        <span>휴재 작품 포함</span>
+
+                    </label>
+
+                    <label class="mobo-random-option">
+
+                        <input type="checkbox" id="mobo-random-finished" onchange="moboUpdateRandomCount()">
+
+                        <span>완결 작품 포함</span>
+
+                    </label>
+
+                </div>
+
+            </section>
+
+            <p id="mobo-random-count" role="status" aria-live="polite">
+            </p>
+
+        </div>
+
+        <!-- 추천 결과 화면 -->
+        <section id="mobo-random-result" hidden>
+
+            <p class="mobo-random-result-caption">
+                오늘의 정주행 추천작!
+            </p>
+
+            <div class="mobo-random-card-stage">
+
+                <div id="mobo-random-card-turn">
+
+                    <!-- 카드 앞면 -->
+
+                    <div id="mobo-random-cover">
+
+                        <div id="mobo-random-cover-bg" aria-hidden="true">
+                        </div>
+
+                        <img id="mobo-random-image" alt="" draggable="false" hidden>
+
+                        <div id="mobo-random-placeholder">
+
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+
+                                <path d="M12 7v14" />
+                                <path d="M3 18V5a1 1 0 0 1 1-1h3a5 5 0 0 1 5 5
+                        5 5 0 0 1 5-5h3a1 1 0 0 1 1 1v13
+                        a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 4
+                        4 4 0 0 0-4-4H4a1 1 0 0 1-1-1Z" />
+
+                            </svg>
+
+                            <span id="mobo-random-cover-message">
+                                등록된 표지 없음
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                    <!-- 카드 뒷면 -->
+
+                    <div class="mobo-random-card-back" aria-hidden="true">
+
+                        <img class="mobo-random-card-logo" src="./images/intro/mobo-intro-logo.webp" alt=""
+                            draggable="false">
+
+                        <span>WHAT TO READ?</span>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="mobo-random-result-info">
+
+                <p id="mobo-random-meta"></p>
+
+                <h4 id="mobo-random-work-title" aria-live="polite">
+                </h4>
+
+            </div>
+
+            <a id="mobo-random-work-link" target="_blank" rel="noopener noreferrer" hidden>
+
+                <span>작품 보러 가기</span>
+
+                <i data-lucide="external-link" aria-hidden="true"></i>
+
+            </a>
+
+        </section>
+
+        <!-- 공통 추천 버튼 -->
+        <button type="button" id="mobo-random-start" class="save-btn" onclick="moboDrawRandomWork()" disabled>
+
+            <i data-lucide="shuffle" aria-hidden="true"></i>
+
+            <span id="mobo-random-start-label">
+                추천받기
+            </span>
+
+        </button>
+
+        <button type="button" id="mobo-random-change" onclick="moboChangeRandomOptions()" hidden>
+
+            추천 조건 변경하기
+
+        </button>
+
+    </dialog>
 
     <div class="modal-wrapper">
         <!-- 🎛️ 작품 추가/수정 모달창 (최종 진화형) -->
@@ -3294,7 +3449,10 @@
                                 work.registeredOn > webtoonDateStr
                             ) return;
 
-                            if (isWorkOnBreak(work)) return;
+                            if (
+                                group !== '10일 연재' &&
+                                isWorkOnBreak(work)
+                            ) return;
 
                             const key = work.id
                                 ? String(work.id)
@@ -3316,7 +3474,11 @@
 
                     // 10일 연재
                     checkWorks('10일 연재', work =>
-                        isDateMatch(work.cycle, webtoonDate, plt)
+                        moboIsTenDayDeductionEligible(
+                            work,
+                            webtoonDate,
+                            plt
+                        )
                     );
 
                     // 격주 연재
@@ -3531,10 +3693,9 @@
                         // 일반 요일 연재
                         collect(weekDay, () => true);
 
-                        // 10일 연재: 봄툰 날짜 보정 유지
                         collect('10일 연재', work =>
-                            isDateMatch(
-                                work.cycle,
+                            moboIsTenDayDeductionEligible(
+                                work,
                                 webtoonDate,
                                 plt
                             )
@@ -3869,8 +4030,8 @@
 
                                 // 10일 연재
                                 collect('10일 연재', work =>
-                                    isDateMatch(
-                                        work.cycle,
+                                    moboIsTenDayDeductionEligible(
+                                        work,
                                         webtoonDay,
                                         plt
                                     )

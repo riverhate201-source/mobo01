@@ -12838,6 +12838,625 @@ body.dark-mode .mobo-work-title-tooltip {
             transparent);
 }
 
+/* ==========================================
+   QA-047B | 오늘 모 볼까?
+========================================== */
+
+/* 빈 요일 추천 진입 버튼 */
+
+.mobo-random-entry {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    margin-top: 12px;
+    padding: 8px 14px;
+
+    background: transparent;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+
+    color: #333;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mobo-random-entry svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+body.dark-mode .mobo-random-entry {
+    color: #bbb;
+    border-color: #555;
+}
+
+
+/* 추천 모달 */
+
+#mobo-random-modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+
+    width: calc(100% - 32px);
+    max-width: 360px;
+    max-height: calc(100dvh - 32px);
+
+    padding: 26px 22px 22px;
+
+    border: none;
+    border-radius: 24px;
+
+    background: #fff;
+    color: #333;
+
+    overflow-y: auto;
+
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+}
+
+#mobo-random-modal::backdrop {
+    background: rgba(0, 0, 0, 0.65);
+}
+
+#mobo-random-title {
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.mobo-random-description {
+    margin: 10px 0 24px;
+    text-align: center;
+    font-size: 13px;
+    color: #888;
+}
+
+
+/* 추천 조건 */
+
+.mobo-random-section {
+    margin-bottom: 20px;
+}
+
+.mobo-random-section h4 {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+
+/* 플랫폼 선택 버튼 */
+
+#mobo-random-platforms {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#mobo-random-platforms button {
+    --random-accent: #686c9d;
+
+    min-height: 42px;
+    padding: 10px;
+
+    border: 1px solid #e4e4e7;
+    border-radius: 10px;
+
+    background: #f7f7f8;
+    color: #777;
+
+    font-size: 13px;
+    cursor: pointer;
+
+    transition: background-color 0.2s,
+        border-color 0.2s,
+        color 0.2s;
+}
+
+#mobo-random-platforms button[data-platform="lezhin"] {
+    --random-accent: #e60012;
+}
+
+#mobo-random-platforms button[data-platform="bomtoon"] {
+    --random-accent: #ec559e;
+}
+
+#mobo-random-platforms button[data-platform="ridi"] {
+    --random-accent: #1e90ff;
+}
+
+#mobo-random-platforms button[data-platform="mrblue"] {
+    --random-accent: #004e9a;
+}
+
+#mobo-random-platforms button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--random-accent) 6%, white);
+
+    border-color: color-mix(in srgb, var(--random-accent) 45%, #ddd);
+
+    color: #444;
+    font-weight: 600;
+}
+
+
+/* 휴재 및 완결 선택 */
+
+.mobo-random-options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 20px;
+    row-gap: 4px;
+}
+
+.mobo-random-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    min-height: 34px;
+
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.mobo-random-option input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #686c9d;
+}
+
+
+/* 작품 개수 및 추천 버튼 */
+
+#mobo-random-count {
+    text-align: center;
+    font-size: 12px;
+    color: #888;
+    margin: 8px 0 14px;
+    line-height: 1.5;
+}
+
+#mobo-random-start {
+    width: 100%;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+#mobo-random-start:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+
+/* ==========================================
+   QA-047C | 추천 결과 화면
+========================================== */
+
+#mobo-random-modal [hidden] {
+    display: none !important;
+}
+
+#mobo-random-result {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+
+    margin: 16px 0;
+
+    text-align: center;
+}
+
+
+/* 추천 결과 안내 문구 */
+
+.mobo-random-result-caption {
+    font-size: 13px;
+    color: #888;
+}
+
+
+/* 작품 표지 영역 */
+
+#mobo-random-cover {
+    position: relative;
+
+    width: 160px;
+    max-width: 100%;
+    aspect-ratio: 2 / 3;
+
+    border-radius: 14px;
+    overflow: hidden;
+
+    background: #f4f4f6;
+    border: 1px solid #ededf0;
+
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.08);
+}
+
+#mobo-random-image {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+}
+
+
+/* 표지 없음 및 로딩 안내 */
+
+#mobo-random-placeholder {
+    position: absolute;
+    inset: 0;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+
+    padding: 12px;
+
+    color: #999;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#mobo-random-placeholder svg {
+    width: 30px;
+    height: 30px;
+    stroke-width: 1.4;
+}
+
+
+/* 작품 정보 */
+
+.mobo-random-result-info {
+    width: 100%;
+    min-width: 0;
+}
+
+#mobo-random-meta {
+    color: #888;
+    font-size: 12px;
+
+    margin-bottom: 7px;
+}
+
+#mobo-random-work-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.45;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* 작품 보러 가기 */
+
+#mobo-random-work-link {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+
+    width: 100%;
+    min-height: 42px;
+
+    padding: 10px 14px;
+
+    border: 1px solid #ddd;
+    border-radius: 12px;
+
+    color: #666;
+    font-size: 13px;
+}
+
+#mobo-random-work-link svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    order: -1;
+}
+
+/* 추천 및 다시 뽑기 버튼 */
+
+#mobo-random-start {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+
+#mobo-random-start svg {
+    width: 15px;
+    height: 15px;
+}
+
+
+/* 추천 조건 변경 버튼 */
+
+#mobo-random-change {
+    display: block;
+
+    width: 100%;
+    min-height: 40px;
+
+    margin-top: 7px;
+
+    background: transparent;
+    border: none;
+
+    font-size: 12px;
+    color: #888;
+
+    text-decoration: underline;
+    text-underline-offset: 3px;
+
+    cursor: pointer;
+}
+
+
+/* 터치 효과 */
+
+#mobo-random-work-link:active,
+#mobo-random-change:active {
+    opacity: 0.65;
+}
+
+
+/* 다크모드 */
+
+body.dark-mode #mobo-random-modal {
+    background: #2c2c2e;
+    color: #eee;
+}
+
+body.dark-mode .mobo-random-description,
+body.dark-mode #mobo-random-count {
+    color: #aaa;
+}
+
+body.dark-mode #mobo-random-platforms button {
+    background: #38383b;
+    border-color: #48484e;
+    color: #bbb;
+}
+
+body.dark-mode #mobo-random-platforms button[aria-pressed="true"] {
+
+    background: color-mix(in srgb, var(--random-accent) 12%, #2c2c2e);
+
+    color: #eee;
+
+    border-color: color-mix(in srgb, var(--random-accent) 45%, #888);
+}
+
+/* 추천 결과 다크모드 */
+
+body.dark-mode #mobo-random-cover {
+    background: #38383b;
+    border-color: #48484e;
+
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.2);
+}
+
+body.dark-mode #mobo-random-image {
+    filter: brightness(0.9);
+}
+
+body.dark-mode .mobo-random-result-caption,
+body.dark-mode #mobo-random-meta,
+body.dark-mode #mobo-random-placeholder,
+body.dark-mode #mobo-random-change {
+    color: #aaa;
+}
+
+body.dark-mode #mobo-random-work-title {
+    color: #eee;
+}
+
+body.dark-mode #mobo-random-work-link {
+    border-color: #505057;
+    color: #ddd;
+}
+
+
+/* 모션 최소화 대응 */
+
+@media (prefers-reduced-motion: reduce) {
+    #mobo-random-platforms button {
+        transition: none;
+    }
+}
+
+/* QA-047D | 카드 뽑기 모션 */
+
+#mobo-random-cover {
+    transform-origin: center center;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+#mobo-random-start {
+    transition: transform 0.15s ease;
+}
+
+#mobo-random-start:not(:disabled):active {
+    transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    #mobo-random-start {
+        transition: none;
+    }
+
+    #mobo-random-start:not(:disabled):active {
+        transform: none;
+    }
+
+}
+
+/* ==========================================
+   QA-047D-2 | 3D 랜덤 카드 뒤집기
+========================================== */
+
+.mobo-random-card-stage {
+    width: 160px;
+    max-width: 100%;
+    aspect-ratio: 2 / 3;
+
+    perspective: 900px;
+    -webkit-perspective: 900px;
+}
+
+#mobo-random-card-turn {
+    position: relative;
+
+    width: 100%;
+    height: 100%;
+
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+
+    transform-origin: center center;
+}
+
+
+/* 카드 앞면 및 뒷면 */
+
+#mobo-random-card-turn #mobo-random-cover,
+.mobo-random-card-back {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    border-radius: 14px;
+
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+#mobo-random-card-turn #mobo-random-cover {
+    transform: rotateY(0deg);
+}
+
+
+/* 카드 뒷면 */
+
+.mobo-random-card-back {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+
+    gap: 12px;
+
+    background: #f2f2f2;
+    border: 1px solid #d5d5d5;
+    color: #666;
+
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.08);
+
+    transform: rotateY(180deg);
+}
+
+
+
+.mobo-random-card-logo {
+    display: block;
+    width: 90px;
+    max-width: 75%;
+    height: auto;
+    object-fit: contain;
+
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+}
+
+.mobo-random-card-back span {
+    font-size: 9px;
+    letter-spacing: 1.8px;
+}
+
+
+/* 카드 뒷면 다크모드 */
+
+body.dark-mode .mobo-random-card-back {
+    background: #38383b;
+    border-color: #555;
+    color: #ccc;
+}
+
+
+
+/* ==========================================
+   QA-047D-3 | 작품 표지 색감 배경
+========================================== */
+
+#mobo-random-cover-bg {
+    position: absolute;
+    inset: -24px;
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    filter: blur(20px) saturate(0.85) brightness(0.9);
+
+    opacity: 0;
+
+    pointer-events: none;
+}
+
+#mobo-random-cover.has-cover #mobo-random-cover-bg {
+    opacity: 1;
+}
+
+
+/* 원본 작품 표지는 비율 그대로 유지 */
+
+#mobo-random-image {
+    position: relative;
+    z-index: 1;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+}
+
+
+/* 표지가 없을 때 안내 문구 보호 */
+
+#mobo-random-placeholder {
+    z-index: 2;
+}
+
+
+/* 다크모드 배경 밝기 조절 */
+
+body.dark-mode #mobo-random-cover-bg {
+    filter: blur(20px) saturate(0.85) brightness(0.65);
+}
+
+/* 랜덤 카드 로고 - 다크모드 */
+
+body.dark-mode .mobo-random-card-logo {
+    filter: brightness(0) invert(0.85);
+}
 
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */

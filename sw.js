@@ -206,8 +206,8 @@ moboFirebaseMessaging.onBackgroundMessage(async payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v103';
-const DYNAMIC_CACHE = 'mobo-dynamic-v19'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
+const CACHE_NAME = 'mobo-qa-cache-v106';
+const DYNAMIC_CACHE = 'mobo-dynamic-v20'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
 const urlsToCache = [
@@ -257,37 +257,185 @@ const urlsToCache = [
     'https://unpkg.com/lucide@latest'
 ];
 
+// ==========================================
+// QA-048A | 서비스 워커 안전한 업데이트
+// ==========================================
+
+const MOBO_SW_LOCAL_PREVIEW = [
+    '127.0.0.1',
+    'localhost',
+    '[::1]'
+].includes(self.location.hostname);
+
+
+// 새 버전 설치
+
 self.addEventListener('install', event => {
-    event.waitUntil(
-        caches.open(CACHE_NAME).then(cache =>
-            cache.addAll(
-                urlsToCache.map(url =>
-                    new Request(url, { cache: 'reload' })
-                )
+
+    event.waitUntil((async () => {
+
+        const cache = await caches.open(CACHE_NAME);
+
+        // 모보 내부 필수 파일
+        const required = urlsToCache.filter(
+            url => url.startsWith('./')
+        );
+
+        // 외부 라이브러리
+        const optional = urlsToCache.filter(
+            url => !url.startsWith('./')
+        );
+
+
+        // 필수 파일은 모두 확보해야 설치 성공
+
+        await cache.addAll(
+            required.map(url =>
+                new Request(url, {
+                    cache: 'reload'
+                })
             )
-        )
-    );
-    self.skipWaiting();
+        );
+
+
+        // 외부 CDN 장애로 전체 설치가
+        // 실패하지 않도록 별도로 처리
+
+        for (const url of optional) {
+
+            try {
+
+                await cache.add(
+                    new Request(url, {
+                        cache: 'reload'
+                    })
+                );
+
+            } catch (error) {
+
+                console.warn(
+                    '[MoBo SW] 외부 리소스 갱신 실패:',
+                    url
+                );
+
+                try {
+
+                    const previous =
+                        await caches.match(url);
+
+                    if (previous) {
+
+                        await cache.put(
+                            url,
+                            previous
+                        );
+
+                    }
+
+                } catch (fallbackError) {
+
+                    console.warn(
+                        '[MoBo SW] 이전 리소스 복원 실패:',
+                        fallbackError
+                    );
+
+                }
+
+            }
+
+        }
+
+
+        console.log(
+            '[MoBo SW] 필수 파일 설치 완료:',
+            CACHE_NAME
+        );
+
+
+        // Live Server에서는 즉시 활성화
+        // 배포 환경에서는 기존 앱 사용 종료까지 대기
+
+        if (MOBO_SW_LOCAL_PREVIEW) {
+
+            await self.skipWaiting();
+
+        }
+
+    })());
+
 });
 
+
+// 새 버전 활성화
+
 self.addEventListener('activate', event => {
-    event.waitUntil(
-        caches.keys().then(cacheNames => {
-            return Promise.all(
-                cacheNames.map(cacheName => {
-                    // 옛날 캐시 다 태워버리기 (보조 창고 빼고!)
-                    if (
-                        cacheName !== CACHE_NAME &&
-                        cacheName !== DYNAMIC_CACHE &&
-                        cacheName !== COVER_CACHE
-                    ) {
-                        return caches.delete(cacheName);
-                    }
-                })
-            );
-        })
-    );
-    self.clients.claim();
+
+    event.waitUntil((async () => {
+
+        const cacheNames = await caches.keys();
+
+        const currentVersion = Number(
+            CACHE_NAME.match(/v(\d+)$/)?.[1]
+        );
+
+        for (const name of cacheNames) {
+
+            // 현재 버전과 표지 관련 캐시는 보호
+
+            if (
+                name === CACHE_NAME ||
+                name === DYNAMIC_CACHE ||
+                name === COVER_CACHE
+            ) continue;
+
+
+            // 모보의 이전 앱 캐시만 삭제
+
+            const match =
+                name.match(/^mobo-qa-cache-v(\d+)$/);
+
+            if (
+                !match ||
+                !Number.isFinite(currentVersion) ||
+                Number(match[1]) >= currentVersion
+            ) continue;
+
+            try {
+
+                await caches.delete(name);
+
+                console.log(
+                    '[MoBo SW] 이전 앱 캐시 정리:',
+                    name
+                );
+
+            } catch (error) {
+
+                console.warn(
+                    '[MoBo SW] 이전 캐시 정리 실패:',
+                    error
+                );
+
+            }
+
+        }
+
+
+        // 로컬 개발 환경에서만 즉시 제어권 확보
+
+        if (MOBO_SW_LOCAL_PREVIEW) {
+
+            await self.clients.claim();
+
+        }
+
+        console.log(
+            '[MoBo SW] 활성화 완료:',
+            CACHE_NAME
+        );
+
+    })());
+
 });
 
 self.addEventListener('fetch', event => {
@@ -347,21 +495,76 @@ self.addEventListener('fetch', event => {
     }
 
 
-    // Live Server에서는 HTML, JS, CSS의 최신 수정본을 바로 읽기
-    const localPreview = ['127.0.0.1', 'localhost', '[::1]']
-        .includes(self.location.hostname);
+    // ==========================================
+    // Live Server 최신 개발 파일 및 오프라인 캐시 갱신
+    // ==========================================
+
+    const localPreview = [
+        '127.0.0.1',
+        'localhost',
+        '[::1]'
+    ].includes(self.location.hostname);
 
     if (
         localPreview &&
         requestUrl.origin === self.location.origin &&
-        ['document', 'script', 'style'].includes(event.request.destination)
+        ['document', 'script', 'style'].includes(
+            event.request.destination
+        )
     ) {
-        event.respondWith(
-            fetch(event.request, { cache: 'no-store' }).catch(async () =>
-                (await caches.match(event.request)) ?? Response.error()
-            )
-        );
+
+        event.respondWith((async () => {
+
+            const cache = await caches.open(CACHE_NAME);
+
+            try {
+
+                // 온라인에서는 최신 개발 파일 우선
+
+                const response = await fetch(
+                    event.request,
+                    { cache: 'no-store' }
+                );
+
+                // 정상 응답만 오프라인 캐시에 갱신
+
+                if (response.ok) {
+
+                    try {
+
+                        await cache.put(
+                            event.request,
+                            response.clone()
+                        );
+
+                    } catch (error) {
+
+                        console.warn(
+                            '[MoBo] 개발 캐시 갱신 실패:',
+                            error
+                        );
+
+                    }
+
+                }
+
+                return response;
+
+            } catch (error) {
+
+                // 오프라인에서는 마지막으로 저장한 파일 사용
+
+                return (
+                    await cache.match(event.request) ||
+                    Response.error()
+                );
+
+            }
+
+        })());
+
         return;
+
     }
 
     // 캐시에 저장된 표지를 실제 이미지로 검증
@@ -404,50 +607,219 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    event.respondWith(
-        (async () => {
+    // ==========================================
+    // QA-048C | 리소스별 캐시 안전 관리
+    // ==========================================
 
-            // ImgBB 표지 전용 캐시 우선 확인
-            if (
-                requestUrl.hostname === 'i.ibb.co' &&
-                event.request.mode === 'no-cors'
-            ) {
-                const cover = await caches.match(
-                    event.request,
-                    { cacheName: COVER_CACHE }
+    const request = event.request;
+
+    const sameOrigin =
+        requestUrl.origin === self.location.origin;
+
+    const isCoverRequest =
+        requestUrl.hostname === 'i.ibb.co' &&
+        (
+            request.destination === 'image' ||
+            request.mode === 'no-cors'
+        );
+
+    const staticHosts = [
+        'cdn.jsdelivr.net',
+        'unpkg.com',
+        'cdnjs.cloudflare.com',
+        'fonts.googleapis.com',
+        'fonts.gstatic.com',
+        'www.gstatic.com'
+    ];
+
+    const staticTypes = [
+        'script',
+        'style',
+        'font',
+        'image'
+    ];
+
+    const isExternalStatic =
+        !sameOrigin &&
+        staticHosts.includes(requestUrl.hostname) &&
+        staticTypes.includes(request.destination);
+
+    const isLocalAsset =
+        sameOrigin &&
+        [
+            'document',
+            'script',
+            'style',
+            'font',
+            'image',
+            'manifest'
+        ].includes(request.destination);
+
+
+    // API 및 기타 요청은 브라우저에서 직접 처리
+
+    if (
+        !isLocalAsset &&
+        !isExternalStatic &&
+        !isCoverRequest
+    ) return;
+
+
+    // 앱 파일과 작품 표지를 동적 캐시에
+    // 무분별하게 중복 저장하지 않음
+
+    const useDynamicCache =
+        isExternalStatic ||
+        (
+            sameOrigin &&
+            ['image', 'font'].includes(
+                request.destination
+            )
+        );
+
+
+    event.respondWith((async () => {
+
+        // 캐시 오류가 발생해도 네트워크 요청 가능
+
+        async function readCache(name) {
+
+            try {
+
+                const cached = await caches.match(
+                    request,
+                    { cacheName: name }
                 );
 
-                if (cover) return cover;
+                if (
+                    cached &&
+                    (
+                        cached.type !== 'opaque' ||
+                        request.mode === 'no-cors'
+                    )
+                ) {
+
+                    return cached;
+
+                }
+
+            } catch (error) {
+
+                console.warn(
+                    '[MoBo SW] 캐시 조회 실패:',
+                    name,
+                    error
+                );
+
             }
 
-            return caches.match(event.request);
+            return null;
 
-        })().then(cachedResponse => {
+        }
+
+
+        // 1. 작품 표지 전용 캐시
+
+        if (
+            isCoverRequest &&
+            request.mode === 'no-cors'
+        ) {
+
+            const cover =
+                await readCache(COVER_CACHE);
+
+            if (cover) return cover;
+
+        }
+
+
+        // 2. 현재 앱 버전 캐시
+
+        const appResource =
+            await readCache(CACHE_NAME);
+
+        if (appResource) return appResource;
+
+
+        // 3. 외부 리소스 및 기존 표지 보조 캐시
+
+        if (useDynamicCache || isCoverRequest) {
+
+            const dynamicResource =
+                await readCache(DYNAMIC_CACHE);
+
+            if (dynamicResource) {
+                return dynamicResource;
+            }
+
+        }
+
+
+        // 4. 캐시에 없으면 네트워크 요청
+
+        try {
+
+            const response = await fetch(request);
+
+            const cacheControl =
+                response.headers.get(
+                    'Cache-Control'
+                ) || '';
 
             if (
-                cachedResponse &&
-                (
-                    cachedResponse.type !== 'opaque' ||
-                    event.request.mode === 'no-cors'
+                useDynamicCache &&
+                !isCoverRequest &&
+                response.ok &&
+                response.status === 200 &&
+                request.cache !== 'no-store' &&
+                !request.headers.has('Authorization') &&
+                !/\b(no-store|private)\b/i.test(
+                    cacheControl
                 )
             ) {
-                return cachedResponse;
+
+                try {
+
+                    const cache = await caches.open(
+                        DYNAMIC_CACHE
+                    );
+
+                    // 저장 완료 후 응답 반환
+
+                    await cache.put(
+                        request,
+                        response.clone()
+                    );
+
+                } catch (error) {
+
+                    // 용량 부족 등 캐시 저장에 실패해도
+                    // 앱 화면은 정상적으로 표시
+
+                    console.warn(
+                        '[MoBo SW] 동적 캐시 저장 실패:',
+                        error
+                    );
+
+                }
+
             }
 
-            // 2. 창고에 없으면 인터넷에서 가져오기 (ImgBB 사진, 외부 폰트 등)
-            return fetch(event.request).then(networkResponse => {
-                // 성공적으로 가져왔다면, 다음 오프라인을 위해 보조 창고(DYNAMIC)에 몰래 복사해둡니다!
-                if (networkResponse && networkResponse.status === 200) {
-                    const responseToCache = networkResponse.clone();
-                    caches.open(DYNAMIC_CACHE).then(cache => {
-                        cache.put(event.request, responseToCache);
-                    });
-                }
-                return networkResponse;
-            }).catch(() => {
-                // 3. 오프라인인데 창고에도 없을 때 에러 뿜고 앱 멈추지 않게 조용히 무시하기
-                console.log('오프라인: 외부 리소스를 가져올 수 없습니다.', event.request.url);
-            });
-        })
-    );
+            return response;
+
+        } catch (error) {
+
+            // 오프라인에서 리소스를 구할 수 없는 경우
+
+            console.log(
+                '[MoBo SW] 리소스 사용 불가:',
+                request.url
+            );
+
+            return Response.error();
+
+        }
+
+    })());
+
 });

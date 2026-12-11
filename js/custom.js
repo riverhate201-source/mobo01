@@ -205,6 +205,120 @@ function isDateMatch(cycleStr, dateObj, platform = '') {
     return false;
 }
 
+
+// ==========================================
+// MOBO - 10일 연재 특별 복귀일 지원
+// ==========================================
+
+function moboIsTenDayReleaseOn(work, dateObj, platform = '') {
+
+    if (
+        !work ||
+        !String(work.cycle || '').includes('10일 연재')
+    ) {
+        return false;
+    }
+
+    const dateStr = formatDate(dateObj);
+
+    // 휴재 중인 작품의 직접 지정 복귀일
+    if (
+        work.status === '휴재' &&
+        work.breakDate === dateStr
+    ) {
+        return true;
+    }
+
+    // 복귀가 완료된 특별 연재일 기록
+    if (
+        Array.isArray(work.specialReturnDates) &&
+        work.specialReturnDates.includes(dateStr)
+    ) {
+        return true;
+    }
+
+    // 기존 정기 연재일 판단 유지
+    return isDateMatch(
+        work.cycle,
+        dateObj,
+        platform
+    );
+}
+
+
+// 특별 복귀일 기록 보존
+function moboRememberTenDayReturn(work, platform) {
+
+    if (
+        !work ||
+        !String(work.cycle || '').includes('10일 연재')
+    ) return;
+
+    const dateStr = work.breakDate;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) {
+        return;
+    }
+
+    const [year, month, day] =
+        dateStr.split('-').map(Number);
+
+    const date = new Date(year, month - 1, day);
+
+    if (formatDate(date) !== dateStr) return;
+
+    // 기존 정기 연재일이라면 별도 기록 불필요
+    if (isDateMatch(work.cycle, date, platform)) {
+        return;
+    }
+
+    const previousDates =
+        Array.isArray(work.specialReturnDates)
+            ? work.specialReturnDates
+            : [];
+
+    // 동일한 복귀일 중복 저장 방지
+    work.specialReturnDates = [
+        ...new Set([...previousDates, dateStr])
+    ].sort();
+}
+
+
+function moboRememberTenDayBreakPeriod(work) {
+
+    if (!String(work.cycle || '').includes('10일 연재')) {
+        return;
+    }
+
+    const start = work.tenDayBreakStart;
+    const end = work.breakDate;
+
+    if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(start || '') ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(end || '') ||
+        start >= end
+    ) return;
+
+    const previous =
+        Array.isArray(work.tenDayBreakPeriods)
+            ? work.tenDayBreakPeriods
+            : [];
+
+    // 같은 휴재 기간의 중복 기록 방지
+    if (previous.some(period =>
+        period.start === start &&
+        period.end === end
+    )) return;
+
+    work.tenDayBreakPeriods = [
+        ...previous,
+        { start, end }
+    ];
+}
+
+
+
+
 // 다음 격주 연재일 계산기 (개발자님의 getKSTDate 활용!)
 function getNextBiweeklyDate(startDateStr) {
     const today = getKSTDate();
@@ -230,12 +344,13 @@ const STORAGE_KEY = 'WEBTOON_APP_STABLE_V1';
 // QA-044D-3D-3B | 멀티탭 데이터 충돌 방지
 let moboMainLastSavedRaw =
     localStorage.getItem(STORAGE_KEY);
-
+// QA-049A-1 | 데이터 로드 실패 시 원본 보호
+let moboMainLoadFailed = false;
 let moboMainTabStale = false;
 let moboMainStaleWarned = false;
 
 function moboMainTabIsStale() {
-    if (moboMainTabStale) return true;
+    if (moboMainLoadFailed || moboMainTabStale) return true;
 
     try {
         return localStorage.getItem(STORAGE_KEY) !==
@@ -252,6 +367,7 @@ function moboMainTabIsStale() {
 // ==========================================
 
 function moboBlockStaleSensitiveWrite() {
+    if (moboMainLoadFailed) return true;
     if (!moboMainTabIsStale()) return false;
 
     if (!moboMainStaleWarned) {
@@ -342,7 +458,29 @@ window.onload = function () {
 
 
     // 🛡️ [안전장치 1] 데이터 부르다 꼬여도 앱 멈추지 않게 방어!
-    try { loadAllData(); } catch (e) { console.error("데이터 로드 에러:", e); }
+    // QA-049A-1 | 데이터 로드 실패 방어
+    try {
+
+        if (loadAllData() === false) return;
+
+    } catch (e) {
+
+        moboMainLoadFailed = true;
+
+        console.error(
+            'MoBo 데이터 로드 실패:',
+            e
+        );
+
+        alert(
+            '저장된 모보 데이터를 읽지 못했어요.\n\n' +
+            '원본 보호를 위해 자동 저장을 중단합니다.\n' +
+            '데이터를 초기화하지 말고 기존 기록을 보관해 주세요.'
+        );
+
+        return;
+
+    }
 
     // cleanupIncorrectHistoryV2();
     applyTheme();
@@ -5696,7 +5834,10 @@ function deductToday() {
             }
         });
         (state[plt]["10일 연재"] || []).forEach((w, i) => {
-            if (!isWorkOnBreak(w) && isDateMatch(w.cycle, todayObj, plt) && w.lastDeductDate !== nowStr) {
+            if (
+                moboIsTenDayDeductionEligible(w, todayObj, plt) &&
+                w.lastDeductDate !== nowStr
+            ) {
                 pendingDeductions[plt].push({ day: "10일 연재", idx: i, work: w });
                 hasUnpaidWorks = true;
             }
@@ -5883,6 +6024,59 @@ function isWorkEligibleForPastDeduction(work, checkDate) {
     return !isWorkOnBreakOnDate(work, checkDate);
 }
 
+
+function moboIsTenDayDeductionEligible(
+    work,
+    checkDate,
+    platform
+) {
+
+    const dateStr = formatDate(checkDate);
+
+    // 과거 휴재 기간은 정산에서 제외
+    if (
+        Array.isArray(work.tenDayBreakPeriods) &&
+        work.tenDayBreakPeriods.some(period =>
+            period &&
+            dateStr >= period.start &&
+            dateStr < period.end
+        )
+    ) {
+        return false;
+    }
+
+    let effectiveWork = work;
+
+    // 아직 자동 복귀 처리 전이라도
+    // 지정된 복귀일에 도달했다면 연재중으로 판단
+    if (work.status === '휴재') {
+
+        if (
+            !work.breakDate ||
+            dateStr < work.breakDate
+        ) {
+            return false;
+        }
+
+        effectiveWork = {
+            ...work,
+            status: '연재중'
+        };
+    }
+
+    return (
+        moboIsTenDayReleaseOn(
+            work,
+            checkDate,
+            platform
+        ) &&
+        isWorkEligibleForPastDeduction(
+            effectiveWork,
+            checkDate
+        )
+    );
+}
+
 function askForDeduction({ weeklyOnly = false } = {}) {
     const pendingReturnDays = Number(
         localStorage.getItem(MOBO_RETURN_PENDING_KEY)
@@ -6030,7 +6224,7 @@ function askForDeduction({ weeklyOnly = false } = {}) {
                 // 🚨🚨 요일 일반 연재: && w.lastDeductDate !== checkStr 추가!
                 (state[plt][d] || []).forEach((w, i) => {
                     if (
-                        isWorkEligibleForPastDeduction(w, check) &&
+                        moboIsTenDayDeductionEligible(w, check, plt) &&
                         w.lastDeductDate !== checkStr
                     ) {
                         pendingDeductions[plt].push({
@@ -6344,6 +6538,12 @@ function autoUpdatePastBiweeklyDates() {
                 // 🔥 1. [완성형] 휴재 복귀 시 부활 + 원래 요일의 원래 순서로 이사!
                 if (work.status === '휴재' && work.breakDate) {
                     if (todayStr >= work.breakDate) {
+
+                        // 복귀일 초기화 전에 특별 복귀일 기록
+                        moboRememberTenDayReturn(work, plt);
+                        moboRememberTenDayBreakPeriod(work);
+
+                        delete work.tenDayBreakStart;
 
                         work.status = '연재중';
                         work.breakDate = '';
@@ -7168,9 +7368,75 @@ function loadAllData() {
     }
 
     const data = localStorage.getItem(STORAGE_KEY);
-    if (data) {
+
+    if (data !== null) {
+
         const p = JSON.parse(data);
-        state = p.state || state;
+
+        // QA-049A-1 | 저장된 작품 데이터 검증
+
+        const isRecord = value =>
+            value !== null &&
+            typeof value === 'object' &&
+            !Array.isArray(value);
+
+        const platforms = [
+            'lezhin',
+            'bomtoon',
+            'ridi',
+            'mrblue'
+        ];
+
+        if (
+            !isRecord(p) ||
+            !isRecord(p.state) ||
+            !platforms.some(plt =>
+                Object.prototype.hasOwnProperty.call(
+                    p.state, plt
+                )
+            )
+        ) {
+
+            throw new Error(
+                '저장된 작품 목록 구조가 올바르지 않아요.'
+            );
+
+        }
+
+        for (const plt of platforms) {
+
+            // 구버전의 누락된 플랫폼은
+            // 기존 호환성 처리 방식 유지
+
+            if (
+                !Object.prototype.hasOwnProperty.call(
+                    p.state, plt
+                )
+            ) continue;
+
+            const folders = p.state[plt];
+
+            if (
+                !isRecord(folders) ||
+                !Object.values(folders).every(list =>
+                    Array.isArray(list) &&
+                    list.every(work =>
+                        isRecord(work) &&
+                        typeof work.title === 'string'
+                    )
+                )
+            ) {
+
+                throw new Error(
+                    '잘못된 작품 데이터: ' + plt
+                );
+
+            }
+
+        }
+
+        // 검증을 통과한 데이터만 적용
+        state = p.state;
 
 
         // 백업에 정렬 설정이 있다면 함께 복원
@@ -7260,6 +7526,7 @@ function loadAllData() {
 
 // 2. 데이터 저장하기 (🌟 완전 무소음 완벽판!)
 function saveData(silent = false) {
+    if (moboMainLoadFailed) return false;
     // QA-044D-3D-3B | 오래된 탭 저장 차단
     if (moboMainTabIsStale()) {
         if (!moboMainStaleWarned) {
@@ -7283,43 +7550,44 @@ function saveData(silent = false) {
         forceSortBreaks();
     }
 
-    const d = {
-        state: state,
-        platformSortModes: platformSortModes,
-        manualDayOverrides: manualDayOverrides,
-        lWallet: localStorage.getItem('lWallet') || 0,
-        bWallet: localStorage.getItem('bWallet') || 0,
-        rWallet: localStorage.getItem('rWallet') || 0,
-        mWallet: localStorage.getItem('mWallet') || 0,
-        theme: localStorage.getItem('theme') || 'light',
-        platformOrder: platformOrder,
-        weeklySpent: localStorage.getItem('weeklySpent') || 0,
-        weeklySpentWon: localStorage.getItem('weeklySpentWon') || 0,
-        monthlyHistory: JSON.parse(localStorage.getItem('monthlyHistory')) || {},
-        bomtoonLink: localStorage.getItem('bomtoonLink') || '',
-        lezhinLink: localStorage.getItem('lezhinLink') || '',
-        lezhinExpire: JSON.parse(localStorage.getItem('lezhinExpire')) || null,
-        bomtoonExpire: JSON.parse(localStorage.getItem('bomtoonExpire')) || null,
-        ridiExpire: JSON.parse(localStorage.getItem('ridiExpire')) || null,
-        mrblueExpire: JSON.parse(localStorage.getItem('mrblueExpire')) || null,
-        lastAttendDate: localStorage.getItem('lastAttendDate') || '',
-        lezhinAttend: localStorage.getItem('lezhinAttend') || 'false',
-        bomtoonAttend: localStorage.getItem('bomtoonAttend') || 'false',
-
-        // 백업에도 포함할 주차·정산·복귀 기준
-        currentWeekStr: localStorage.getItem('currentWeekStr'),
-        lastCheckDate: localStorage.getItem('lastCheckDate'),
-        lastPartialDeductDate: localStorage.getItem('lastPartialDeductDate'),
-        lezhinBonusExpire: localStorage.getItem('lezhinBonusExpire'),
-        moboReturnLastOpenedAt: localStorage.getItem(MOBO_LAST_OPENED_KEY),
-
-        moboReturnPendingDays: localStorage.getItem(MOBO_RETURN_PENDING_KEY),
-        moboReturnLegacyCheckedV1: localStorage.getItem(MOBO_RETURN_LEGACY_CHECK_KEY),
-        moboReturnFromOldSettlement: localStorage.getItem(MOBO_RETURN_LEGACY_SOURCE_KEY)
-
-    };
-
     try {
+        const d = {
+            state: state,
+            platformSortModes: platformSortModes,
+            manualDayOverrides: manualDayOverrides,
+            lWallet: localStorage.getItem('lWallet') || 0,
+            bWallet: localStorage.getItem('bWallet') || 0,
+            rWallet: localStorage.getItem('rWallet') || 0,
+            mWallet: localStorage.getItem('mWallet') || 0,
+            theme: localStorage.getItem('theme') || 'light',
+            platformOrder: platformOrder,
+            weeklySpent: localStorage.getItem('weeklySpent') || 0,
+            weeklySpentWon: localStorage.getItem('weeklySpentWon') || 0,
+            monthlyHistory: JSON.parse(localStorage.getItem('monthlyHistory')) || {},
+            bomtoonLink: localStorage.getItem('bomtoonLink') || '',
+            lezhinLink: localStorage.getItem('lezhinLink') || '',
+            lezhinExpire: JSON.parse(localStorage.getItem('lezhinExpire')) || null,
+            bomtoonExpire: JSON.parse(localStorage.getItem('bomtoonExpire')) || null,
+            ridiExpire: JSON.parse(localStorage.getItem('ridiExpire')) || null,
+            mrblueExpire: JSON.parse(localStorage.getItem('mrblueExpire')) || null,
+            lastAttendDate: localStorage.getItem('lastAttendDate') || '',
+            lezhinAttend: localStorage.getItem('lezhinAttend') || 'false',
+            bomtoonAttend: localStorage.getItem('bomtoonAttend') || 'false',
+
+            // 백업에도 포함할 주차·정산·복귀 기준
+            currentWeekStr: localStorage.getItem('currentWeekStr'),
+            lastCheckDate: localStorage.getItem('lastCheckDate'),
+            lastPartialDeductDate: localStorage.getItem('lastPartialDeductDate'),
+            lezhinBonusExpire: localStorage.getItem('lezhinBonusExpire'),
+            moboReturnLastOpenedAt: localStorage.getItem(MOBO_LAST_OPENED_KEY),
+
+            moboReturnPendingDays: localStorage.getItem(MOBO_RETURN_PENDING_KEY),
+            moboReturnLegacyCheckedV1: localStorage.getItem(MOBO_RETURN_LEGACY_CHECK_KEY),
+            moboReturnFromOldSettlement: localStorage.getItem(MOBO_RETURN_LEGACY_SOURCE_KEY)
+
+        };
+
+
         const serialized = JSON.stringify(d);
 
         localStorage.setItem(STORAGE_KEY, serialized);
@@ -7458,7 +7726,7 @@ function moboHasReleaseOnViewedDay(platform) {
 
     if (tenDayWorks.some(work =>
         isEligible(work) &&
-        isDateMatch(work.cycle, targetDate, platform)
+        moboIsTenDayReleaseOn(work, targetDate, platform)
     )) {
         return true;
     }
@@ -8038,6 +8306,13 @@ async function moboSaveEmergencyCover(url, source) {
                         const nextTotal =
                             total - oldBytes + blob.size;
 
+                        if (nextTotal > MOBO_EMERGENCY_TOTAL_LIMIT) {
+
+                            moboFlagEmergencyPressure();
+                            return;
+
+                        }
+
                         if (
                             !Number.isSafeInteger(total) ||
                             total < oldBytes ||
@@ -8169,10 +8444,14 @@ function moboQueueEmergencyCover(url) {
                 await moboGetEmergencyStatus(url);
 
             // 이미 저장한 표지는 다시 다운로드하지 않음
-            if (
-                status.exists ||
-                status.totalBytes >= MOBO_EMERGENCY_TOTAL_LIMIT
-            ) return;
+            if (status.exists) return;
+
+            if (status.totalBytes >= MOBO_EMERGENCY_TOTAL_LIMIT) {
+
+                moboFlagEmergencyPressure();
+                return;
+
+            }
 
             const controller = new AbortController();
 
@@ -8674,7 +8953,8 @@ const MOBO_EMERGENCY_GRACE_MS =
 
 // 사용하지 않는 비상 표지 추적
 
-async function moboTrackEmergencyOrphans() {
+
+async function moboTrackEmergencyOrphans(purge = false) {
 
     let db;
 
@@ -8701,15 +8981,22 @@ async function moboTrackEmergencyOrphans() {
 
             let pending = 0;
             let eligible = 0;
+            let removed = 0;
+            let removedBytes = 0;
+            let remainingBytes = 0;
 
             const cursor = covers.openCursor();
 
             cursor.onsuccess = () => {
 
-                // 검사 중 작품 데이터가 바뀌면 중단
                 if (
                     localStorage.getItem(STORAGE_KEY)
-                    !== snapshot
+                    !== snapshot ||
+                    moboMainTabIsStale() ||
+                    (purge && (
+                        moboWorkSaving ||
+                        stateBackupForUndo
+                    ))
                 ) {
                     tx.abort();
                     return;
@@ -8717,12 +9004,33 @@ async function moboTrackEmergencyOrphans() {
 
                 const entry = cursor.result;
 
-                if (!entry) return;
+                if (!entry) {
+
+                    if (purge && removed > 0) {
+
+                        meta.put(
+                            remainingBytes,
+                            'totalBytes'
+                        );
+
+                    }
+
+                    return;
+                }
+
+                const blob = entry.value;
+
+                if (!(blob instanceof Blob)) {
+                    tx.abort();
+                    return;
+                }
+
+                remainingBytes += blob.size;
 
                 const url = entry.key;
                 const marker = 'orphanSince:' + url;
 
-                // 현재 등록된 작품의 표지는 계속 보호
+                // 등록된 작품의 표지는 보호
                 if (references.has(url)) {
 
                     meta.delete(marker);
@@ -8731,7 +9039,6 @@ async function moboTrackEmergencyOrphans() {
                     return;
                 }
 
-                // 사용하지 않는 표지의 최초 확인 날짜
                 const request = meta.get(marker);
 
                 request.onsuccess = () => {
@@ -8754,6 +9061,19 @@ async function moboTrackEmergencyOrphans() {
 
                         eligible++;
 
+                        // 사용자 동의가 있는 경우에만 삭제
+                        if (purge) {
+
+                            entry.delete();
+
+                            meta.delete(marker);
+                            meta.delete('quality:' + url);
+
+                            remainingBytes -= blob.size;
+                            removedBytes += blob.size;
+                            removed++;
+                        }
+
                     } else {
 
                         pending++;
@@ -8761,6 +9081,7 @@ async function moboTrackEmergencyOrphans() {
                     }
 
                     entry.continue();
+
                 };
             };
 
@@ -8768,7 +9089,9 @@ async function moboTrackEmergencyOrphans() {
 
                 resolve({
                     pending,
-                    eligible
+                    eligible,
+                    removed,
+                    removedBytes
                 });
 
             };
@@ -8780,7 +9103,7 @@ async function moboTrackEmergencyOrphans() {
     } catch (error) {
 
         console.warn(
-            '[MoBo] 비상 표지 정리 검사 중단:',
+            '[MoBo] 비상 표지 정리 중단:',
             error
         );
 
@@ -8792,6 +9115,7 @@ async function moboTrackEmergencyOrphans() {
 
     }
 }
+
 
 
 // ==========================================
@@ -8861,6 +9185,7 @@ function moboScheduleEmergencyTracking(force = false) {
                         result
                     );
 
+                    await moboHandleEmergencyPressure(result);
                 }
 
             } catch (error) {
@@ -8900,6 +9225,71 @@ document.addEventListener('visibilitychange', () => {
     }
 
 });
+
+
+let moboEmergencyPressurePending = false;
+let moboEmergencyPressureWarned = false;
+
+function moboFlagEmergencyPressure() {
+
+    if (moboEmergencyPressureWarned) return;
+
+    moboEmergencyPressurePending = true;
+
+    moboScheduleEmergencyTracking(true);
+}
+
+async function moboHandleEmergencyPressure(result) {
+
+    if (
+        !moboEmergencyPressurePending ||
+        moboEmergencyPressureWarned ||
+        document.visibilityState !== 'visible' ||
+        moboMainTabIsStale() ||
+        moboWorkSaving ||
+        stateBackupForUndo
+    ) return;
+
+    moboEmergencyPressurePending = false;
+    moboEmergencyPressureWarned = true;
+
+    if (result.eligible === 0) {
+
+        alert(
+            '비상 표지 저장 공간이 가득 찼어요.\n\n' +
+            '기존 표지는 유지되지만 일부 새로운 표지는 ' +
+            '비상 저장되지 않을 수 있어요.'
+        );
+
+        return;
+    }
+
+    const confirmed = confirm(
+        '비상 표지 저장 공간이 부족해요!\n\n' +
+        '7일 이상 사용하지 않은 표지 ' +
+        result.eligible + '장을 정리할까요?\n\n' +
+        '현재 등록된 작품의 표지는 유지돼요.\n' +
+        '오래된 백업을 복원할 예정이라면 취소해 주세요.\n' +
+        '다른 모보 탭에서 작업 중이라면 정리를 미뤄 주세요.'
+    );
+
+    if (!confirmed) return;
+
+    const cleaned =
+        await moboTrackEmergencyOrphans(true);
+
+    if (!cleaned) return;
+
+    console.log(
+        '[MoBo] 비상 표지 정리 완료:',
+        cleaned
+    );
+
+    alert(
+        '사용하지 않는 비상 표지 ' +
+        cleaned.removed + '장을 정리했어요!'
+    );
+}
 
 
 // 새로 저장한 작품 표지 임시 캐시
@@ -9390,7 +9780,14 @@ function moboNextSeriesDate(work, tab, platform, today) {
     const date = new Date(today);
     // 휴재 주차와 겹치는 일정은 건너뛰고, 봄툰·월말 판정은 기존 함수를 쓴다.
     for (let offset = 0; offset <= 366; offset++) {
-        if (isDateMatch(schedule, date, platform) && !isWorkOnBreakOnDate(work, date)) {
+        if (
+            moboIsTenDayReleaseOn(
+                { ...work, cycle: schedule },
+                date,
+                platform
+            ) &&
+            !isWorkOnBreakOnDate(work, date)
+        ) {
             return date.getTime();
         }
         date.setDate(date.getDate() + 1);
@@ -9512,6 +9909,619 @@ function moboUpdateManagementSummary(platform, tab, appDate) {
     return total;
 }
 
+// ==========================================
+// QA-047A | 오늘 모 볼까? - 추천 대상 수집
+// ==========================================
+
+function moboGetRandomWorks({
+    platforms = platformOrder,
+    includeBreak = false,
+    includeFinished = false
+} = {}) {
+
+    const allowed = new Set([
+        'lezhin', 'bomtoon', 'ridi', 'mrblue'
+    ]);
+
+    const selected = new Set(platforms);
+    const seen = new Set();
+    const results = [];
+
+    for (const platform of platformOrder) {
+
+        if (
+            !allowed.has(platform) ||
+            !selected.has(platform)
+        ) continue;
+
+        for (const works of Object.values(
+            state[platform] || {}
+        )) {
+
+            if (!Array.isArray(works)) continue;
+
+            for (const work of works) {
+
+                if (
+                    !work ||
+                    typeof work.title !== 'string'
+                ) continue;
+
+                const title = work.title.trim();
+
+                if (!title) continue;
+
+                const status =
+                    work.status || '연재중';
+
+                if (
+                    status === '휴재' &&
+                    !includeBreak
+                ) continue;
+
+                if (
+                    status === '완결' &&
+                    !includeFinished
+                ) continue;
+
+                if (
+                    !['연재중', '휴재', '완결']
+                        .includes(status)
+                ) continue;
+
+                // 여러 요일에 등록된 동일 작품 중복 방지
+                const key = work.id
+                    ? `${platform}:id:${work.id}`
+                    : `${platform}:title:${title.normalize('NFC')}`;
+
+                if (seen.has(key)) continue;
+
+                seen.add(key);
+
+                results.push({
+                    key,
+                    platform,
+                    title,
+                    status,
+                    img: typeof work.img === 'string'
+                        ? work.img : '',
+                    url: typeof work.url === 'string'
+                        ? work.url : ''
+                });
+            }
+        }
+    }
+
+    return results;
+}
+
+
+// ==========================================
+// QA-047A | 오늘 모 볼까? - 랜덤 작품 선택
+// ==========================================
+
+function moboPickRandomWork(
+    options = {},
+    previousKey = ''
+) {
+
+    const works =
+        moboGetRandomWorks(options);
+
+    // 최소 2개 이상의 추천 후보 필요
+    if (works.length < 2) return null;
+
+    // 직전에 추천한 작품은 제외
+    const candidates = works.filter(
+        work => work.key !== previousKey
+    );
+
+    return candidates[
+        Math.floor(
+            Math.random() * candidates.length
+        )
+    ];
+}
+
+// ==========================================
+// QA-047B | 오늘 모 볼까? - 추천 모달
+// ==========================================
+
+const MOBO_RANDOM_PLATFORM_NAMES = {
+    lezhin: '레진',
+    bomtoon: '봄툰',
+    ridi: '리디',
+    mrblue: '미블'
+};
+
+let moboRandomPreviousKey = '';
+let moboRandomResultVersion = 0;
+let moboRandomDrawAnimation = null;
+
+
+// 추천 모달 열기
+
+function moboOpenRandomModal(platform) {
+
+    const modal =
+        document.getElementById('mobo-random-modal');
+
+    const container =
+        document.getElementById('mobo-random-platforms');
+
+    if (!modal || !container || modal.open) return;
+
+    container.replaceChildren();
+
+    // 활성화된 플랫폼만 선택지로 표시
+    const activePlatforms = [...new Set(platformOrder)]
+        .filter(plt =>
+            Object.hasOwn(MOBO_RANDOM_PLATFORM_NAMES, plt)
+        );
+
+    activePlatforms.forEach(plt => {
+
+        const button = document.createElement('button');
+
+        button.type = 'button';
+        button.dataset.platform = plt;
+
+        button.textContent =
+            MOBO_RANDOM_PLATFORM_NAMES[plt];
+
+        button.setAttribute(
+            'aria-pressed',
+            String(
+                activePlatforms.includes(platform)
+                    ? plt === platform
+                    : true
+            )
+        );
+
+        button.onclick = () => {
+
+            const selected =
+                button.getAttribute('aria-pressed') === 'true';
+
+            button.setAttribute(
+                'aria-pressed',
+                String(!selected)
+            );
+
+            moboUpdateRandomCount();
+        };
+
+        container.append(button);
+    });
+
+    document.getElementById(
+        'mobo-random-break'
+    ).checked = false;
+
+    document.getElementById(
+        'mobo-random-finished'
+    ).checked = false;
+
+    moboUpdateRandomCount();
+
+    modal.showModal();
+
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+}
+
+
+// 추천 모달 닫기
+
+function moboCloseRandomModal() {
+
+    document.getElementById(
+        'mobo-random-modal'
+    )?.close();
+}
+
+
+// 선택한 추천 조건 가져오기
+
+function moboGetRandomOptions() {
+
+    const platforms = Array.from(
+        document.querySelectorAll(
+            '#mobo-random-platforms button[aria-pressed="true"]'
+        ),
+        button => button.dataset.platform
+    );
+
+    return {
+        platforms,
+
+        includeBreak: document.getElementById(
+            'mobo-random-break'
+        ).checked,
+
+        includeFinished: document.getElementById(
+            'mobo-random-finished'
+        ).checked
+    };
+}
+
+// ==========================================
+// QA-047D-3 | 랜덤 카드 표지 색감 배경
+// ==========================================
+
+function moboSetRandomCoverBackdrop(source = '') {
+
+    const cover = document.getElementById(
+        'mobo-random-cover'
+    );
+
+    const background = document.getElementById(
+        'mobo-random-cover-bg'
+    );
+
+    if (!cover || !background) return;
+
+    background.style.backgroundImage = source
+        ? `url(${JSON.stringify(source)})`
+        : '';
+
+    cover.classList.toggle(
+        'has-cover',
+        Boolean(source)
+    );
+
+}
+
+// QA-047D | 랜덤 카드 등장 애니메이션
+
+function moboAnimateRandomDraw() {
+
+    const card = document.getElementById(
+        'mobo-random-card-turn'
+    );
+
+    moboRandomDrawAnimation?.cancel();
+    moboRandomDrawAnimation = null;
+
+    if (!card || !moboCanAnimate(card)) return;
+
+    moboRandomDrawAnimation = card.animate(
+
+        [
+            {
+                transform:
+                    'rotateY(180deg) scale(0.96)',
+                offset: 0
+            },
+            {
+                transform:
+                    'rotateY(180deg) scale(1)',
+                offset: 0.22
+            },
+            {
+                transform:
+                    'rotateY(90deg) scale(1.025)',
+                offset: 0.53
+            },
+            {
+                transform:
+                    'rotateY(0deg) scale(1)',
+                offset: 1
+            }
+        ],
+
+        {
+            duration: 850,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)'
+        }
+
+    );
+
+}
+
+// 추천 결과 및 이미지 요청 초기화
+
+function moboResetRandomResult() {
+
+    moboRandomDrawAnimation?.cancel();
+    moboRandomDrawAnimation = null;
+
+    // 이전 이미지 로딩 요청 무효화
+    moboRandomResultVersion++;
+
+    // 이전 이미지 로딩 요청 무효화
+    moboRandomResultVersion++;
+
+    const img =
+        document.getElementById('mobo-random-image');
+
+    if (img) {
+
+        moboLoadCoverImage(img, '');
+        moboSetRandomCoverBackdrop();
+        img.hidden = true;
+
+    }
+
+    document.getElementById(
+        'mobo-random-result'
+    ).hidden = true;
+
+    document.getElementById(
+        'mobo-random-settings'
+    ).hidden = false;
+
+    document.getElementById(
+        'mobo-random-change'
+    ).hidden = true;
+
+    const link =
+        document.getElementById('mobo-random-work-link');
+
+    link.hidden = true;
+    link.removeAttribute('href');
+
+    document.getElementById(
+        'mobo-random-work-title'
+    ).textContent = '';
+
+    document.getElementById(
+        'mobo-random-meta'
+    ).textContent = '';
+
+}
+
+
+// 기존 조건을 유지하면서 설정 화면으로 돌아가기
+
+function moboChangeRandomOptions() {
+
+    moboUpdateRandomCount();
+
+    document.querySelector(
+        '#mobo-random-platforms button[aria-pressed="true"]'
+    )?.focus();
+
+}
+// 추천 가능 작품 수 실시간 갱신
+
+function moboUpdateRandomCount() {
+
+    const options = moboGetRandomOptions();
+
+    const works =
+        moboGetRandomWorks(options);
+
+    const count =
+        document.getElementById('mobo-random-count');
+
+    const button =
+        document.getElementById('mobo-random-start');
+
+    moboResetRandomResult();
+
+    button.disabled = works.length < 2;
+
+    document.getElementById(
+        'mobo-random-start-label'
+    ).textContent = '추천받기';
+
+    if (!options.platforms.length) {
+
+        count.textContent =
+            '플랫폼을 하나 이상 선택해 주세요.';
+
+    } else if (works.length < 2) {
+
+        count.textContent =
+            `추천 가능한 작품 ${works.length}개 · 최소 2개 필요`;
+
+    } else {
+
+        count.textContent =
+            `추천 가능한 작품 ${works.length}개`;
+
+    }
+
+}
+
+
+// ==========================================
+// QA-047C | 랜덤 추천 결과 표시
+// ==========================================
+
+async function moboDrawRandomWork() {
+
+    const work = moboPickRandomWork(
+        moboGetRandomOptions(),
+        moboRandomPreviousKey
+    );
+
+    if (!work) {
+
+        moboUpdateRandomCount();
+        return;
+
+    }
+
+    moboRandomPreviousKey = work.key;
+
+    // 현재 추천 요청 번호
+    const version = ++moboRandomResultVersion;
+
+    const modal =
+        document.getElementById('mobo-random-modal');
+
+    const img =
+        document.getElementById('mobo-random-image');
+
+    const placeholder =
+        document.getElementById('mobo-random-placeholder');
+
+    const message =
+        document.getElementById('mobo-random-cover-message');
+
+    const link =
+        document.getElementById('mobo-random-work-link');
+
+
+    // 이전 작품 이미지 요청 취소
+
+    moboLoadCoverImage(img, '');
+    moboSetRandomCoverBackdrop();
+
+    img.hidden = true;
+    img.alt = '';
+
+    placeholder.hidden = false;
+
+
+    // 추천 결과 화면으로 전환
+
+    document.getElementById(
+        'mobo-random-settings'
+    ).hidden = true;
+
+    document.getElementById(
+        'mobo-random-result'
+    ).hidden = false;
+
+    document.getElementById(
+        'mobo-random-change'
+    ).hidden = false;
+
+
+    // 작품 제목과 플랫폼 표시
+
+    const statusNames = {
+        '연재중': '연재 중',
+        '휴재': '휴재',
+        '완결': '완결'
+    };
+
+    document.getElementById(
+        'mobo-random-work-title'
+    ).textContent = work.title;
+
+    document.getElementById(
+        'mobo-random-meta'
+    ).textContent =
+        `${MOBO_RANDOM_PLATFORM_NAMES[work.platform]} · ${statusNames[work.status] || '연재 중'
+        }`;
+
+
+    // 작품 링크 연결
+
+    link.hidden = true;
+    link.removeAttribute('href');
+
+    try {
+
+        if (work.url.trim()) {
+
+            const url = new URL(work.url.trim());
+
+            if (
+                ['http:', 'https:'].includes(url.protocol)
+            ) {
+
+                link.href = url.href;
+                link.hidden = false;
+
+            }
+
+        }
+
+    } catch {
+
+        // 유효하지 않은 작품 링크는 표시하지 않음
+
+    }
+
+
+    // 다시 뽑기 버튼
+
+    document.getElementById(
+        'mobo-random-start-label'
+    ).textContent = '다시 뽑기';
+
+    // 새 작품의 표지 상태 먼저 반영
+
+    message.textContent = work.img
+        ? '표지 불러오는 중...'
+        : '등록된 표지 없음';
+
+    // 카드 등장 모션 실행
+
+    moboAnimateRandomDraw();
+
+
+    // 표지 이미지가 없는 작품
+
+    if (!work.img) {
+
+        message.textContent = '등록된 표지 없음';
+        return;
+
+    }
+
+
+    // 기존 비상 표지 시스템 재활용
+
+    message.textContent = '표지 불러오는 중...';
+
+    let loaded = false;
+
+    try {
+
+        loaded = await moboLoadCoverImage(
+            img,
+            work.img
+        );
+
+    } catch {
+
+        loaded = false;
+
+    }
+
+
+    // 다시 뽑거나 모달을 닫은 경우
+    // 이전 이미지 로딩 결과 무시
+
+    if (
+        version !== moboRandomResultVersion ||
+        !modal.open
+    ) return;
+
+
+    if (loaded) {
+
+        img.alt = `${work.title} 표지`;
+
+        img.hidden = false;
+        placeholder.hidden = true;
+
+        // 실제 표시된 표지를 배경으로 재활용
+
+        moboSetRandomCoverBackdrop(
+            img.currentSrc || img.src
+        );
+
+    } else {
+
+        img.hidden = true;
+
+        moboSetRandomCoverBackdrop();
+
+        message.textContent =
+            '표지를 불러올 수 없어요.';
+
+    }
+
+}
+
 function renderList(platform) {
     const listEl = document.getElementById(`${platform}-list`);
 
@@ -9546,7 +10556,7 @@ function renderList(platform) {
 
         // 🌟 일반 요일 탭에서 10일 연재작 등판!
         (state[platform]["10일 연재"] || []).forEach((work, idx) => {
-            if (isDateMatch(work.cycle, targetDate, platform)) {
+            if (moboIsTenDayReleaseOn(work, targetDate, platform)) {
                 displayWorks.push({ ...work, origDay: "10일 연재", origIdx: idx, isToday10Day: true });
             }
         });
@@ -9764,6 +10774,32 @@ function renderList(platform) {
         <div style="display: flex; flex-direction: column; align-items: center; text-align: center; width: 100%; padding: 30px 0;">
             <p style="margin: 0; margin-top:5px; font-size: 11px; font-weight: bold; color: var(--mobo-empty-title-color, #555);">오늘은 연재 작품이 없어요!</p>
             <p style="margin: 5px 0 0 0; font-size: 11px; color: #aaa;">여유롭게 정주행은 어떠신가요?</p>
+            ${regularDays.includes(viewDay) ? `
+    <button type="button"
+        class="mobo-random-entry"
+        onclick="moboOpenRandomModal('${platform}')">
+
+        <svg xmlns="http://www.w3.org/2000/svg"
+    width="16" height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">
+
+    <path d="m18 14 4 4-4 4"/>
+    <path d="m18 2 4 4-4 4"/>
+    <path d="M2 18h2.5c6 0 7-12 13-12H22"/>
+    <path d="M2 6h2.5c2 0 3.5 1.5 4.5 4"/>
+    <path d="M14 14c1 2.5 2 4 4 4h4"/>
+
+</svg>
+        <span>오늘 모 볼까?</span>
+
+    </button>
+` : ''}
         </div>
         `;
         return;
@@ -10213,7 +11249,7 @@ function refreshBalance() {
                 (state[plt]['10일 연재'] || []).forEach(work => {
                     addIfDue(
                         work,
-                        isDateMatch(work.cycle, targetDate, plt)
+                        moboIsTenDayReleaseOn(work, targetDate, plt)
                     );
                 });
 
@@ -10244,7 +11280,7 @@ function refreshBalance() {
 
                 // 10일·격주 작품과 중복 합산 방지
                 (state[plt]['10일 연재'] || []).forEach(w => {
-                    if (isDateMatch(w.cycle, targetDate, plt)) {
+                    if (moboIsTenDayReleaseOn(w, targetDate, plt)) {
                         seenTitles.add(w.title);
                     }
                 });
@@ -13963,8 +14999,21 @@ function validateBreakReturnDate(fromPicker = false) {
         ? moboNextReturnDateAfter2200(input.value)
         : input.value;
 
-    if (!appliedDate) {
+    if (
+        !appliedDate ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(appliedDate)
+    ) {
         return reject('올바른 복귀 날짜를 선택해 주세요.');
+    }
+
+    const [year, month, day] =
+        appliedDate.split('-').map(Number);
+
+    const calendarDate =
+        new Date(year, month - 1, day);
+
+    if (formatDate(calendarDate) !== appliedDate) {
+        return reject('실제로 존재하는 날짜를 선택해 주세요.');
     }
 
     // 봄툰 10일 연재는 공지 날짜 기준으로 검증
@@ -14013,12 +15062,48 @@ function validateBreakReturnDate(fromPicker = false) {
     }
 
     // 기존 연재주기 검사
+
+    // 기존 연재주기 검사
     if (!isScheduledBreakReturnDate(validationDate)) {
+
+        const isTenDay =
+            document.getElementById('chk-10day')
+                ?.checked === true;
+
+        // 10일 연재 작품의 특별 복귀일 허용
+        if (isTenDay) {
+
+            const schedule =
+                document.getElementById('input-10day-dates')
+                    ?.value.trim() || '';
+
+            const confirmed = confirm(
+                '선택한 날짜가 정기 연재일과 달라요!\n\n' +
+                '기존 연재일: ' + schedule + '일\n' +
+                '복귀 예정일: ' + input.value +
+                (is2200Return ? ' 밤 10시' : '') +
+                '\n\n' +
+                '공지된 특별 복귀일이라면 확인을 눌러 주세요.\n' +
+                '기존 정기 연재주기는 유지돼요.'
+            );
+
+            if (!confirmed) {
+
+                input.focus();
+                return false;
+
+            }
+
+            return true;
+        }
+
+        // 나머지 연재 방식은 기존 검증 유지
         return reject(
             '선택한 날짜가 실제 연재주기와 맞지 않아요!\n' +
             '연재 예정일을 다시 선택해 주세요.'
         );
     }
+
 
     return true;
 }
@@ -14845,6 +15930,9 @@ async function saveWorkFinal(buyCount = null) {
     let isOldGhost = false;
     let oldDeductDate = "";
     let registeredOn = formatDate(getWebtoonDate());
+    let specialReturnDates = [];
+    let tenDayBreakStart = '';
+    let tenDayBreakPeriods = [];
 
     if (editMode) {
         const originalWork = state[currentPlatform][actionOrigDay][actionIdx];
@@ -14856,8 +15944,69 @@ async function saveWorkFinal(buyCount = null) {
         }
         oldDeductDate = originalWork.lastDeductDate || "";
         registeredOn = originalWork.registeredOn || "";
+        tenDayBreakStart =
+            originalWork.tenDayBreakStart || '';
+
+        tenDayBreakPeriods =
+            Array.isArray(originalWork.tenDayBreakPeriods)
+                ? [...originalWork.tenDayBreakPeriods]
+                : [];
+        specialReturnDates =
+            Array.isArray(originalWork.specialReturnDates)
+                ? [...originalWork.specialReturnDates]
+                : [];
     } else {
         workId = Date.now().toString() + "_" + Math.random().toString(36).substr(2, 5);
+    }
+
+
+    const isTenDayWork =
+        cycleStr.includes('10일 연재');
+
+    const currentBreakDay =
+        formatDate(getWebtoonDate());
+
+    const previousWork = editMode
+        ? state[currentPlatform][actionOrigDay][actionIdx]
+        : null;
+
+    if (isTenDayWork && targetStatus === '휴재') {
+
+        // 새롭게 휴재 상태로 변경한 날짜만 기록
+        if (previousWork?.status !== '휴재') {
+            tenDayBreakStart = currentBreakDay;
+        }
+
+    } else {
+
+        // 직접 연재중으로 변경한 경우에도
+        // 확인 가능한 이전 휴재 기간은 보존
+        if (
+            isTenDayWork &&
+            targetStatus === '연재중' &&
+            previousWork?.status === '휴재' &&
+            tenDayBreakStart
+        ) {
+
+            const completedBreak = {
+                ...previousWork,
+                tenDayBreakStart,
+                tenDayBreakPeriods,
+
+                breakDate:
+                    previousWork.breakDate &&
+                        previousWork.breakDate < currentBreakDay
+                        ? previousWork.breakDate
+                        : currentBreakDay
+            };
+
+            moboRememberTenDayBreakPeriod(completedBreak);
+
+            tenDayBreakPeriods =
+                completedBreak.tenDayBreakPeriods;
+        }
+
+        tenDayBreakStart = '';
     }
 
     let finalDeductDate = oldDeductDate;
@@ -15031,6 +16180,16 @@ async function saveWorkFinal(buyCount = null) {
 
         registeredOn: registeredOn,
         breakDate: breakReturnDate,
+        ...(tenDayBreakStart
+            ? { tenDayBreakStart }
+            : {}),
+
+        ...(tenDayBreakPeriods.length > 0
+            ? { tenDayBreakPeriods }
+            : {}),
+        ...(specialReturnDates.length > 0
+            ? { specialReturnDates }
+            : {}),
 
         // 밤 10시 복귀 작품에만 원래 공지 시각 저장
         ...(use2200Return ? {
@@ -16586,12 +17745,6 @@ function undoDelete() {
 // 🍞 토스트 팝업 & 실행 취소 세트 (여기까지!)
 // ==========================================
 
-
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js');
-    });
-}
 
 // =========================================
 // 작품 검색 기능 로직
