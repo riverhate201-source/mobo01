@@ -452,7 +452,48 @@ let state = {
     mrblue: { "월요일": [], "화요일": [], "수요일": [], "목요일": [], "금요일": [], "토요일": [], "일요일": [], "10일 연재": [], "격주 연재": [] }
 };
 
-let platformOrder = JSON.parse(localStorage.getItem('platformOrder')) || ['lezhin', 'bomtoon', 'ridi', 'mrblue'];
+// QA-049B | 기존 플랫폼 설정 안전성
+
+const MOBO_PLATFORM_IDS = [
+    'lezhin',
+    'bomtoon',
+    'ridi',
+    'mrblue'
+];
+
+function moboNormalizePlatformOrder(value) {
+
+    const valid = Array.isArray(value)
+        ? [...new Set(value.filter(plt =>
+            MOBO_PLATFORM_IDS.includes(plt)
+        ))]
+        : [];
+
+    return valid.length
+        ? valid
+        : [...MOBO_PLATFORM_IDS];
+
+}
+
+function moboReadPlatformOrder() {
+
+    try {
+
+        return moboNormalizePlatformOrder(
+            JSON.parse(
+                localStorage.getItem('platformOrder')
+            )
+        );
+
+    } catch {
+
+        return [...MOBO_PLATFORM_IDS];
+
+    }
+
+}
+
+let platformOrder = moboReadPlatformOrder();
 
 window.onload = function () {
 
@@ -7473,8 +7514,23 @@ function loadAllData() {
 
         ['lezhin', 'bomtoon', 'ridi', 'mrblue'].forEach(plt => {
             if (!state[plt]) state[plt] = { "월요일": [], "화요일": [], "수요일": [], "목요일": [], "금요일": [], "토요일": [], "일요일": [], "10일 연재": [], "격주 연재": [] };
-            if (!state[plt]["10일 연재"]) state[plt]["10일 연재"] = [];
-            if (!state[plt]["격주 연재"]) state[plt]["격주 연재"] = [];
+            // 기존 작품을 유지하면서 누락된 요일만 보완
+
+            for (const day of [
+                ...days,
+                '10일 연재',
+                '격주 연재'
+            ]) {
+
+                if (!Object.prototype.hasOwnProperty.call(
+                    state[plt], day
+                )) {
+
+                    state[plt][day] = [];
+
+                }
+
+            }
 
             Object.keys(state[plt]).forEach(d => {
                 state[plt][d] = state[plt][d].map((w, idx) => {
@@ -7498,8 +7554,15 @@ function loadAllData() {
 
         if (p.theme) localStorage.setItem('theme', p.theme);
         if (p.platformOrder) {
-            platformOrder = p.platformOrder;
-            localStorage.setItem('platformOrder', JSON.stringify(platformOrder));
+
+            platformOrder =
+                moboNormalizePlatformOrder(p.platformOrder);
+
+            localStorage.setItem(
+                'platformOrder',
+                JSON.stringify(platformOrder)
+            );
+
         }
         if (p.weeklySpent !== undefined) localStorage.setItem('weeklySpent', p.weeklySpent);
         if (p.weeklySpentWon !== undefined) localStorage.setItem('weeklySpentWon', p.weeklySpentWon);
@@ -17573,6 +17636,7 @@ let toastTimeout = null;
 
 // 2. 삭제 함수 (확인 창 + 토스트 호출)
 function deleteFromAction() {
+    if (moboBlockStaleSensitiveWrite()) return;
     if (confirm("이 작품을 영구 삭제할까요? (다른 요일에 있는 같은 작품도 모두 삭제됩니다!)")) {
 
         let work = state[actionPlt][actionOrigDay][actionIdx];
@@ -17618,12 +17682,17 @@ function deleteFromAction() {
             });
         });
 
-        stateBackupForUndo = {
+        const nextUndo = {
             type: 'single-delete',
             platform: actionPlt,
             entries: deletedEntries
         };
 
+        const beforeLists = Object.fromEntries(
+            Object.entries(state[actionPlt]).map(
+                ([day, list]) => [day, [...list]]
+            )
+        );
         if (work.id) {
             Object.keys(state[actionPlt]).forEach(d => {
                 state[actionPlt][d] = state[actionPlt][d].filter(w => w.id !== work.id);
@@ -17632,7 +17701,13 @@ function deleteFromAction() {
             state[actionPlt][actionOrigDay].splice(actionIdx, 1);
         }
 
-        saveData();
+        if (saveData() !== true) {
+            state[actionPlt] = beforeLists;
+            return;
+        }
+
+        stateBackupForUndo = nextUndo;
+
         closeActionModal();
 
         // 🚨 여기서 아래에 있는 showToast 함수를 불러냅니다!
@@ -17960,39 +18035,62 @@ function formatNum(num) {
 
 // 상세 메뉴(점 세 개)에서 작동하는 플랫폼 이동
 function moveFromAction() {
-    const moveChoice = prompt("어느 플랫폼으로 이동할까요?\n\n[1] 레진코믹스\n[2] 봄툰\n[3] 리디\n[4] 미스터블루\n\n해당하는 '숫자'만 입력해 주세요!");
+
+    if (moboBlockStaleSensitiveWrite()) return;
+
+    const moveChoice = prompt(
+        "어느 플랫폼으로 이동할까요?\n\n" +
+        "[1] 레진코믹스\n" +
+        "[2] 봄툰\n" +
+        "[3] 리디\n" +
+        "[4] 미스터블루\n\n" +
+        "해당하는 '숫자'만 입력해 주세요!"
+    );
+
     if (!moveChoice) return;
-    let targetPlat = '';
-    if (moveChoice === '1') targetPlat = 'lezhin'; else if (moveChoice === '2') targetPlat = 'bomtoon'; else if (moveChoice === '3') targetPlat = 'ridi'; else if (moveChoice === '4') targetPlat = 'mrblue';
-    else return alert("❌ 1~4 사이의 숫자만 입력해 주세요!");
-    if (actionPlt === targetPlat) return alert("이미 해당 플랫폼에 있는 작품입니다!");
-    if (!confirm("선택하신 플랫폼으로 작품을 이동시킬까요? (모든 요일 데이터가 함께 이동합니다!)")) return;
 
-    let work = state[actionPlt][actionOrigDay][actionIdx];
+    const targetPlat = {
+        '1': 'lezhin',
+        '2': 'bomtoon',
+        '3': 'ridi',
+        '4': 'mrblue'
+    }[moveChoice];
 
-    // [동기화 이동] 
-    if (work.id) {
-        let daysToMove = [];
-        // 옛날 집에서 싹 다 빼오기
-        Object.keys(state[actionPlt]).forEach(d => {
-            let idx = state[actionPlt][d].findIndex(w => w.id === work.id);
-            if (idx !== -1) {
-                daysToMove.push(d);
-                state[actionPlt][d].splice(idx, 1);
-            }
-        });
-        // 새 집으로 싹 다 넣어주기
-        daysToMove.forEach(d => {
-            if (!state[targetPlat][d]) state[targetPlat][d] = [];
-            state[targetPlat][d].push({ ...work });
-        });
-    } else {
-        const workToMove = state[actionPlt][actionOrigDay].splice(actionIdx, 1)[0];
-        if (!state[targetPlat][actionOrigDay]) state[targetPlat][actionOrigDay] = [];
-        state[targetPlat][actionOrigDay].push(workToMove);
+    if (!targetPlat) {
+        return alert(
+            "1~4 사이의 숫자만 입력해 주세요!"
+        );
     }
 
-    saveData(); closeActionModal(); alert("플랫폼 이동이 완료되었습니다! 새 탭에서 확인해 보세요!");
+    if (actionPlt === targetPlat) {
+        return alert(
+            "이미 해당 플랫폼에 있는 작품입니다!"
+        );
+    }
+
+    if (!confirm(
+        "선택하신 플랫폼으로 작품을 이동시킬까요?\n" +
+        "(모든 요일 데이터가 함께 이동합니다!)"
+    )) return;
+
+    const work =
+        state[actionPlt]?.[actionOrigDay]?.[actionIdx];
+
+    if (!work) return;
+
+    if (!moboMoveDuplicateToPlatform({
+        platform: actionPlt,
+        day: actionOrigDay,
+        index: actionIdx,
+        work
+    }, targetPlat)) return;
+
+    closeActionModal();
+
+    alert(
+        "플랫폼 이동이 완료되었습니다! 새 탭에서 확인해 보세요!"
+    );
+
 }
 
 
@@ -19424,6 +19522,7 @@ function resumeFinishedSelected() {
 
 // 5. 선택한 완결 작품 삭제
 function deleteFinishedSelected() {
+    if (moboBlockStaleSensitiveWrite()) return;
     const selected = Array.from(
         document.querySelectorAll(
             '#finished-cleanup-list .finished-cleanup-check'
@@ -19557,6 +19656,10 @@ function deleteFinishedSelected() {
         )
     };
 
+    const beforeLists = {
+        ...state[finishedCleanupPlatform]
+    };
+
     let removed = 0;
 
     Object.keys(state[finishedCleanupPlatform]).forEach(day => {
@@ -19575,13 +19678,14 @@ function deleteFinishedSelected() {
 
     if (!removed) return;
 
-    // 기존 실행 취소 시스템과 연결
+    if (saveData() !== true) {
+        state[finishedCleanupPlatform] = beforeLists;
+        return;
+    }
+
     stateBackupForUndo = backup;
 
     closeFinishedCleanup();
-
-    // 작품 변경 사항 저장 및 화면 갱신
-    saveData();
 
 
     showUndoToast(
@@ -22501,7 +22605,8 @@ function updateMigrationUI(current, total) {
         // 모보 앱의 기존 CSS에 덮이지 않도록 !important를 활용해 스타일을 강제 고정합니다.
         statusEl.style.cssText = `
             position: fixed !important;
-            left: 20px !important;
+            left: max(15px, calc((100% - 468px) / 2)) !important;
+max-width: min(468px, calc(100% - 30px)) !important;
             bottom: 20px !important;
             background: rgba(20, 20, 20, 0.95) !important;
             color: #ffffff !important;

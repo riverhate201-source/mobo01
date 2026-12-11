@@ -6039,7 +6039,8 @@ body.dark-mode #calc-modal.mobo-cum-contained #mobo-cum-items {
 /* 메인 안내 */
 #mobo-pending-schedule-banner {
     width: 100%;
-    margin: 10px 0 14px;
+    max-width: 468px;
+    margin: 10px auto 14px;
     box-sizing: border-box;
 }
 
