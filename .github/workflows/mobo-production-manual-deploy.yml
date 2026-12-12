@@ -42,6 +42,11 @@ jobs:
         run: node scripts/mobo-build-public.cjs
       - name: Verify production runtime offline
         run: node scripts/mobo-auto-production-runtime.cjs
+      - name: Build production public assets (no publishing)
+        run: |
+          node scripts/mobo-build-production.cjs
+          node --check dist/sw.js
+          node --check dist/js/custom.js
       - name: Record preparation result
         run: |
           echo "Candidate commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
