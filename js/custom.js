@@ -10425,6 +10425,12 @@ async function moboDrawRandomWork() {
     const message =
         document.getElementById('mobo-random-cover-message');
 
+    const titleCover =
+        document.getElementById('mobo-random-title-cover');
+
+    const cover =
+        document.getElementById('mobo-random-cover');
+
     const link =
         document.getElementById('mobo-random-work-link');
 
@@ -10437,7 +10443,25 @@ async function moboDrawRandomWork() {
     img.hidden = true;
     img.alt = '';
 
-    placeholder.hidden = false;
+    // 이전 작품의 플랫폼 색상 제거
+
+    cover.classList.remove(
+        'lezhin-card',
+        'bomtoon-card',
+        'ridi-card',
+        'mrblue-card'
+    );
+
+    // 추천 작품의 플랫폼 디자인 적용
+
+    cover.classList.add(`${work.platform}-card`);
+
+    // 표지가 없으면 작품 제목으로 대체
+
+    titleCover.textContent = work.title;
+    titleCover.hidden = Boolean(work.img);
+
+    placeholder.hidden = !work.img;
 
 
     // 추천 결과 화면으로 전환
@@ -10511,10 +10535,7 @@ async function moboDrawRandomWork() {
 
     // 새 작품의 표지 상태 먼저 반영
 
-    message.textContent = work.img
-        ? '표지 불러오는 중...'
-        : '등록된 표지 없음';
-
+    message.textContent = '표지 불러오는 중...';
     // 카드 등장 모션 실행
 
     moboAnimateRandomDraw();
@@ -10522,12 +10543,7 @@ async function moboDrawRandomWork() {
 
     // 표지 이미지가 없는 작품
 
-    if (!work.img) {
-
-        message.textContent = '등록된 표지 없음';
-        return;
-
-    }
+    if (!work.img) return;
 
 
     // 기존 비상 표지 시스템 재활용

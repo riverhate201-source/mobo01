@@ -13459,6 +13459,28 @@ body.dark-mode .mobo-random-card-logo {
     filter: brightness(0) invert(0.85);
 }
 
+/* ==========================================
+   QA-050B | 랜덤 추천 텍스트 표지
+========================================== */
+
+#mobo-random-title-cover {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.5;
+
+    padding: 16px;
+
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */
 
