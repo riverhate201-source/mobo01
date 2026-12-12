@@ -1,0 +1,49 @@
+name: MoBo - Production Manual Deploy (setup)
+
+# Setup only: no Netlify API access, secrets, or deployment.
+# Production publishing must be implemented and reviewed separately.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '현재는 배포 준비 검사만 가능 (실제 배포 잠금)'
+        required: true
+        default: PREPARE_ONLY
+        type: choice
+        options:
+          - PREPARE_ONLY
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobo-production-manual-preparation
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'PREPARE_ONLY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out QA release candidate (not production)
+        uses: actions/checkout@v4
+        with:
+          ref: staging
+          persist-credentials: false
+      - name: Set up Node.js on GitHub runner
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify public asset allowlist
+        run: node scripts/mobo-build-public.cjs --self-test
+      - name: Build public assets locally on runner
+        run: node scripts/mobo-build-public.cjs
+      - name: Verify production runtime offline
+        run: node scripts/mobo-auto-production-runtime.cjs
+      - name: Record preparation result
+        run: |
+          echo "Candidate commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Target: resplendent-medovik-85b508.netlify.app (665064ae-a9fc-4fb2-a722-92e749ff2e2c)" >> "$GITHUB_STEP_SUMMARY"
+          echo "PREPARE ONLY: no Netlify deployment, no production credentials, no push messages." >> "$GITHUB_STEP_SUMMARY"
+          echo "Production publishing remains locked pending release compatibility and deployment review." >> "$GITHUB_STEP_SUMMARY"
