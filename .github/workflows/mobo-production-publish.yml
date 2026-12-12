@@ -1,0 +1,150 @@
+name: MoBo - Production Publish (locked)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        required: true
+        default: VERIFY_CLI
+        options:
+          - VERIFY_CLI
+          - PUBLISH
+      confirmation:
+        description: 'For PUBLISH only: exact release confirmation'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: mobo-production-publish
+  cancel-in-progress: false
+
+jobs:
+  verify-and-publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RELEASE_SHA: d9f99b9aed16a473df11b36790ef652d31d82837
+      NETLIFY_SITE_ID: 665064ae-a9fc-4fb2-a722-92e749ff2e2c
+      NETLIFY_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Enforce explicit release lock
+        env:
+          MODE: ${{ inputs.mode }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          if [ "$MODE" = PUBLISH ]; then
+            # Intentionally hard locked until release review. Changing this
+            # requires a separate reviewed main commit; no input can unlock it.
+            echo 'Production publishing is locked pending explicit release approval.'
+            exit 1
+          fi
+          test "$MODE" = VERIFY_CLI
+      - name: Check out pinned reviewed release
+        uses: actions/checkout@v4
+        with:
+          ref: d9f99b9aed16a473df11b36790ef652d31d82837
+          persist-credentials: false
+      - name: Set up Node on runner
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and assemble release
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          node scripts/mobo-build-public.cjs --self-test
+          node scripts/mobo-auto-production-runtime.cjs
+          node scripts/mobo-package-production.cjs
+          node --check .mobo-production-package/dist/sw.js
+          node --check .mobo-production-package/dist/js/custom.js
+      - name: Install pinned CLI and server dependency without credentials
+        working-directory: .mobo-production-package
+        run: |
+          npm install --no-audit --no-fund --save-exact netlify-cli@27.25.0
+          ./node_modules/.bin/netlify --version
+          ./node_modules/.bin/netlify deploy --help > "$RUNNER_TEMP/mobo-cli-help.txt"
+          for flag in --no-build --site --dir --functions --prod-if-unlocked; do
+            grep -Fq -- "$flag" "$RUNNER_TEMP/mobo-cli-help.txt"
+          done
+      - name: Import both scheduled handlers with OFF mode
+        working-directory: .mobo-production-package
+        env:
+          MOBO_PRODUCTION_MODE: OFF
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          for (const [file, schedule] of [
+            ['mobo-production-serial-expire.mjs', '0 13 * * *'],
+            ['mobo-production-attendance.mjs', '30 13 * * *']
+          ]) {
+            const m = await import('./netlify/functions/' + file);
+            assert.equal(m.config.schedule, schedule);
+            await m.default(undefined, undefined);
+          }
+          JS
+      # This step is intentionally unreachable while the first step is locked.
+      # Keep credentials scoped to the final step only. No automatic trigger.
+      - name: Publish to verified existing site only
+        if: inputs.mode == 'PUBLISH'
+        working-directory: .mobo-production-package
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          test "$CONFIRMATION" = "PUBLISH MOBO $RELEASE_SHA"
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          token = os.environ['NETLIFY_AUTH_TOKEN']
+          assert token
+          opener = urllib.request.build_opener(NoRedirect())
+          def get(path):
+              req = urllib.request.Request('https://api.netlify.com/api/v1/' + path,
+                  headers={'Authorization': 'Bearer ' + token}, method='GET')
+              with opener.open(req, timeout=20) as response:
+                  return json.load(response)
+          sid = os.environ['NETLIFY_SITE_ID']
+          assert sid == '665064ae-a9fc-4fb2-a722-92e749ff2e2c'
+          site = get('sites/' + sid)
+          assert site.get('id') == sid and site.get('name') == 'resplendent-medovik-85b508'
+          assert 'https://resplendent-medovik-85b508.netlify.app' in {
+              str(site.get(k) or '').rstrip('/') for k in ('ssl_url','url')}
+          account = site.get('account_id')
+          assert isinstance(account, str) and account
+          mode = get('accounts/' + urllib.parse.quote(account, safe='') +
+              '/env/MOBO_PRODUCTION_MODE?' + urllib.parse.urlencode({
+                  'site_id':sid, 'scope':'functions', 'context_name':'production'}))
+          assert mode.get('key') == 'MOBO_PRODUCTION_MODE'
+          values = mode.get('values', [])
+          applicable = [v for v in values if v.get('context') in ('all','production')]
+          assert applicable and all(v.get('value') == 'OFF' for v in applicable)
+          previous = site.get('published_deploy', {}).get('id')
+          assert isinstance(previous, str) and previous
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('Previous published deploy ID: ' + previous + '\n')
+          print('Target and OFF mode verified.')
+          PY
+          ./node_modules/.bin/netlify deploy --site "$NETLIFY_SITE_ID" --dir dist --functions netlify/functions --no-build --prod-if-unlocked --message "MoBo reviewed release $RELEASE_SHA" --json > "$RUNNER_TEMP/mobo-deploy-result.json"
+          python3 - <<'PY'
+          import json, os, urllib.request
+          with open(os.path.join(os.environ['RUNNER_TEMP'], 'mobo-deploy-result.json')) as f:
+              result = json.load(f)
+          deploy_id = result.get('deploy_id')
+          assert isinstance(deploy_id, str) and deploy_id
+          req = urllib.request.Request('https://api.netlify.com/api/v1/sites/' + os.environ['NETLIFY_SITE_ID'],
+              headers={'Authorization':'Bearer ' + os.environ['NETLIFY_AUTH_TOKEN']})
+          with urllib.request.urlopen(req, timeout=20) as response:
+              site = json.load(response)
+          assert site.get('published_deploy', {}).get('id') == deploy_id, 'Deploy not published; inspect Netlify manually.'
+          print('Reviewed release published to verified site.')
+          PY
+      - name: Record offline verification
+        if: inputs.mode == 'VERIFY_CLI'
+        run: |
+          echo "Pinned candidate: $RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "CLI and functions verification only. No Netlify credentials, upload, or publication." >> "$GITHUB_STEP_SUMMARY"
