@@ -47,6 +47,11 @@ jobs:
           node scripts/mobo-build-production.cjs
           node --check dist/sw.js
           node --check dist/js/custom.js
+      - name: Assemble isolated production scheduler package
+        run: |
+          node scripts/mobo-package-production.cjs
+          node --check .mobo-production-package/netlify/functions/mobo-production-serial-expire.mjs
+          node --check .mobo-production-package/netlify/functions/mobo-production-attendance.mjs
       - name: Record preparation result
         run: |
           echo "Candidate commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
