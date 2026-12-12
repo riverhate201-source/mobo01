@@ -4,7 +4,9 @@
 // Independent of the existing QA single-device sender.
 // No Firebase initialization, writes, or FCM sends in this module.
 const assert = require('node:assert/strict');
-const MAX_SUBSCRIBERS = 50;
+// RELEASE-02A: bounded opt-in preview expansion; not a LIVE capacity guarantee.
+const MAX_SUBSCRIBERS = 300;
+const DEFAULT_SUBSCRIBERS = 50;
 
 function moboIsEligibleSubscriber(sub) {
     return !!sub &&
@@ -19,7 +21,7 @@ function moboIsEligibleSubscriber(sub) {
 
 async function moboReadProductionSubscribers(
     db,
-    maxSubscribers = MAX_SUBSCRIBERS
+    maxSubscribers = DEFAULT_SUBSCRIBERS
 ) {
     if (!db || typeof db.collection !== 'function') {
         throw new Error('Firestore 연결이 없습니다.');
@@ -123,7 +125,7 @@ async function runSelfTest() {
         () => moboReadProductionSubscribers(fakeDb, 1),
         /안전 조회 한도/
     );
-    for (const limit of [0, 51, 1.5, NaN]) {
+    for (const limit of [0, MAX_SUBSCRIBERS + 1, 1.5, NaN]) {
         await assert.rejects(
             () => moboReadProductionSubscribers(fakeDb, limit),
             /조회 제한 설정 오류/
@@ -134,6 +136,33 @@ async function runSelfTest() {
         /Firestore 연결/
     );
     console.log('PASS: 구독자 조회 한도 초과 차단');
+
+    // RELEASE-02A: synthetic only. Verify default limit, >100, exact
+    // expanded cap and fail-closed overflow. Never truncate subscribers.
+    const addUsers = count => {
+        for (let i = 0; i < count; i++) {
+            const id = 'SyntheticUser_' + users.length;
+            users.push({id, data: () => ({
+                ...base, token: 'SYNTHETIC_TEST_TOKEN_' + id
+            })});
+        }
+    };
+    addUsers(120);
+    const expanded = await moboReadProductionSubscribers(fakeDb, 150);
+    assert.equal(expanded.scanned, 124);
+    assert.equal(expanded.size, 122);
+    await assert.rejects(() => moboReadProductionSubscribers(fakeDb),
+        /안전 조회 한도/);
+    await assert.rejects(() => moboReadProductionSubscribers(fakeDb, 100),
+        /안전 조회 한도/);
+    addUsers(MAX_SUBSCRIBERS - expanded.scanned);
+    const atLimit = await moboReadProductionSubscribers(fakeDb, MAX_SUBSCRIBERS);
+    assert.equal(atLimit.scanned, MAX_SUBSCRIBERS);
+    assert.equal(atLimit.size, MAX_SUBSCRIBERS - 2);
+    addUsers(1);
+    await assert.rejects(() => moboReadProductionSubscribers(fakeDb, MAX_SUBSCRIBERS),
+        /안전 조회 한도/);
+    console.log('PASS: 124 active and 300 active synthetic subscriptions; default 50 and overflow guards retained');
 
     console.log('MOBO 정식 구독자 조회 V1 PASS');
     console.log('실제 Firebase 접근: 0건');
@@ -148,6 +177,8 @@ if (require.main === module) {
 }
 
 module.exports = {
+    MAX_SUBSCRIBERS,
+    DEFAULT_SUBSCRIBERS,
     moboIsEligibleSubscriber,
     moboReadProductionSubscribers
 };

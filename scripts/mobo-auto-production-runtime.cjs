@@ -7,6 +7,8 @@ const {moboPlanFixedScheduledPreview} =
     require('./mobo-auto-fixed-scheduled-contract.cjs');
 const {moboRunProductionDispatch} =
     require('./mobo-auto-production-dispatch.cjs');
+const {MAX_SUBSCRIBERS, DEFAULT_SUBSCRIBERS} =
+    require('./mobo-auto-production-source.cjs');
 
 const PROJECT = 'mobo-web-2026';
 const SITE_NAME = 'mobo-demo';
@@ -59,11 +61,15 @@ async function openPreviewDb(account) {
 }
 
 function previewLimit(env) {
-    const raw = env.MOBO_PRODUCTION_PREVIEW_LIMIT || '50';
-    if (!/^(?:[1-9]|[1-4][0-9]|50)$/.test(raw)) {
+    const raw = env.MOBO_PRODUCTION_PREVIEW_LIMIT ?? String(DEFAULT_SUBSCRIBERS);
+    if (typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw)) {
         throw new Error('Invalid production preview subscriber limit');
     }
-    return Number(raw);
+    const limit = Number(raw);
+    if (!Number.isSafeInteger(limit) || limit > MAX_SUBSCRIBERS) {
+        throw new Error('Invalid production preview subscriber limit');
+    }
+    return limit;
 }
 
 function aggregate(stats) {
@@ -145,6 +151,15 @@ async function runSelfTest() {
             private_key:'-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n'
         })
     };
+    // RELEASE-02A: preview only; no LIVE authority or SDK changes.
+    assert.equal(previewLimit({}), DEFAULT_SUBSCRIBERS);
+    for (const value of ['1', '50', '150', String(MAX_SUBSCRIBERS)]) {
+        assert.equal(previewLimit({MOBO_PRODUCTION_PREVIEW_LIMIT:value}), Number(value));
+    }
+    for (const value of ['', '0', '01', '1.5', '1e2', ' 50', '9007199254740992', String(MAX_SUBSCRIBERS + 1)]) {
+        assert.throws(() => previewLimit({MOBO_PRODUCTION_PREVIEW_LIMIT:value}), /limit/);
+    }
+    console.log('PASS: preview limit 1..300; default 50 and invalid inputs rejected');
     let opens = 0, runs = 0;
     const db = Object.freeze({fake:true});
     for (const [slot,time] of [
@@ -189,7 +204,7 @@ async function runSelfTest() {
             ...input,env:{...env,MOBO_PRODUCTION_SITE_ID:''}
         }),/site/);
         await assert.rejects(()=>moboHandleProductionScheduled({
-            ...input,env:{...env,MOBO_PRODUCTION_PREVIEW_LIMIT:'51'}
+            ...input,env:{...env,MOBO_PRODUCTION_PREVIEW_LIMIT:String(MAX_SUBSCRIBERS + 1)}
         }),/limit/);
         await assert.rejects(()=>moboHandleProductionScheduled({
             ...input,env:{...env,MOBO_PRODUCTION_READER_SA_JSON:
