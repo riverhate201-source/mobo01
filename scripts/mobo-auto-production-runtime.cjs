@@ -1,7 +1,8 @@
 'use strict';
 
-// Production Netlify scheduler preparation. OFF by default; CHECK and PREVIEW
-// are read-only. No FCM or production write capability in this revision.
+// Production scheduler: OFF by default; CHECK and PREVIEW remain read-only.
+// PILOT is a separately authorized single-device path. Broad LIVE is blocked.
+// Deployment templates remain inactive until operator approval.
 const assert = require('node:assert/strict');
 const {moboPlanFixedScheduledPreview} =
     require('./mobo-auto-fixed-scheduled-contract.cjs');
@@ -15,6 +16,13 @@ const SITE_NAME = 'mobo-demo';
 const SITE_ORIGIN = 'https://mobo-demo.netlify.app';
 // Planned dedicated production reader; must be provisioned separately.
 const READER = 'mobo-production-reader@mobo-web-2026.iam.gserviceaccount.com';
+const SENDER = 'mobo-production-sender@mobo-web-2026.iam.gserviceaccount.com';
+const UID_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
+const PILOT_TARGETS = Object.freeze({
+    link: SITE_ORIGIN + '/',
+    icon: SITE_ORIGIN + '/icon.png',
+    badge: SITE_ORIGIN + '/notification-badge.png'
+});
 const SITE_ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
 function assertProductionSite(env, context) {
@@ -60,6 +68,50 @@ async function openPreviewDb(account) {
     return getFirestore(app);
 }
 
+// RELEASE-02B: never reuse the reader or the QA service account for sends.
+function readPilotConfig(env) {
+    if (env.MOBO_PRODUCTION_MODE !== 'PILOT' ||
+        env.MOBO_PRODUCTION_PILOT_CONFIRM !== 'YES' ||
+        typeof env.MOBO_PRODUCTION_PILOT_UID !== 'string' ||
+        !UID_PATTERN.test(env.MOBO_PRODUCTION_PILOT_UID)) {
+        throw new Error('Production pilot is not authorized');
+    }
+    let account;
+    try {
+        account = JSON.parse(env.MOBO_PRODUCTION_SENDER_SA_JSON);
+    } catch {
+        throw new Error('Production pilot sender credential missing or malformed');
+    }
+    if (account?.type !== 'service_account' ||
+        account.project_id !== PROJECT || account.client_email !== SENDER ||
+        typeof account.private_key !== 'string' ||
+        !account.private_key.startsWith('-----BEGIN PRIVATE KEY-----\n') ||
+        !account.private_key.includes('\n-----END PRIVATE KEY-----')) {
+        throw new Error('Production pilot sender credential identity mismatch');
+    }
+    return {uid:env.MOBO_PRODUCTION_PILOT_UID, account};
+}
+
+async function openPilotTransport(account) {
+    const {initializeApp, cert, getApps} = require('firebase-admin/app');
+    const {getFirestore} = require('firebase-admin/firestore');
+    const {getMessaging} = require('firebase-admin/messaging');
+    const name = 'mobo-production-pilot-sender';
+    const app = getApps().find(x => x.name === name) ||
+        initializeApp({credential:cert(account), projectId:PROJECT}, name);
+    if (app.options.projectId !== PROJECT) {
+        throw new Error('Production pilot Firebase app mismatch');
+    }
+    return {db:getFirestore(app), send:message=>getMessaging(app).send(message)};
+}
+
+function isApprovedPilotSubscriber(uid, sub, approvedUid) {
+    // Operator-selected own test device AND the device's saved opt-in.
+    // The dispatcher separately rechecks per-kind flags, token and schedule.
+    return uid === approvedUid && sub?.enabled === true &&
+        (sub.serial === true || sub.expire === true || sub.attendance === true);
+}
+
 function previewLimit(env) {
     const raw = env.MOBO_PRODUCTION_PREVIEW_LIMIT ?? String(DEFAULT_SUBSCRIBERS);
     if (typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw)) {
@@ -72,10 +124,12 @@ function previewLimit(env) {
     return limit;
 }
 
-function aggregate(stats) {
+function aggregate(stats, pilot = false) {
     // Explicit aggregate fields only. No UID, token, titles or error messages.
     const keys = ['scanned','eligible','skipped','ambiguousTokenUsers',
         'notApproved','candidates','errors'];
+    if (pilot) keys.push('acceptedByFCM','alreadyClaimed','skippedAfterRecheck',
+        'invalidRegistrations','retiredRegistrations','retirementErrors');
     const result = {};
     for (const key of keys) {
         if (!Number.isSafeInteger(stats?.[key]) || stats[key] < 0) {
@@ -88,14 +142,15 @@ function aggregate(stats) {
 
 async function moboHandleProductionScheduled({
     slot, request, context, env = process.env, clock = Date.now,
-    openDb = openPreviewDb, dispatch = moboRunProductionDispatch
+    openDb = openPreviewDb, openPilot = openPilotTransport,
+    dispatch = moboRunProductionDispatch
 } = {}) {
     if (!['SERIAL_EXPIRE', 'ATTENDANCE'].includes(slot)) {
         throw new Error('Invalid production slot');
     }
     const mode = env.MOBO_PRODUCTION_MODE || 'OFF';
     if (mode === 'OFF') return {status:'PRODUCTION_DISABLED', slot};
-    if (!['CHECK', 'PREVIEW'].includes(mode)) {
+    if (!['CHECK', 'PREVIEW', 'PILOT'].includes(mode)) {
         throw new Error('Production LIVE is not installed or authorized');
     }
     assertProductionSite(env, context);
@@ -122,6 +177,28 @@ async function moboHandleProductionScheduled({
         return {status:plan.status, slot};
     }
     const limit = previewLimit(env);
+    if (mode === 'PILOT') {
+        // Validate site, schedule, limit, explicit single UID and dedicated
+        // sender before initializing any write-capable SDK.
+        const pilot = readPilotConfig(env);
+        const transport = await openPilot(pilot.account);
+        if (!transport?.db || typeof transport.send !== 'function') {
+            throw new Error('Production pilot transport unavailable');
+        }
+        const stats = await dispatch({
+            db:transport.db, slot, mode:'LIVE', maxSubscribers:limit,
+            clock,
+            authorizeLive:({slot:requestedSlot})=>requestedSlot === slot,
+            isApprovedSubscriber:(uid, sub)=>
+                isApprovedPilotSubscriber(uid, sub, pilot.uid),
+            send:transport.send, targets:PILOT_TARGETS
+        });
+        const summary = aggregate(stats, true);
+        if (summary.errors !== 0) {
+            throw new Error('Production pilot reported errors; review delivery claims before retry');
+        }
+        return {status:'PRODUCTION_PILOT_COMPLETED', slot, ...summary};
+    }
     const account = readPreviewCredential(env);
     const db = await openDb(account);
     const stats = await dispatch({
@@ -251,8 +328,83 @@ async function runSelfTest() {
     assert.deepEqual(check,{status:'PRODUCTION_READ_CONNECTION_OK',
         slot:'SERIAL_EXPIRE',activeSubscriptionExists:true});
     assert.equal(runs,2);
+
+    // RELEASE-02B: injected transport only. Neither Firebase nor FCM is called.
+    const pilotUid = 'SyntheticPilot_12345678';
+    const sender = {type:'service_account',project_id:PROJECT,client_email:SENDER,
+        private_key:'-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n'};
+    const pilotEnv = {...env, MOBO_PRODUCTION_MODE:'PILOT',
+        MOBO_PRODUCTION_PILOT_CONFIRM:'YES', MOBO_PRODUCTION_PILOT_UID:pilotUid,
+        MOBO_PRODUCTION_PREVIEW_LIMIT:'150',
+        MOBO_PRODUCTION_SENDER_SA_JSON:JSON.stringify(sender)};
+    let pilotOpens = 0, pilotRuns = 0, mockSends = 0;
+    for (const [slot,time] of [['SERIAL_EXPIRE','22:00'],['ATTENDANCE','22:30']]) {
+        const now = Date.parse('2026-12-06T'+time+':00+09:00');
+        const input = {slot,context,env:pilotEnv,clock:()=>now,
+            request:{json:async()=>({next_run:new Date(now+86400000).toISOString()})},
+            openDb:async()=>{throw new Error('pilot must not use reader');},
+            openPilot:async account=>{
+                assert.equal(account.client_email,SENDER);
+                pilotOpens++;
+                return {db,send:async()=>{mockSends++;}};
+            },
+            dispatch:async args=>{
+                pilotRuns++;
+                assert.equal(args.mode,'LIVE');
+                assert.equal(args.slot,slot);
+                assert.equal(args.maxSubscribers,150);
+                assert.equal(args.clock(),now);
+                assert.equal(await args.authorizeLive({slot}),true);
+                assert.equal(await args.authorizeLive({slot:'UNKNOWN'}),false);
+                const enabled = {enabled:true,serial:true};
+                assert.equal(args.isApprovedSubscriber(pilotUid,enabled),true);
+                assert.equal(args.isApprovedSubscriber('OtherSyntheticUser',enabled),false);
+                assert.equal(args.isApprovedSubscriber(pilotUid,{...enabled,enabled:false}),false);
+                assert.equal(args.isApprovedSubscriber(pilotUid,{enabled:true}),false);
+                assert.equal(args.targets.link,SITE_ORIGIN+'/');
+                assert.equal(args.targets.icon,SITE_ORIGIN+'/icon.png');
+                assert.equal(args.targets.badge,SITE_ORIGIN+'/notification-badge.png');
+                assert.equal(typeof args.send,'function');
+                return {scanned:2,eligible:2,skipped:0,ambiguousTokenUsers:0,
+                    notApproved:1,candidates:1,errors:0,acceptedByFCM:0,
+                    alreadyClaimed:0,skippedAfterRecheck:0,invalidRegistrations:0,
+                    retiredRegistrations:0,retirementErrors:0,privateData:'redact'};
+            }
+        };
+        const before = pilotOpens;
+        for (const override of [
+            {MOBO_PRODUCTION_MODE:'LIVE'},
+            {MOBO_PRODUCTION_PILOT_CONFIRM:'NO'},
+            {MOBO_PRODUCTION_PILOT_UID:''},
+            {MOBO_PRODUCTION_PILOT_UID:'*'},
+            {MOBO_PRODUCTION_PILOT_UID:'bad/uid'},
+            {MOBO_PRODUCTION_SENDER_SA_JSON:env.MOBO_PRODUCTION_READER_SA_JSON},
+            {MOBO_PRODUCTION_SENDER_SA_JSON:JSON.stringify({...sender,project_id:'mobo-qa-2026'})},
+            {MOBO_PRODUCTION_SENDER_SA_JSON:''},
+            {MOBO_PRODUCTION_PREVIEW_LIMIT:'301'}
+        ]) {
+            await assert.rejects(()=>moboHandleProductionScheduled({...input,
+                env:{...pilotEnv,...override}}),/LIVE|pilot|limit/);
+        }
+        await assert.rejects(()=>moboHandleProductionScheduled({...input,
+            context:{...context,deploy:{context:'branch-deploy',published:false}}}),/published deploy/);
+        await assert.rejects(()=>moboHandleProductionScheduled({...input,
+            request:{json:async()=>({next_run:new Date(now+86400000).toISOString(),
+                uid:'OtherSyntheticUser'})}}),/next_run/);
+        assert.equal((await moboHandleProductionScheduled({...input,
+            clock:()=>now+1200000})).status,'STALE_SKIP');
+        assert.equal(pilotOpens,before);
+        const result = await moboHandleProductionScheduled(input);
+        assert.equal(result.status,'PRODUCTION_PILOT_COMPLETED');
+        assert.equal(result.notApproved,1);
+        assert.equal(result.privateData,undefined);
+        assert.equal(pilotOpens,before+1);
+    }
+    assert.equal(pilotRuns,2);
+    assert.equal(mockSends,0);
     console.log('MOBO production scheduled runtime PREVIEW contract PASS');
-    console.log('LIVE blocked; real Firebase and FCM calls: 0');
+    console.log('RELEASE-02B PASS: single-device pilot gates, production-only targets, aggregate-only results');
+    console.log('Broad LIVE blocked; real Firebase and FCM calls: 0');
 }
 
 if (require.main===module) runSelfTest().catch(error=>{
