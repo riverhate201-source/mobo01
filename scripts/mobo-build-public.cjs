@@ -12,10 +12,19 @@ const FILES = Object.freeze([
     'index.html', 'guide.html', 'privacy.html', 'manifest.json',
     'sw.js', 'update.json', '_headers', 'icon.png', 'notification-badge.png',
     'css/reset.css', 'css/style.css', 'css/guide.css',
-    'css/mobo-onboarding.css', 'js/custom.js', 'js/mobo-onboarding.js',
+    'css/mobo-onboarding.css', 'css/mobo-intro.css', 'css/mobo-mini-guide.css',
+    'js/custom.js', 'js/mobo-onboarding.js', 'js/mobo-intro.js', 'js/mobo-mini-guide.js',
     'js/manifest.json', 'js/update.json',
     'images/bomtoon_bg.png', 'images/lezhin_bg.png',
-    'images/mrblue_bg.png', 'images/ridi_bg.png'
+    'images/mrblue_bg.png', 'images/ridi_bg.png',
+    'images/intro/reader.png', 'images/intro/works-list.webp',
+    'images/intro/works-home.webp', 'images/intro/schedule.webp',
+    'images/intro/settlement-phone.webp', 'images/intro/settlement-card.webp',
+    'images/intro/mobo-intro-logo.webp',
+    'images/install/android-step1.webp', 'images/install/android-step2.webp',
+    'images/install/android-step3.webp', 'images/install/ios-step1.webp',
+    'images/install/ios-step2.webp', 'images/install/ios-step3.webp',
+    'images/install/ios-step4.webp'
 ]);
 
 function requireRegularFile(root, relative) {
@@ -32,6 +41,24 @@ function requireRegularFile(root, relative) {
     return current;
 }
 
+// RELEASE-03A: every mandatory service-worker pre-cache asset must be
+// present in the reviewed public allowlist. Never copy arbitrary repo files
+// to make a missing reference pass. The root './' resolves to index.html.
+function assertPrecacheAssets(source) {
+    const block = /const\s+urlsToCache\s*=\s*\[([\s\S]*?)\];/.exec(source);
+    if (!block) throw new Error('Service worker precache manifest missing');
+    const local = Array.from(block[1].matchAll(/['"]\.\/([^'"]*)['"]/g),
+        match => match[1] || 'index.html');
+    if (!local.includes('index.html') || !local.includes('js/custom.js')) {
+        throw new Error('Service worker mandatory precache manifest incomplete');
+    }
+    for (const relative of local) {
+        if (!FILES.includes(relative)) {
+            throw new Error('Precache asset not in reviewed public allowlist: ' + relative);
+        }
+    }
+}
+
 function buildPublic(root) {
     root = fs.realpathSync(root);
     // Verify every required asset before modifying generated output.
@@ -45,6 +72,7 @@ function buildPublic(root) {
         }
         return {relative, source};
     });
+    assertPrecacheAssets(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
     const output = path.join(root, 'dist');
     const temp = fs.mkdtempSync(path.join(root, '.mobo-public-'));
     try {
@@ -76,6 +104,11 @@ function runSelfTest() {
             fs.mkdirSync(path.dirname(file), {recursive: true});
             fs.writeFileSync(file, 'synthetic ' + relative);
         }
+        const validWorker = 'const urlsToCache = ' + JSON.stringify(
+            ['./', './js/custom.js', './css/mobo-intro.css',
+                './images/intro/mobo-intro-logo.webp', './images/install/ios-step4.webp',
+                'https://unpkg.com/lucide@latest']) + ';';
+        fs.writeFileSync(path.join(root, 'sw.js'), validWorker);
         for (const name of ['scripts/secret.cjs', '.env', 'index.zip',
             'mobo-push-diagnostic.html', 'netlify/functions/private.mjs',
             'images/unreviewed.png', 'js/unreviewed.js']) {
@@ -103,6 +136,12 @@ function runSelfTest() {
             'MOBO_PRODUCTION_READER_SA_JSON');
         assert.throws(() => buildPublic(root), /credential marker/);
         fs.writeFileSync(path.join(root, 'index.html'), 'synthetic index.html');
+        fs.writeFileSync(path.join(root, 'sw.js'), validWorker.replace(
+            './images/install/ios-step4.webp', './images/unreviewed.png'));
+        assert.throws(() => buildPublic(root), /Precache asset not in reviewed public allowlist/);
+        assert.deepEqual(walk(output).sort(), [...FILES].sort());
+        fs.writeFileSync(path.join(root, 'sw.js'), 'const urlsToCache = [];');
+        assert.throws(() => buildPublic(root), /mandatory precache manifest incomplete/);
         fs.unlinkSync(path.join(root, 'sw.js'));
         assert.throws(() => buildPublic(root));
         assert.deepEqual(walk(output).sort(), [...FILES].sort());
