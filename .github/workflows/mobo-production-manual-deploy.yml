@@ -1,6 +1,6 @@
 name: MoBo - Production Manual Deploy (setup)
 
-# Setup only: no Netlify API access, secrets, or deployment.
+# Setup only: offline preparation or read-only Netlify site identity check. No publishing.
 # Production publishing must be implemented and reviewed separately.
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ on:
         type: choice
         options:
           - PREPARE_ONLY
+          - CHECK_CONNECTION
 
 permissions:
   contents: read
@@ -47,3 +48,44 @@ jobs:
           echo "Target: resplendent-medovik-85b508.netlify.app (665064ae-a9fc-4fb2-a722-92e749ff2e2c)" >> "$GITHUB_STEP_SUMMARY"
           echo "PREPARE ONLY: no Netlify deployment, no production credentials, no push messages." >> "$GITHUB_STEP_SUMMARY"
           echo "Production publishing remains locked pending release compatibility and deployment review." >> "$GITHUB_STEP_SUMMARY"
+
+  check-connection:
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'CHECK_CONNECTION'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Deliberately no checkout, third-party action, or candidate code in this job.
+      - name: Verify Netlify site identity (GET only)
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          site_id = '665064ae-a9fc-4fb2-a722-92e749ff2e2c'
+          site_name = 'resplendent-medovik-85b508'
+          token = os.environ.get('NETLIFY_AUTH_TOKEN', '')
+          if not token:
+              sys.exit('Netlify token not configured.')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          req = urllib.request.Request(
+              'https://api.netlify.com/api/v1/sites/' + site_id,
+              headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'},
+              method='GET')
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(req, timeout=20) as response:
+                  data = json.load(response)
+          except urllib.error.HTTPError as exc:
+              sys.exit('Netlify site lookup failed: HTTP ' + str(exc.code))
+          except Exception:
+              sys.exit('Netlify site lookup failed (network or response error).')
+          if data.get('id') != site_id or data.get('name') != site_name:
+              sys.exit('Netlify site identity mismatch.')
+          origins = {str(data.get(k) or '').rstrip('/') for k in ('ssl_url', 'url')}
+          if 'https://' + site_name + '.netlify.app' not in origins:
+              sys.exit('Netlify HTTPS origin mismatch.')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('Netlify production site identity: PASS. GET only; no deploy or environment changes.\n')
+          print('Netlify production site identity: PASS')
+          PY
