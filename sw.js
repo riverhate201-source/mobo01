@@ -206,7 +206,7 @@ moboFirebaseMessaging.onBackgroundMessage(async payload => {
 
 
 // 🌟 버전 숫자를 하나 올렸습니다! (적용을 위해)
-const CACHE_NAME = 'mobo-qa-cache-v111';
+const CACHE_NAME = 'mobo-qa-cache-v112';
 const DYNAMIC_CACHE = 'mobo-dynamic-v20'; // 🌟 외부 이미지/아이콘을 훔쳐(?) 담을 새로운 보조 창고!
 const COVER_CACHE = 'mobo-cover-server-v1';
 
@@ -750,6 +750,16 @@ self.addEventListener('fetch', event => {
 
             if (dynamicResource) {
                 return dynamicResource;
+            }
+
+            // 구버전 모보의 작품 표지 캐시 호환
+            if (isCoverRequest) {
+                const legacyCover =
+                    await readCache('mobo-dynamic-v4');
+
+                if (legacyCover) {
+                    return legacyCover;
+                }
             }
 
         }
