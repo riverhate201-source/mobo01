@@ -9,6 +9,7 @@ on:
         default: VERIFY_CLI
         options:
           - VERIFY_CLI
+          - CHECK_RELEASE
           - PUBLISH
       confirmation:
         description: 'For PUBLISH only: exact release confirmation'
@@ -23,7 +24,7 @@ concurrency:
 
 jobs:
   verify-and-publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'CHECK_RELEASE'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -148,3 +149,66 @@ jobs:
         run: |
           echo "Pinned candidate: $RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "CLI and functions verification only. No Netlify credentials, upload, or publication." >> "$GITHUB_STEP_SUMMARY"
+
+  check-release:
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'CHECK_RELEASE'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # No checkout, dependencies, upload, mutation, or Firebase credential reads.
+      - name: Verify target, rollback point and OFF mode (GET only)
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.parse, urllib.error, sys
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          token = os.environ.get('NETLIFY_AUTH_TOKEN')
+          if not token:
+              sys.exit('Netlify token missing.')
+          opener = urllib.request.build_opener(NoRedirect())
+          sid = '665064ae-a9fc-4fb2-a722-92e749ff2e2c'
+          origin = 'https://resplendent-medovik-85b508.netlify.app'
+          def get(path):
+              try:
+                  req = urllib.request.Request('https://api.netlify.com/api/v1/' + path,
+                      headers={'Authorization':'Bearer ' + token, 'Accept':'application/json'},
+                      method='GET')
+                  with opener.open(req, timeout=20) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as exc:
+                  sys.exit('Netlify read-only request failed: HTTP ' + str(exc.code))
+              except Exception:
+                  sys.exit('Netlify read-only request failed.')
+          def require(ok, label):
+              if not ok:
+                  sys.exit('FAIL: ' + label)
+              print('PASS: ' + label)
+          site = get('sites/' + sid)
+          require(site.get('id') == sid and site.get('name') == 'resplendent-medovik-85b508'
+              and origin in {str(site.get(k) or '').rstrip('/') for k in ('ssl_url','url')},
+              'exact production target')
+          previous = (site.get('published_deploy') or {}).get('id')
+          require(isinstance(previous, str) and bool(re.fullmatch(r'[A-Za-z0-9_-]{8,128}', previous)),
+              'previous published deploy exists')
+          account = site.get('account_id')
+          require(isinstance(account, str) and bool(account), 'site account identified')
+          for key, expected in [('MOBO_PRODUCTION_MODE', 'OFF'), ('MOBO_PRODUCTION_SITE_ID', sid)]:
+              var = get('accounts/' + urllib.parse.quote(account, safe='') + '/env/' + key +
+                        '?' + urllib.parse.urlencode({'site_id':sid}))
+              require(var.get('key') == key, key + ' configured')
+              scopes = var.get('scopes')
+              require(scopes is None or scopes == [] or
+                      isinstance(scopes, list) and 'functions' in scopes,
+                      key + ' functions scope')
+              values = var.get('values', [])
+              applicable = [v for v in values if v.get('context') in ('all','production')]
+              require(bool(applicable) and all(v.get('value') == expected for v in applicable),
+                      key + ' expected production value')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('Production target, OFF mode and rollback point: PASS.\n')
+              summary.write('Previous published deploy ID: ' + previous + '\n')
+              summary.write('GET only. No uploads, deployment, environment changes or Firebase credentials read.\n')
+          PY
