@@ -12,8 +12,10 @@ const {MAX_SUBSCRIBERS, DEFAULT_SUBSCRIBERS} =
     require('./mobo-auto-production-source.cjs');
 
 const PROJECT = 'mobo-web-2026';
-const SITE_NAME = 'mobo-demo';
-const SITE_ORIGIN = 'https://mobo-demo.netlify.app';
+// Existing manually deployed production site; mobo-demo remains QA only.
+const SITE_NAME = 'resplendent-medovik-85b508';
+const SITE_ORIGIN = 'https://resplendent-medovik-85b508.netlify.app';
+const PRODUCTION_SITE_ID = '665064ae-a9fc-4fb2-a722-92e749ff2e2c';
 // Planned dedicated production reader; must be provisioned separately.
 const READER = 'mobo-production-reader@mobo-web-2026.iam.gserviceaccount.com';
 const SENDER = 'mobo-production-sender@mobo-web-2026.iam.gserviceaccount.com';
@@ -28,7 +30,8 @@ const SITE_ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-
 function assertProductionSite(env, context) {
     const expected = env.MOBO_PRODUCTION_SITE_ID;
     if (typeof expected !== 'string' || !SITE_ID_PATTERN.test(expected) ||
-        context?.site?.id !== expected ||
+        expected !== PRODUCTION_SITE_ID ||
+        context?.site?.id !== PRODUCTION_SITE_ID ||
         context?.site?.name !== SITE_NAME ||
         ![SITE_ORIGIN, SITE_ORIGIN + '/'].includes(context?.site?.url) ||
         context?.deploy?.context !== 'production' ||
@@ -215,7 +218,7 @@ async function moboHandleProductionScheduled({
 
 // Pure tests with injected fake context/database; no Firebase SDK or FCM.
 async function runSelfTest() {
-    const id = '00000000-0000-4000-8000-000000000001';
+    const id = PRODUCTION_SITE_ID;
     const context = {
         site:{id,name:SITE_NAME,url:SITE_ORIGIN},
         deploy:{context:'production',published:true}
@@ -279,6 +282,16 @@ async function runSelfTest() {
         }),/site/);
         await assert.rejects(()=>moboHandleProductionScheduled({
             ...input,env:{...env,MOBO_PRODUCTION_SITE_ID:''}
+        }),/site/);
+        // A matching environment/context ID for any other site is insufficient.
+        const otherId = '00000000-0000-4000-8000-000000000001';
+        await assert.rejects(()=>moboHandleProductionScheduled({
+            ...input,env:{...env,MOBO_PRODUCTION_SITE_ID:otherId},
+            context:{...context,site:{...context.site,id:otherId}}
+        }),/site/);
+        await assert.rejects(()=>moboHandleProductionScheduled({
+            ...input,context:{...context,site:{...context.site,
+                name:'mobo-demo',url:'https://mobo-demo.netlify.app'}}
         }),/site/);
         await assert.rejects(()=>moboHandleProductionScheduled({
             ...input,env:{...env,MOBO_PRODUCTION_PREVIEW_LIMIT:String(MAX_SUBSCRIBERS + 1)}
@@ -404,6 +417,7 @@ async function runSelfTest() {
     assert.equal(mockSends,0);
     console.log('MOBO production scheduled runtime PREVIEW contract PASS');
     console.log('RELEASE-02B PASS: single-device pilot gates, production-only targets, aggregate-only results');
+    console.log('RELEASE-03B PASS: existing production site identity and notification targets; QA sites rejected');
     console.log('Broad LIVE blocked; real Firebase and FCM calls: 0');
 }
 
