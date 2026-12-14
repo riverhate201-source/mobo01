@@ -4234,6 +4234,49 @@
                 Math.max(visibleTop + 10, visibleBottom - cardH - 10);
         cardTop = Math.min(cardTop, h - cardH - 6);
         Object.assign(card.style, { left: cardLeft + 'px', top: cardTop + 'px' });
+
+        // 직접 터치가 필요한 온보딩 단계 강조
+        const tapSteps = [
+            'day',
+            'add',
+            'save',
+            'chapter2-progress',
+            'chapter2-menu',
+            'chapter3-open-wallet',
+            'chapter4-menu',
+            'chapter4-open-calc',
+            'chapter4-quick-tab',
+            'chapter4-calc-tab',
+            'chapter4-coinback-toggle',
+            'chapter4-calc-run',
+            'chapter4-cum-entry',
+            'chapter4-cum-demo-toggle',
+            'chapter4-cum-demo-include'
+        ];
+
+        const showTapGuide =
+            tapSteps.includes(current) &&
+            !focus.classList.contains('mobo-tour-blocked');
+
+        focus.classList.toggle(
+            'mobo-tour-tap',
+            showTapGuide
+        );
+
+        // 설명 카드와 겹치지 않는 위치에 TAP 표시
+        const tapBelow = cardTop < top;
+
+        focus.classList.toggle(
+            'mobo-tour-tap-below',
+            tapBelow
+        );
+
+        focus.classList.toggle(
+            'mobo-tour-tap-label-hidden',
+            tapBelow
+                ? bottom + 28 > visibleBottom
+                : top - 28 < visibleTop
+        );
     }
     function begin(directResume = false) {
         if (active) return;
