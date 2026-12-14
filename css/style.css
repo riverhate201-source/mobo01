@@ -13481,6 +13481,24 @@ body.dark-mode .mobo-random-card-logo {
     word-break: normal;
 }
 
+/* 정기 휴재 주차 선택 안내 */
+
+#custom-modal .mobo-cycle-week-guide {
+    padding: 9px 10px;
+    margin-bottom: 4px;
+
+    border-radius: 6px;
+    background: var(--schedule-bg);
+    color: var(--schedule-color);
+
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.6;
+
+    white-space: pre-line;
+    word-break: keep-all;
+}
+
 
 /* ---------- 애플영역 건드리면 망가짐 ----------- */
 

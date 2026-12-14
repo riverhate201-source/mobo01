@@ -12703,6 +12703,23 @@ function moboToggleCycleMenu(kind = 'cycle') {
         );
     }
 
+    // 정기 휴재 주차 선택 안내
+    const showWeekGuide =
+        isWeek &&
+        /^\d+연\s*\d+휴$/.test(select.value);
+
+    if (showWeekGuide) {
+        const guide = document.createElement('div');
+
+        guide.className = 'mobo-cycle-week-guide';
+
+        guide.textContent =
+            '이번 연재 일정 기준으로 선택해 주세요.\n' +
+            '휴재 후 복귀하는 주는 1주차예요.';
+
+        menu.appendChild(guide);
+    }
+
     // 기존 select의 옵션을 그대로 사용
     options.forEach(option => {
 
@@ -12816,7 +12833,7 @@ function moboToggleCycleMenu(kind = 'cycle') {
         Math.min(modalRect.bottom, viewportBottom) - 12;
 
     const width = Math.min(
-        isWeek ? 170 : 200,
+        showWeekGuide ? 220 : (isWeek ? 170 : 200),
         rightLimit - leftLimit
     );
 
@@ -12888,7 +12905,9 @@ function moboToggleCycleMenu(kind = 'cycle') {
     // 현재 선택 항목이 보이도록 처리
     const active = menu.querySelector('.active');
 
-    if (active) {
+    if (showWeekGuide) {
+        menu.scrollTop = 0;
+    } else if (active) {
         menu.scrollTop = Math.max(
             0,
             active.offsetTop - menu.clientHeight / 2
