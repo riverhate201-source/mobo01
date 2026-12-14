@@ -13741,6 +13741,16 @@ function editFromAction() {
 
     document.getElementById('custom-modal').style.display = 'flex';
 
+    // 연재일 미설정 작품 수정 시 연재 일정 자동 펼치기
+    const scheduleType = moboGetScheduleType();
+
+    if (
+        ['ten', 'biweekly'].includes(scheduleType) &&
+        !moboIsScheduleReady()
+    ) {
+        moboSetScheduleOpen(true, false);
+    }
+
     moboCaptureWorkDraft();
 }
 
